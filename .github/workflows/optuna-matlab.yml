@@ -56,7 +56,7 @@ jobs:
         shell: pwsh
         run: |
           $root = (Get-Location).Path
-          $requirements = (& $env:OPTUNA_CI_PYTHON -c "import json,tomllib; d=tomllib.load(open('pyproject.toml','rb')); print(json.dumps(d['project']['optional-dependencies']['test']+['cmake>=3.20','ninja']))") | ConvertFrom-Json
+          $requirements = (& $env:OPTUNA_CI_PYTHON -c "import json,tomllib; d=tomllib.load(open('pyproject.toml','rb')); e=d['project']['optional-dependencies']; grpc=[r for r in e['upstream'] if r.startswith(('grpcio==','protobuf=='))]; assert len(grpc)==2; print(json.dumps(e['test']+grpc+['cmake>=3.20','ninja']))") | ConvertFrom-Json
           $pin = & $env:OPTUNA_CI_PYTHON -c "import json; print('optuna=='+json.load(open('upstream.json', encoding='utf-8'))['optuna'])"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $env:OPTUNA_CI_PYTHON -m pip install @requirements $pin
@@ -98,7 +98,7 @@ jobs:
           $torch = $oracle.torch.Split('+')[0]
           & $python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==$torch"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $python -m pip install "numpy==$($oracle.numpy)" "scipy==$($oracle.scipy)" "scikit-learn==$($oracle.scikit_learn)" "cmaes==$($oracle.cmaes)" matplotlib plotly grpcio protobuf greenlet
+          & $python -m pip install "numpy==$($oracle.numpy)" "scipy==$($oracle.scipy)" "scikit-learn==$($oracle.scikit_learn)" "cmaes==$($oracle.cmaes)" matplotlib plotly greenlet
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $root = (Get-Location).Path.Replace("'", "''")
           $python = $python.Replace("'", "''")

@@ -23,6 +23,10 @@ classdef GrpcServerHandle < handle
                 obj.Process.destroyForcibly();
                 obj.Process.waitFor(5,java.util.concurrent.TimeUnit.SECONDS);
             end
+            if obj.Process.isAlive()
+                error("optuna:GrpcServerStop", ...
+                    "The Optuna gRPC server process did not exit after termination.");
+            end
             obj.Stopped=true;
         end
 

@@ -1382,8 +1382,8 @@ lastwarn("");
 server=optuna.run_grpc_proxy_server(backend, ...
     host="127.0.0.1",port=port,Background=true);
 [~,warningId]=lastwarn;
+cleanup=onCleanup(@()cleanupGrpcServer(server,backend,databasePath));
 verifyEqualWithPrecision(testCase,string(warningId),"optuna:ExperimentalWarning");
-cleanup=onCleanup(@()cleanupGrpcServer(server,databasePath));
 proxy=optuna.GrpcStorageProxy(host="127.0.0.1",port=port);
 % A fresh Python process may need to import SQLAlchemy and initialize the
 % pinned Optuna RDB schema before gRPC starts listening. Keep a bounded wait,
@@ -1393,9 +1393,11 @@ verifyTrue(testCase,logical(expected.ready_is_none));
 exerciseStorageContract(testCase,proxy,expected,"grpc-oracle");
 verifyWarningFree(testCase,@()proxy.close());
 verifyTrue(testCase,logical(expected.close_is_none));
-server.stop(0);
-backend.dispose();
 clear cleanup
+for suffix=["","-journal","-shm","-wal"]
+    verifyFalse(testCase,isfile(databasePath+suffix), ...
+        "gRPC test left a SQLite file: "+databasePath+suffix);
+end
 end
 
 function testJournalBackendMatchesUpstream(testCase)
@@ -3162,11 +3164,9 @@ values(char(string(key)))=newValue;
 value=true;
 end
 
-function cleanupGrpcServer(server,databasePath)
-try
-    server.stop(0);
-catch
-end
+function cleanupGrpcServer(server,backend,databasePath)
+server.stop(0);
+backend.dispose();
 for suffix=["","-journal","-shm","-wal"]
     path=databasePath+suffix;
     if isfile(path), delete(path); end
