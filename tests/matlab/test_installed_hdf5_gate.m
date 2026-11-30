@@ -59,7 +59,7 @@ verifyFalse(testCase, installed_path_inside(root, root));
 verifyFalse(testCase, installed_path_inside("", root));
 verifyError(testCase, @() installed_path_inside( ...
     "D:/addons/Toolboxes/optuna-matlab/../other/Study.m", root), ...
-    "radia:optuna:InstalledPath");
+    "optuna:InstalledPath");
 end
 
 function names = expected()

@@ -4,7 +4,7 @@ classdef ExperimentalWarning < optuna.ExceptionValue
     methods
         function obj=ExperimentalWarning(varargin)
             obj@optuna.ExceptionValue( ...
-                "radia:optuna:ExperimentalWarning",varargin{:});
+                "optuna:ExperimentalWarning",varargin{:});
         end
 
         function warn(obj)

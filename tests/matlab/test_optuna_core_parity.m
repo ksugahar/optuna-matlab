@@ -51,8 +51,8 @@ study=optuna.Study(Sampler=optuna.RandomSampler(9), ...
     AutoSave=false);
 study.enqueueTrial(struct("x",2));
 trial=study.ask();
-warning("off","radia:optuna:FixedParameter");
-cleanup=onCleanup(@()warning("on","radia:optuna:FixedParameter"));
+warning("off","optuna:FixedParameter");
+cleanup=onCleanup(@()warning("on","optuna:FixedParameter"));
 actual=trial.suggestFloat("x",0,1);
 verifyEqual(testCase,actual,expected,AbsTol=0);
 clear cleanup

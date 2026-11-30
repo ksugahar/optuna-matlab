@@ -13,7 +13,7 @@ arguments
     options.load_if_exists (1,1) logical = false
 end
 if ~isempty(options.directions) && ~isempty(options.direction)
-    error("radia:optuna:Direction", ...
+    error("optuna:Direction", ...
         "Specify only one of direction or directions.");
 elseif ~isempty(options.directions)
     directions = options.directions;
@@ -28,7 +28,7 @@ if strlength(options.StoragePath) > 0
 end
 if strlength(storage)>0 && (isfile(storage) || isfile(storage+".bak"))
     if ~options.load_if_exists
-        error("radia:optuna:DuplicatedStudy", ...
+        error("optuna:DuplicatedStudy", ...
             "Study storage '%s' already exists. Set load_if_exists=true to load it.", ...
             storage);
     end

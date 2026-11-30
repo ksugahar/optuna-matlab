@@ -17,7 +17,7 @@ classdef BestValueStagnationEvaluator < optuna.BaseImprovementEvaluator
         function remaining=evaluate(obj,trials,direction)
             direction=lower(string(direction));
             if ~ismember(direction,["minimize","maximize"])
-                error("radia:optuna:Direction", ...
+                error("optuna:Direction", ...
                     "direction must be minimize or maximize.");
             end
             if istable(trials)
@@ -29,7 +29,7 @@ classdef BestValueStagnationEvaluator < optuna.BaseImprovementEvaluator
                 values=[complete.Value]';
             end
             if isempty(values)
-                error("radia:optuna:TerminatorTrials", ...
+                error("optuna:TerminatorTrials", ...
                     "At least one COMPLETE trial is required.");
             end
             if direction=="maximize"

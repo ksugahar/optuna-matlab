@@ -178,9 +178,9 @@ function testStudyUserAttributesPersist(testCase)
 path = string(tempname("C:\temp")) + ".h5";
 cleanup = onCleanup(@() deleteIfPresent(path));
 study = optuna.Study(StoragePath=path, AutoSave=true);
-study.set_user_attr("owner", "radia");
+study.set_user_attr("owner", "optuna");
 reloaded = optuna.Study(StoragePath=path);
-verifyEqual(testCase, reloaded.UserAttrs.owner, "radia");
+verifyEqual(testCase, reloaded.UserAttrs.owner, "optuna");
 clear cleanup;
 deleteIfPresent(path);
 end
@@ -220,7 +220,7 @@ end
 
 function testSimulinkRunnerContract(testCase)
 verifyError(testCase, @() optuna.SimulinkRunner("model", ScoreFcn=[]), ...
-    "radia:optuna:SimulinkScore");
+    "optuna:SimulinkScore");
 runner = optuna.SimulinkRunner("model", ...
     ScoreFcn=@(simOut, trial) 0, StopTime="1.0");
 verifyTrue(testCase, isa(runner, "optuna.SimulinkRunner"));
@@ -234,7 +234,7 @@ if ~hasSimulink
     return
 end
 
-modelName = "radia_optuna_runner_test";
+modelName = "optuna_runner_test";
 cleanup = onCleanup(@() closeIfLoaded(modelName));
 buildRunnerFixture(modelName, 1.0);
 time_s = reshape(0:0.1:1, [], 1);
@@ -261,8 +261,8 @@ if ~hasSimulink
     testCase.assumeFail("Simulink is not installed on this MATLAB runtime.");
     return
 end
-modelName = "radia_optuna_cae_contract";
-modelFile = "C:\temp\radia_optuna_cae_contract.slx";
+modelName = "optuna_cae_contract";
+modelFile = "C:\temp\optuna_cae_contract.slx";
 cleanup = onCleanup(@() closeAndDelete(modelName, modelFile));
 buildRunnerFixture(modelName, 0.2);
 save_system(modelName, modelFile);
@@ -293,7 +293,7 @@ verifyTrue(testCase, any(study.UserAttrTable.Name == "cae_validation"));
 verifyTrue(testCase, any(study.UserAttrTable.Name == "cae_artifacts"));
 row = find(study.UserAttrTable.Name == "cae_execution", 1);
 record = jsondecode(study.UserAttrTable.ValueJSON(row));
-verifyEqual(testCase, string(record.schema), "radia.optuna.cae-trial.v1");
+verifyEqual(testCase, string(record.schema), "optuna.cae-trial.v1");
 verifyEqual(testCase, string(record.status), "complete");
 verifyEqual(testCase, string(record.context.geometry_id), "fixture-v1");
 verifyEqual(testCase, strlength(string(record.model.sha256)), 64);
@@ -313,7 +313,7 @@ if ~hasSimulink
     testCase.assumeFail("Simulink is not installed on this MATLAB runtime.");
     return
 end
-modelName = "radia_optuna_cae_failure";
+modelName = "optuna_cae_failure";
 cleanup = onCleanup(@() closeIfLoaded(modelName));
 buildRunnerFixture(modelName, 0.1);
 time_s = reshape(0:0.1:0.1, [], 1);
@@ -332,7 +332,7 @@ failure = jsondecode(study.UserAttrTable.ValueJSON(find(rows, 1)));
 verifyEqual(testCase, string(failure.class), "mesh_invalid");
 verifyEqual(testCase, string(failure.stage), "postprocess");
 verifyFalse(testCase, failure.retryable);
-verifyEqual(testCase, string(failure.identifier), "radia:test:MeshQuality");
+verifyEqual(testCase, string(failure.identifier), "optuna:test:MeshQuality");
 clear cleanup
 closeIfLoaded(modelName);
 end
@@ -380,7 +380,7 @@ end
 front=study.paretoFront();
 verifyEqual(testCase,sort(front.TrialNumber),[0;1;2]);
 verifyEqual(testCase,height(study.ObjectiveTable),8);
-verifyError(testCase,@()study.bestTrial(),"radia:optuna:MultiObjectiveBest");
+verifyError(testCase,@()study.bestTrial(),"optuna:MultiObjectiveBest");
 reloaded=optuna.Study(StoragePath=path);
 verifyEqual(testCase,height(reloaded.paretoFront()),3);
 clear cleanup; deleteIfPresent(path);
@@ -388,7 +388,7 @@ end
 
 function testSimulinkRunnerParallelTrials(testCase)
 if isempty(ver("parallel")), testCase.assumeFail("Parallel Computing Toolbox is unavailable."); end
-name="radia_optuna_parallel_gate"; file="C:\temp\radia_optuna_parallel_gate.slx";
+name="optuna_parallel_gate"; file="C:\temp\optuna_parallel_gate.slx";
 cleanup=onCleanup(@()closeAndDelete(name,file));
 buildRunnerFixture(name,0.2);
 save_system(name,file); close_system(name,0);
@@ -411,8 +411,8 @@ pool = gcp();
 if isa(pool, "parallel.ThreadPool")
     testCase.assumeFail("Steady-state Simulink execution requires a process pool.");
 end
-name = "radia_optuna_parallel_failure_gate";
-file = "C:\temp\radia_optuna_parallel_failure_gate.slx";
+name = "optuna_parallel_failure_gate";
+file = "C:\temp\optuna_parallel_failure_gate.slx";
 cleanup = onCleanup(@()closeAndDelete(name, file));
 buildRunnerFixture(name, 0.1);
 save_system(name, file);
@@ -515,7 +515,7 @@ end
 
 function value=runnerMeshFailure(simOut,trial) %#ok<INUSD>
 value=NaN; %#ok<NASGU>
-error("radia:test:MeshQuality", ...
+error("optuna:test:MeshQuality", ...
     "Mesh element quality is invalid for this CAE trial.");
 end
 

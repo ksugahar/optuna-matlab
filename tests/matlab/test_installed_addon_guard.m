@@ -4,18 +4,18 @@ function tests = test_installed_addon_guard
 % Guards: the add-on acceptance never replaces or removes an add-on it did
 % not install, never writes the account's add-on folder or registry, and
 % cleans up its isolated scope after a failure that follows the install.
-% Assumes: RADIA_OPTUNA_MLTBX names the exact .mltbx under test and
-% RADIA_OPTUNA_SOURCE_SHA its source commit. Installs happen only in
+% Assumes: OPTUNA_MLTBX names the exact .mltbx under test and
+% OPTUNA_SOURCE_SHA its source commit. Installs happen only in
 % job-owned temporary add-on folders.
 tests = functiontests(localfunctions);
 end
 
 function setupOnce(testCase)
-testCase.TestData.Mltbx = string(getenv("RADIA_OPTUNA_MLTBX"));
-testCase.TestData.Sha = string(getenv("RADIA_OPTUNA_SOURCE_SHA"));
-assert(isfile(testCase.TestData.Mltbx), "Set RADIA_OPTUNA_MLTBX to the .mltbx under test.");
+testCase.TestData.Mltbx = string(getenv("OPTUNA_MLTBX"));
+testCase.TestData.Sha = string(getenv("OPTUNA_SOURCE_SHA"));
+assert(isfile(testCase.TestData.Mltbx), "Set OPTUNA_MLTBX to the .mltbx under test.");
 assert(~isempty(regexp(testCase.TestData.Sha, "^[0-9a-f]{40}$", "once")), ...
-    "Set RADIA_OPTUNA_SOURCE_SHA to its 40-digit source commit.");
+    "Set OPTUNA_SOURCE_SHA to its 40-digit source commit.");
 testCase.TestData.Checkout = string(fileparts(fileparts(fileparts(mfilename("fullpath")))));
 % Read the account baseline once, before any test switches folders: a read
 % just after a switch can see the asynchronously refreshing registry.
@@ -83,7 +83,7 @@ end
 function testFailureAfterInstallCleansTheIsolatedScope(testCase)
 before = string({dir(tempdir).name});
 verifyError(testCase, @()accept(testCase, Sha=string(repmat('0', 1, 40))), ...
-    "radia:optuna:AddonAcceptance");
+    "optuna:AddonAcceptance");
 verifyEmpty(testCase, which("optuna_mex"), "The failed run left the add-on on the path.");
 created = setdiff(string({dir(tempdir).name}), before);
 for name = created
@@ -98,7 +98,7 @@ root = string(tempname);
 mkdir(root);
 removeRoot = onCleanup(@()rmdir(root, "s"));
 verifyError(testCase, @()accept(testCase, InstallationRoot=root, Sha=string(repmat('0', 1, 40))), ...
-    "radia:optuna:AddonAcceptance");
+    "optuna:AddonAcceptance");
 verifyTrue(testCase, isfolder(root), "The acceptance deleted a supplied root.");
 verifyFalse(testCase, isfolder(fullfile(root, "Toolboxes", "optuna-matlab")), ...
     "The failed run did not uninstall the add-on it installed.");
@@ -138,12 +138,12 @@ verifyFalse(testCase, isfolder(fullfile(root, "Toolboxes", "optuna-matlab")), ..
 end
 
 function failure = verifyAcceptanceError(testCase, action)
-failure = MException("radia:optuna:NoError", "No error");
+failure = MException("optuna:NoError", "No error");
 try
     action();
     verifyFail(testCase, "The acceptance did not fail.");
 catch failure
-    verifyEqual(testCase, string(failure.identifier), "radia:optuna:AddonAcceptance");
+    verifyEqual(testCase, string(failure.identifier), "optuna:AddonAcceptance");
 end
 end
 
@@ -168,7 +168,7 @@ try
     action();
     verifyFail(testCase, "The acceptance did not refuse.");
 catch failure
-    verifyEqual(testCase, string(failure.identifier), "radia:optuna:AddonRefused");
+    verifyEqual(testCase, string(failure.identifier), "optuna:AddonRefused");
     verifySubstring(testCase, string(failure.message), messagePart);
 end
 end

@@ -8,7 +8,7 @@ addpath(fullfile(root,'matlab'));
 study=optuna.Study(Name="bridge-demo", ...
     Sampler=optuna.RandomSampler(31),AutoSave=false);
 study.set_metric_names("loss");
-study.set_user_attr("owner","radia");
+study.set_user_attr("owner","optuna");
 study.setInternalAttribute("source_id",7);
 trial=study.ask();
 value=trial.suggest_float("x-1",-1,1);
@@ -22,7 +22,7 @@ path=string(tempname)+".json";
 cleanup=onCleanup(@()deleteIfPresent(path));
 payload=optuna.export_study(study,Path=path);
 verifyEqual(testCase,string(payload.schema), ...
-    "radia.optuna.study-export.v2");
+    "optuna.study-export.v2");
 verifyTrue(testCase,isfile(path));
 restored=optuna.import_study(payload, ...
     Sampler=optuna.RandomSampler(31),AutoSave=false);
@@ -32,7 +32,7 @@ verifyEqual(testCase,restored.UserAttrTable.Name,"trial-tag");
 verifyEqual(testCase,restored.SystemAttrTable.Name,"worker-id");
 verifyEqual(testCase,restored.constraintsForTrial(0),[-0.5 0]);
 verifyEqual(testCase,restored.MetricNames,"loss");
-verifyEqual(testCase,string(restored.UserAttrs.owner),"radia");
+verifyEqual(testCase,string(restored.UserAttrs.owner),"optuna");
 verifyEqual(testCase,restored.SystemAttrs.source_id,7);
 clear cleanup
 end

@@ -35,7 +35,7 @@ classdef StudySummary
             suppliedDirection=~isempty(direction);
             suppliedDirections=~isempty(options.directions);
             if suppliedDirection==suppliedDirections
-                error("radia:optuna:StudySummaryDirection", ...
+                error("optuna:StudySummaryDirection", ...
                     "Specify exactly one of direction and directions.");
             end
             if suppliedDirections
@@ -54,7 +54,7 @@ classdef StudySummary
 
         function value=get.direction(obj)
             if numel(obj.DirectionValues)>1
-                error("radia:optuna:MultiObjectiveDirection", ...
+                error("optuna:MultiObjectiveDirection", ...
                     "This attribute is not available during multi-objective optimization.");
             end
             value=obj.DirectionValues(1);

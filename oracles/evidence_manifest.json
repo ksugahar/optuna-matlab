@@ -10,31 +10,31 @@
     },
     "api_coverage": {
       "path": "matlab/optuna_api_coverage.json",
-      "sha256": "4fb3063afd2983585c901a92eac1a1d7e6af4c2eab3ce4f6d2daa780a1a74e85"
+      "sha256": "63517cf10042d32a4278becaca51895cdf3619b45b4d6d98152f7790f366f3db"
     },
     "python_oracle": {
       "path": "oracles/optuna_oracle.json",
-      "sha256": "c981660f04e0500ed6fa60284c93ecf49dc09aba9192a88bf66fa8a9eea0e1a7"
+      "sha256": "3a6492dca8a64c7741e3d2554f022a808f69c1220fcf4041c4f8c7cda404cd26"
     },
     "public_api_inventory": {
       "path": "oracles/optuna_public_api.json",
-      "sha256": "f4b8bd46dd72bcafc8bd79651f368d90e7d77eeb318ad765f30b2363137bf678"
+      "sha256": "5992be470af661b4c3ceb1bbcd86e46dcb4392c72bb9aeb7e042850449345d7d"
     },
     "mcp_oracle": {
       "path": "oracles/optuna_mcp_oracle.json",
-      "sha256": "894dff133d12e2f2e13058b17bfa4dd5e81aadf8c36668042e0703b0d7f3cd0e"
+      "sha256": "c63a2853700ce6f8bc139197f064c9d674c7ab13de75413f28f366374531f583"
     },
     "test_manifest": {
       "path": "oracles/optuna_test_manifest.json",
-      "sha256": "5b556c1c71d9ebe4acee416bcd09c6fb8f38a10d3be30114362d3c44a9c09f74"
+      "sha256": "84a4df51caf82922ac7b3d439050d4f0ec08ba6ac255ec82cfe428a3de7b1c0c"
     },
     "cuda_oracle": {
-      "path": "oracles/optuna50_cuda_oracle.json",
-      "sha256": "73375a7e511cfccaa4916b4304c433c9f53e3d881df0b10c9dc5a3c29d0fa4d8"
+      "path": "oracles/optuna_tpe_oracle.json",
+      "sha256": "503792ad17279c14cbba276b91a30576ed70c249c91c450074f1820c63319da0"
     },
     "cuda_density_oracle": {
-      "path": "oracles/optuna_cuda_density_oracle.json",
-      "sha256": "167f8bef1d1088ab5c55c6bb2845c97e6084a496e665d672e9e877b20697545b"
+      "path": "oracles/optuna_density_oracle.json",
+      "sha256": "87a919b9dfd72c2c3799bd29f13951164c994aa59757fbe6b2e47b7f392daa9f"
     }
   }
 }

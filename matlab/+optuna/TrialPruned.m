@@ -6,7 +6,7 @@ classdef TrialPruned < optuna.OptunaError
     methods
         function obj=TrialPruned(varargin)
             obj@optuna.OptunaError(varargin{:});
-            obj.identifier="radia:optuna:TrialPruned";
+            obj.identifier="optuna:TrialPruned";
         end
     end
 end

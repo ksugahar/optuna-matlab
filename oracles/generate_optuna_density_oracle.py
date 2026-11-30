@@ -28,6 +28,6 @@ cases.append(dict(name="categorical", samples=(samples+1).tolist(), weights=weig
 for entry in cases:
     for key, value in dict(mu=[], sigma=[], low=0, high=1, log_scale=False, step=None, probabilities=[]).items():
         entry.setdefault(key, value)
-Path(__file__).with_name("optuna_cuda_density_oracle.json").write_text(json.dumps(dict(
-    schema="radia.optuna.cuda-density-oracle.v1", optuna_version=optuna.__version__, cases=cases),
+Path(__file__).with_name("optuna_density_oracle.json").write_text(json.dumps(dict(
+    schema="optuna.cuda-density-oracle.v1", optuna_version=optuna.__version__, cases=cases),
     indent=2)+"\n", encoding="utf-8")

@@ -4,7 +4,7 @@ classdef DuplicatedStudyError < optuna.OptunaError
     methods
         function obj=DuplicatedStudyError(varargin)
             obj@optuna.OptunaError(varargin{:});
-            obj.identifier="radia:optuna:DuplicatedStudyError";
+            obj.identifier="optuna:DuplicatedStudyError";
         end
     end
 end

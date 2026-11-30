@@ -15,7 +15,7 @@ arguments
     options.target = []
 end
 if options.objective_index>numel(study.Directions)
-    error("radia:optuna:ImportanceObjective", ...
+    error("optuna:ImportanceObjective", ...
         "objective_index exceeds the number of study objectives.");
 end
 upstreamOptuna=importPinnedOptuna();
@@ -24,7 +24,7 @@ pythonStudy=upstreamOptuna.create_study(pyargs( ...
     "direction",char(study.Directions(options.objective_index))));
 numbers=study.TrialTable.TrialNumber(study.TrialTable.State=="COMPLETE");
 if isempty(numbers)
-    error("radia:optuna:ImportanceTrials", ...
+    error("optuna:ImportanceTrials", ...
         "Parameter importance requires at least one COMPLETE trial.");
 end
 for number=reshape(numbers,1,[])
@@ -42,7 +42,7 @@ for number=reshape(numbers,1,[])
     objectiveRows=sortrows(study.ObjectiveTable( ...
         study.ObjectiveTable.TrialNumber==number,:),"ObjectiveIndex");
     if height(objectiveRows)<options.objective_index
-        error("radia:optuna:ImportanceObjective", ...
+        error("optuna:ImportanceObjective", ...
             "Trial %d does not contain objective %d.", ...
             number,options.objective_index);
     end
@@ -52,12 +52,12 @@ for number=reshape(numbers,1,[])
         numbersFromTrials=reshape([trials.Number],1,[]);
         source=trials(numbersFromTrials==number);
         if ~isscalar(source)
-            error("radia:optuna:ImportanceTarget", ...
+            error("optuna:ImportanceTarget", ...
                 "Could not resolve trial %d for the target callback.",number);
         end
         objectiveValue=options.target(source);
         if ~isnumeric(objectiveValue) || ~isscalar(objectiveValue)
-            error("radia:optuna:ImportanceTarget", ...
+            error("optuna:ImportanceTarget", ...
                 "The target callback must return a numeric scalar.");
         end
     end
@@ -85,7 +85,7 @@ switch lower(options.evaluator)
             "evaluate_on_local",options.evaluate_on_local};
         evaluator=importance.PedAnovaImportanceEvaluator(pyargs(pairs{:}));
     otherwise
-        error("radia:optuna:ImportanceEvaluator", ...
+        error("optuna:ImportanceEvaluator", ...
             "evaluator must be fanova, mdi, or ped_anova.");
 end
 pairs={"evaluator",evaluator,"normalize",options.normalize};
@@ -111,12 +111,12 @@ if environment.Status=="NotLoaded"
 end
 if environment.ExecutionMode~="InProcess" || ...
         ~startsWith(string(environment.Version),"3.12")
-    error("radia:optuna:ImportancePython", ...
+    error("optuna:ImportancePython", ...
         "Parameter importance requires in-process Python 3.12.");
 end
 upstreamOptuna=py.importlib.import_module("optuna");
 if string(py.builtins.getattr(upstreamOptuna,"__version__"))~=optuna.version()
-    error("radia:optuna:ImportancePython", ...
+    error("optuna:ImportancePython", ...
         "Parameter importance requires optuna==%s.",optuna.version());
 end
 end
@@ -137,7 +137,7 @@ elseif islogical(value) && isscalar(value)
 elseif isnumeric(value) && isscalar(value)
     result=py.builtins.float(double(value));
 else
-    error("radia:optuna:ImportanceParameter", ...
+    error("optuna:ImportanceParameter", ...
         "Only scalar string, logical, and numeric parameters are supported.");
 end
 end
@@ -165,7 +165,7 @@ switch distribution.kind
         end
         result=upstreamOptuna.distributions.CategoricalDistribution(py.list(choices));
     otherwise
-        error("radia:optuna:ImportanceParameter", ...
+        error("optuna:ImportanceParameter", ...
             "Unsupported distribution kind '%s'.",distribution.kind);
 end
 end

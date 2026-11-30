@@ -4,7 +4,7 @@ classdef UpdateFinishedTrialError < optuna.OptunaError
     methods
         function obj=UpdateFinishedTrialError(varargin)
             obj@optuna.OptunaError(varargin{:});
-            obj.identifier="radia:optuna:UpdateFinishedTrialError";
+            obj.identifier="optuna:UpdateFinishedTrialError";
         end
     end
 end

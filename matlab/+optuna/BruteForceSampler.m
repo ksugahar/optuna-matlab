@@ -13,7 +13,7 @@ classdef BruteForceSampler < optuna.BaseSampler
     end
 
     properties (Constant, Access=private)
-        StateSchema = "radia.optuna.brute-force-sampler-state.v1"
+        StateSchema = "optuna.brute-force-sampler-state.v1"
         SamplerName = "brute_force"
     end
 
@@ -38,7 +38,7 @@ classdef BruteForceSampler < optuna.BaseSampler
 
         function value=sampleFloat(obj,study,trial,name,low,high,options)
             if ~isfinite(options.Step)
-                error("radia:optuna:BruteForceInfinite", ...
+                error("optuna:BruteForceInfinite", ...
                     "Float distributions require a finite Step with BruteForceSampler.");
             end
             count=floor((high-low)/options.Step+1e-12);
@@ -153,7 +153,7 @@ classdef BruteForceSampler < optuna.BaseSampler
                 finished=ismember([paths(terminal).state], ...
                     ["COMPLETE","PRUNED","FAIL"]);
                 if any(finished) && any(~terminal)
-                    error("radia:optuna:BruteForceSearchSpace", ...
+                    error("optuna:BruteForceSearchSpace", ...
                         "A search-tree node is both terminal and expanded.");
                 end
                 if any(finished)
@@ -174,7 +174,7 @@ classdef BruteForceSampler < optuna.BaseSampler
                 nextEntries=nextEntries(~terminal);
             end
             if numel(unique(nextNames))~=1
-                error("radia:optuna:BruteForceSearchSpace", ...
+                error("optuna:BruteForceSearchSpace", ...
                     "Parameter order changed under the same search-tree branch.");
             end
             firstEntry=nextEntries(1);
@@ -182,7 +182,7 @@ classdef BruteForceSampler < optuna.BaseSampler
             for index=2:numel(paths)
                 if ~obj.sameCandidates(candidates, ...
                         paths(index).candidates{nextEntries(index)})
-                    error("radia:optuna:BruteForceSearchSpace", ...
+                    error("optuna:BruteForceSearchSpace", ...
                         "A finite distribution changed under the same branch.");
                 end
             end
@@ -250,7 +250,7 @@ classdef BruteForceSampler < optuna.BaseSampler
                 return
             end
             if ~isfinite(distribution.step)
-                error("radia:optuna:BruteForceInfinite", ...
+                error("optuna:BruteForceInfinite", ...
                     "Float distributions require a finite Step with BruteForceSampler.");
             end
             count=floor((distribution.high-distribution.low)/ ...
@@ -309,7 +309,7 @@ classdef BruteForceSampler < optuna.BaseSampler
                     double(state.seed)==obj.Seed && ...
                     logical(state.avoid_premature_stop)==obj.AvoidPrematureStop;
                 if ~valid
-                    error("radia:optuna:BruteForceState", ...
+                    error("optuna:BruteForceState", ...
                         "Stored brute-force state is invalid or incompatible.");
                 end
                 obj.Stream.State=state.random_state;

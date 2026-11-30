@@ -99,11 +99,11 @@ def generate():
                           above=[descriptor(d, above_weights) for d in upper.distributions],
                           samples=matlab_samples.tolist(), below_pdf=below_pdf.tolist(), above_pdf=above_pdf.tolist(),
                           best_index=best + 1, best=matlab_samples[best].tolist(), next_random=rng.rand(8).tolist()))
-    return dict(schema="radia.optuna.cuda-oracle.v1", optuna_version=optuna.__version__,
+    return dict(schema="optuna.cuda-oracle.v1", optuna_version=optuna.__version__,
                 numpy_version=np.__version__, generator_sha256=hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                 cases=cases, model_cases=model_cases())
 
 
 if __name__ == "__main__":
-    Path(__file__).with_name("optuna50_cuda_oracle.json").write_text(
+    Path(__file__).with_name("optuna_tpe_oracle.json").write_text(
         json.dumps(generate(), indent=2, allow_nan=False) + "\n", encoding="utf-8")

@@ -15,7 +15,7 @@ classdef MaxTrialsCallback
             states=upper(options.States);
             allowed=["WAITING","RUNNING","COMPLETE","PRUNED","FAIL"];
             if any(~ismember(states,allowed))
-                error("radia:optuna:TrialState", ...
+                error("optuna:TrialState", ...
                     "States contains an unsupported trial state.");
             end
             obj.NTrials=nTrials;

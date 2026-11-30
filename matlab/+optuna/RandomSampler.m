@@ -12,7 +12,7 @@ classdef RandomSampler < optuna.BaseSampler
     end
 
     properties (Constant, Access=private)
-        StateSchema = "radia.optuna.random-sampler-state.v1"
+        StateSchema = "optuna.random-sampler-state.v1"
         SamplerName = "random"
     end
 
@@ -32,16 +32,16 @@ classdef RandomSampler < optuna.BaseSampler
 
         function value = sampleFloat(obj, study, trial, ~, low, high, options)
             if ~isstruct(options) || ~isfield(options, "Log") || ~isfield(options, "Step")
-                error("radia:optuna:SamplerOptions", "Sampler options must contain Log and Step fields.");
+                error("optuna:SamplerOptions", "Sampler options must contain Log and Step fields.");
             end
             if ~(isfinite(low) && isfinite(high) && low <= high)
-                error("radia:optuna:Bounds", "Float bounds must satisfy low <= high.");
+                error("optuna:Bounds", "Float bounds must satisfy low <= high.");
             end
             if options.Log && low <= 0
-                error("radia:optuna:LogBounds", "Log-uniform bounds must be positive.");
+                error("optuna:LogBounds", "Log-uniform bounds must be positive.");
             end
             if isfinite(options.Step) && options.Step <= 0
-                error("radia:optuna:Step", "Step must be positive.");
+                error("optuna:Step", "Step must be positive.");
             end
             if low == high
                 value = low;
@@ -78,7 +78,7 @@ classdef RandomSampler < optuna.BaseSampler
         function value = sampleInteger(obj, study, trial, ~, low, high)
             if ~(isfinite(low) && isfinite(high) && low == floor(low) && ...
                     high == floor(high) && low <= high)
-                error("radia:optuna:Bounds", "Integer bounds must be finite integers with low <= high.");
+                error("optuna:Bounds", "Integer bounds must be finite integers with low <= high.");
             end
             if low == high
                 value = low;
@@ -93,7 +93,7 @@ classdef RandomSampler < optuna.BaseSampler
 
         function value = sampleCategorical(obj, study, trial, ~, choices)
             if isempty(choices)
-                error("radia:optuna:Choices", "Categorical choices must not be empty.");
+                error("optuna:Choices", "Categorical choices must not be empty.");
             end
             count = numel(choices);
             % _SearchSpaceTransform uses one independently sampled one-hot
@@ -137,7 +137,7 @@ classdef RandomSampler < optuna.BaseSampler
                         ~isfield(state, "random_state") || ...
                         string(state.schema) ~= obj.StateSchema || ...
                         double(state.seed) ~= obj.Seed
-                    error("radia:optuna:RandomState", ...
+                    error("optuna:RandomState", ...
                         "Stored random-sampler state is invalid or incompatible.");
                 end
                 obj.Stream.State = state.random_state;

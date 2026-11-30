@@ -12,20 +12,20 @@ classdef JournalFileStorage < optuna.BaseJournalBackend
                 file_path (1,1) string
                 lock_obj = []
             end
-            warning("radia:optuna:FutureWarning", ...
+            warning("optuna:FutureWarning", ...
                 "JournalFileStorage is deprecated; use JournalFileBackend.");
             obj.FilePath=file_path;
             if isempty(lock_obj)
                 lock_obj=optuna.JournalFileSymlinkLock(file_path);
             elseif ~isa(lock_obj,"optuna.JournalFileOpenLock")
-                error("radia:optuna:JournalLock", ...
+                error("optuna:JournalLock", ...
                     "lock_obj must implement the journal file lock contract.");
             end
             obj.Lock=lock_obj;
             if ~isfile(file_path)
                 [fileId,message]=fopen(file_path,"a");
                 if fileId<0
-                    error("radia:optuna:JournalFile","%s",message);
+                    error("optuna:JournalFile","%s",message);
                 end
                 fclose(fileId);
             end
@@ -37,7 +37,7 @@ classdef JournalFileStorage < optuna.BaseJournalBackend
             cleanup=onCleanup(@()obj.releaseLock());
             [fileId,message]=fopen(obj.FilePath,"a","n","UTF-8");
             if fileId<0
-                error("radia:optuna:JournalFile","%s",message);
+                error("optuna:JournalFile","%s",message);
             end
             fileCleanup=onCleanup(@()fclose(fileId));
             for index=1:numel(entries)
@@ -59,7 +59,7 @@ classdef JournalFileStorage < optuna.BaseJournalBackend
             end
             bytes=readBytes(obj.FilePath);
             if ~isempty(bytes) && bytes(end)~=10
-                error("radia:optuna:JournalFormat","Invalid log format.");
+                error("optuna:JournalFormat","Invalid log format.");
             end
             text=splitlines(string(native2unicode(bytes',"UTF-8")));
             if ~isempty(text) && text(end)==""
@@ -76,7 +76,7 @@ classdef JournalFileStorage < optuna.BaseJournalBackend
                 try
                     logs{index}=jsondecode(char(selected(index)));
                 catch cause
-                    error("radia:optuna:JournalFormat", ...
+                    error("optuna:JournalFormat", ...
                         "Invalid journal JSON: %s",cause.message);
                 end
             end
@@ -98,11 +98,11 @@ classdef JournalFileStorage < optuna.BaseJournalBackend
             elseif isstruct(logs)
                 entries=num2cell(reshape(logs,[],1));
             else
-                error("radia:optuna:JournalLogs", ...
+                error("optuna:JournalLogs", ...
                     "logs must be a struct array or cell array of structs.");
             end
             if any(~cellfun(@(value)isstruct(value)&&isscalar(value),entries))
-                error("radia:optuna:JournalLogs", ...
+                error("optuna:JournalLogs", ...
                     "Every journal log must be a scalar struct.");
             end
         end
@@ -112,7 +112,7 @@ end
 function bytes=readBytes(path)
 fileId=fopen(path,"r");
 if fileId<0
-    error("radia:optuna:JournalFile","Cannot read journal file '%s'.",path);
+    error("optuna:JournalFile","Cannot read journal file '%s'.",path);
 end
 cleanup=onCleanup(@()fclose(fileId));
 bytes=fread(fileId,Inf,"*uint8");

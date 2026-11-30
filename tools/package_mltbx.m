@@ -18,24 +18,24 @@ packageRoot = string(fullfile(char(packageRoot)));
 outputFile = string(fullfile(char(outputFile)));
 version = projectVersion(packageRoot);
 receiptFile = fullfile(packageRoot, "native_build.json");
-assert(isfile(receiptFile), "radia:optuna:PackageReceipt", ...
+assert(isfile(receiptFile), "optuna:PackageReceipt", ...
     "Missing native build receipt: %s", receiptFile);
 build = jsondecode(fileread(receiptFile));
 mexFile = fullfile(packageRoot, "matlab", "optuna_mex.mexw64");
-assert(isfile(mexFile), "radia:optuna:PackageMex", "Missing built MEX: %s", mexFile);
-assert(fileSha256(mexFile) == string(build.mex_sha256), "radia:optuna:PackageMex", ...
+assert(isfile(mexFile), "optuna:PackageMex", "Missing built MEX: %s", mexFile);
+assert(fileSha256(mexFile) == string(build.mex_sha256), "optuna:PackageMex", ...
     "The built MEX differs from its native build receipt.");
 assert(string(build.build_route) == "host-cxx-shared-library" && ...
-    string(build.wrapper) == "plain-msvc-mex", "radia:optuna:PackageRoute", ...
+    string(build.wrapper) == "plain-msvc-mex", "optuna:PackageRoute", ...
     "Unapproved native build route.");
-assert(~isfile(outputFile), "radia:optuna:PackageOutput", ...
+assert(~isfile(outputFile), "optuna:PackageOutput", ...
     "Output already exists: %s", outputFile);
 
 stage = string(tempname);
 mkdir(stage);
 removeStage = onCleanup(@()rmdir(stage, "s"));
 copyfile(fullfile(packageRoot, "matlab", "*"), stage);
-copyfile(receiptFile, fullfile(stage, "radia_optuna_native_build.json"));
+copyfile(receiptFile, fullfile(stage, "optuna_native_build.json"));
 copyfile(fullfile(packageRoot, "upstream.json"), ...
     fullfile(stage, "upstream.json"));
 copyfile(fullfile(packageRoot, "LICENSE"), fullfile(stage, "LICENSE"));
@@ -56,9 +56,9 @@ options.SupportedPlatforms = struct("Win64", true, "Glnxa64", false, ...
 options.ToolboxMatlabPath = stage;
 options.OutputFile = outputFile;
 matlab.addons.toolbox.packageToolbox(options);
-assert(isfile(outputFile), "radia:optuna:PackageOutput", "Packaging produced no file.");
+assert(isfile(outputFile), "optuna:PackageOutput", "Packaging produced no file.");
 
-receipt = struct("schema", "radia.optuna.mltbx-package.v1", ...
+receipt = struct("schema", "optuna.mltbx-package.v1", ...
     "version", version, "identifier", optuna.internal.addonIdentifier(), ...
     "source_sha", string(build.source_sha), "mex_sha256", string(build.mex_sha256), ...
     "mltbx", string(outputFile), "mltbx_sha256", fileSha256(outputFile));
@@ -67,13 +67,13 @@ end
 function version = projectVersion(packageRoot)
 text = fileread(fullfile(packageRoot, "pyproject.toml"));
 tokens = regexp(text, '(?m)^version\s*=\s*"([0-9]+(?:\.[0-9]+){2,3})"\s*$', "tokens", "once");
-assert(~isempty(tokens), "radia:optuna:PackageVersion", "Cannot read the project version.");
+assert(~isempty(tokens), "optuna:PackageVersion", "Cannot read the project version.");
 version = string(tokens{1});
 end
 
 function value = fileSha256(path)
 fileId = fopen(path, "r");
-assert(fileId >= 0, "radia:optuna:PackageHash", "Cannot read %s", path);
+assert(fileId >= 0, "optuna:PackageHash", "Cannot read %s", path);
 closeFile = onCleanup(@()fclose(fileId));
 bytes = fread(fileId, Inf, "*uint8");
 engine = java.security.MessageDigest.getInstance("SHA-256");

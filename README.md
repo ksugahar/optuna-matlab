@@ -13,14 +13,9 @@ MEX and needs no Python. No CUDA runtime, GPU code path or device selection exis
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
 
-Compatibility criterion `OPTUNA-COMPATIBILITY-20261031-01` (user approved
-2026-10-31) uses the pinned upstream Optuna release: absolute density error at most
-1e-10, absolute candidate-value error at most 5e-11, and exact RNG consumption
-and tie selection. Fixture bytes and generation provenance remain unchanged.
-Criterion approval does not certify an artifact: final-source add-on validation,
-upstream-derived lightweight protection and numerical mutation failure followed
-by restored PASS must be recorded before an adoption claim. No new adoption
-record is asserted here.
+Compatibility tests against pinned upstream Optuna check absolute density error
+(1e-10), absolute candidate-value error (5e-11), exact RNG consumption, and exact
+tie selection.
 
 Study/Trial management, history selection/gathering, ordered mixture weights,
 seeded random consumption and candidate generation remain ordered host work.
@@ -140,8 +135,7 @@ session.resume(); session.run();
 Generic Simulink optimization is part of the standalone contract.
 `optuna.SimulinkRunner` configures `Simulink.SimulationInput` objects,
 runs the model, extracts objectives and constraints, classifies failed trials,
-and records reproducible execution metadata without loading Radia. Radia-owned
-electromagnetic models and application blocks remain in the main distribution.
+and records reproducible execution metadata.
 
 The add-on ships two deliberately separated Simulink interfaces. The default
 `optuna.simulink.buildOptunaStudyBlock` facade exposes only `start`, `cancel`,
@@ -161,7 +155,7 @@ samplers in a batch study instead. The block does not silently substitute
 unscrambled QMC or the non-oracle MATLAB GP backend. User objective callbacks
 remain responsible for obeying the same step-time boundary.
 
-`radia_optuna_teaching.slx` and
+`optuna_teaching.slx` and
 `optuna.simulink.buildOptunaTeachingModel` provide known-optimum, Pareto, and
 pruned/failed student exercises. See
 [`OPTUNA_SIMULINK_LAB.md`](OPTUNA_SIMULINK_LAB.md). These exercises do not
@@ -244,8 +238,7 @@ the `.mltbx` to the GitHub Release. Approval runs through the protected
 ## Native execution boundary
 
 The CPU kernels build into one static archive that plain `optuna_mex` links
-(see NATIVE_BUILD.md). No NGSolve, TaskManager, Radia
-solver, CUDA runtime or MATLAB GPU library is linked.
+(see NATIVE_BUILD.md). The MEX links no CUDA runtime or MATLAB GPU library.
 
 Parzen numerical/categorical mixture densities and univariate/joint/grouped
 TPE candidate densities and selection execute in FP64 host kernels.

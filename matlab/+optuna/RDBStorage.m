@@ -40,7 +40,7 @@ classdef RDBStorage < optuna.BaseStorage
             end
             callback=options.heartbeat_stale_trial_callback;
             if isempty(callback) && ~isempty(options.failed_trial_callback)
-                warning("radia:optuna:FutureWarning", ...
+                warning("optuna:FutureWarning", ...
                     "failed_trial_callback is deprecated; use " + ...
                     "heartbeat_stale_trial_callback instead.");
                 callback=options.failed_trial_callback;
@@ -300,7 +300,7 @@ classdef RDBStorage < optuna.BaseStorage
         end
 
         function callback=get_failed_trial_callback(obj)
-            warning("radia:optuna:FutureWarning", ...
+            warning("optuna:FutureWarning", ...
                 "get_failed_trial_callback has been deprecated in v4.9.0. " + ...
                 "Use get_heartbeat_stale_trial_callback instead.");
             callback=obj.get_heartbeat_stale_trial_callback();
@@ -379,7 +379,7 @@ classdef RDBStorage < optuna.BaseStorage
 
         function trial=pythonTrial(obj,source)
             if ~isa(source,"optuna.FrozenTrial") || ~isscalar(source)
-                error("radia:optuna:StorageTrial", ...
+                error("optuna:StorageTrial", ...
                     "template_trial must be one FrozenTrial.");
             end
             params=obj.toPythonValue(source.Params);
@@ -544,7 +544,7 @@ classdef RDBStorage < optuna.BaseStorage
             elseif contains(message,"UpdateFinishedTrialError")
                 throw(optuna.UpdateFinishedTrialError(message));
             elseif contains(message,"KeyError") || contains(message,"not found")
-                error("radia:optuna:StudyNotFound","%s",message);
+                error("optuna:StudyNotFound","%s",message);
             end
             rethrow(cause)
         end
@@ -555,7 +555,7 @@ classdef RDBStorage < optuna.BaseStorage
                 environment=pyenv(ExecutionMode="InProcess");
             end
             if environment.ExecutionMode~="InProcess"
-                error("radia:optuna:RDBStoragePython", ...
+                error("optuna:RDBStoragePython", ...
                     "RDBStorage requires in-process Python. Configure pyenv first.");
             end
             try
@@ -570,11 +570,11 @@ classdef RDBStorage < optuna.BaseStorage
                 version=string(py.builtins.getattr( ...
                     obj.OptunaModule,"__version__"));
             catch cause
-                error("radia:optuna:RDBStoragePython", ...
+                error("optuna:RDBStoragePython", ...
                     "Install the pinned upstream Optuna stack (pyproject.toml upstream list): %s",cause.message);
             end
             if version~=optuna.version()
-                error("radia:optuna:RDBStorageVersion", ...
+                error("optuna:RDBStorageVersion", ...
                     "RDBStorage requires optuna==%s, found %s.",optuna.version(),version);
             end
         end

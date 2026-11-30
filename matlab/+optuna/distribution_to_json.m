@@ -4,7 +4,7 @@ arguments
     distribution
 end
 if ~optuna.internal.DistributionCodec.isSpec(distribution)
-    error("radia:optuna:Distribution", ...
+    error("optuna:Distribution", ...
         "A distribution requires kind and name fields.");
 end
 distribution=optuna.internal.DistributionCodec.normalize(distribution);
@@ -27,7 +27,7 @@ switch name
         attributes=struct("step",distribution.step,"low",distribution.low, ...
             "high",distribution.high);
     otherwise
-        error("radia:optuna:DistributionKind", ...
+        error("optuna:DistributionKind", ...
             "Unsupported distribution '%s'.",name);
 end
 encoded=string(jsonencode(struct("name",name,"attributes",attributes)));

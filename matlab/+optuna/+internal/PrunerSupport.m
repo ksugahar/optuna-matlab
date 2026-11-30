@@ -65,11 +65,11 @@ classdef PrunerSupport
 
         function validateSchedule(warmupSteps,intervalSteps)
             if warmupSteps<0 || warmupSteps~=floor(warmupSteps)
-                error("radia:optuna:PrunerWarmup", ...
+                error("optuna:PrunerWarmup", ...
                     "NWarmupSteps must be a nonnegative integer.");
             end
             if intervalSteps<1 || intervalSteps~=floor(intervalSteps)
-                error("radia:optuna:PrunerInterval", ...
+                error("optuna:PrunerInterval", ...
                     "IntervalSteps must be a positive integer.");
             end
         end

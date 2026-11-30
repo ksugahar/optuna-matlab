@@ -17,7 +17,7 @@ classdef ThresholdPruner < optuna.BasePruner
                 options.IntervalSteps (1,1) double = 1
             end
             if isnan(options.Lower) && isnan(options.Upper)
-                error("radia:optuna:PrunerThreshold", ...
+                error("optuna:PrunerThreshold", ...
                     "Either Lower or Upper must be specified.");
             end
             lower=options.Lower;
@@ -25,7 +25,7 @@ classdef ThresholdPruner < optuna.BasePruner
             if isnan(lower), lower=-Inf; end
             if isnan(upper), upper=Inf; end
             if lower>upper
-                error("radia:optuna:PrunerThreshold", ...
+                error("optuna:PrunerThreshold", ...
                     "Lower and Upper must be ordered non-NaN thresholds.");
             end
             optuna.internal.PrunerSupport.validateSchedule( ...

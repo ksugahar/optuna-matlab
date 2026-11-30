@@ -187,7 +187,7 @@ def build_inventory() -> dict[str, object]:
         for symbol in module["symbols"]
     )
     return {
-        "schema": "radia.test.optuna50-public-api.v1",
+        "schema": "optuna.test50-public-api.v1",
         "optuna_version": optuna.__version__,
         "module_count": len(modules),
         "symbol_count": symbol_count,

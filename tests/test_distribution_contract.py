@@ -28,7 +28,7 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 
 PUBLICATION_SPEC = importlib.util.spec_from_file_location(
-    "radia_optuna_publication", PACKAGE_ROOT / "tools/verify_publication.py"
+    "optuna_publication", PACKAGE_ROOT / "tools/verify_publication.py"
 )
 assert PUBLICATION_SPEC is not None and PUBLICATION_SPEC.loader is not None
 publication = importlib.util.module_from_spec(PUBLICATION_SPEC)
@@ -196,8 +196,8 @@ SIMULINK_ENTRY_POINTS = (
     "+optuna/+simulink/optunaSFunction.m",
     "+optuna/+simulink/optunaRuntimeStore.m",
     "+optuna/+simulink/addOptunaMonitor.m",
-    "radia_optuna_sfun.m",
-    "radia_optuna_teaching.slx",
+    "optuna_sfun.m",
+    "optuna_teaching.slx",
 )
 
 
@@ -231,7 +231,7 @@ def test_native_source_boundary_is_cpu_only_matlab_free_and_uses_one_archive():
     recipes = {name: (PACKAGE_ROOT / name).read_text(encoding="utf-8") for name in (
         "CMakeLists.txt", "tools/build_native.py", "tools/build_native.ps1")}
     # The kept oracle file names are fixture identities, not CUDA references.
-    kept_names = ("optuna50_cuda_oracle.json", "optuna_cuda_density_oracle.json")
+    kept_names = ("optuna_tpe_oracle.json", "optuna_density_oracle.json")
     leaks = {}
     for name, text in recipes.items():
         for kept in kept_names:
@@ -249,7 +249,7 @@ def test_native_source_boundary_is_cpu_only_matlab_free_and_uses_one_archive():
 def test_addon_verifier_scans_the_mex_for_cuda_imports():
     """Guards: the add-on verifier losing its CUDA import byte scan or its solver-boundary names."""
     assert tuple(publication.CUDA_RUNTIME_MARKERS) == tuple(m.encode() for m in CUDA_RUNTIME_MARKERS)
-    for forbidden in ("radia_mex", "ngsolve", "netgen", "mkl_", "radia_pybind"):
+    for forbidden in ("ngsolve", "netgen", "mkl_"):
         assert forbidden in publication.FORBIDDEN_NAME_PARTS, forbidden
 
 

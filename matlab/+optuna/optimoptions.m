@@ -1,14 +1,14 @@
 function options = optimoptions(varargin)
 %OPTIMOPTIONS Create options for optuna.optimize.
-%   OPTIONS = RADIA.OPTUNA.OPTIMOPTIONS(Name=Value, ...) returns an options
+%   OPTIONS = OPTUNA.OPTIMOPTIONS(Name=Value, ...) returns an options
 %   object, the way Global Optimization Toolbox solvers are configured.
 %
-%   OPTIONS = RADIA.OPTUNA.OPTIMOPTIONS("optuna", Name=Value, ...) accepts a
+%   OPTIONS = OPTUNA.OPTIMOPTIONS("optuna", Name=Value, ...) accepts a
 %   leading solver name, matching optimoptions(@ga, ...) usage.  "optuna" is
 %   the only solver this package provides; any other name is an error rather
 %   than a silently ignored argument.
 %
-%   OPTIONS = RADIA.OPTUNA.OPTIMOPTIONS(OLD, Name=Value, ...) copies OLD and
+%   OPTIONS = OPTUNA.OPTIMOPTIONS(OLD, Name=Value, ...) copies OLD and
 %   overrides the named options, matching optimoptions(oldopts, ...).
 %
 %   Example:
@@ -38,7 +38,7 @@ if ~isempty(varargin)
                 ismember(lower(name), ["optuna", "@optuna", "optuna.optimize"])
             first = 2;
         elseif mod(numel(varargin), 2) ~= 0
-            error("radia:optuna:OptimOptions", ...
+            error("optuna:OptimOptions", ...
                 "'%s' is not a solver this package provides. " + ...
                 "Use ""optuna"", or pass only Name=Value options.", name);
         end
@@ -47,7 +47,7 @@ end
 
 pairs = varargin(first:end);
 if mod(numel(pairs), 2) ~= 0
-    error("radia:optuna:OptimOptions", ...
+    error("optuna:OptimOptions", ...
         "Options must be supplied as Name=Value pairs.");
 end
 
@@ -62,7 +62,7 @@ for index = 1:2:numel(pairs)
     name = string(pairs{index});
     match = known(strcmpi(known, name));
     if isempty(match)
-        error("radia:optuna:OptimOptions", ...
+        error("optuna:OptimOptions", ...
             "Unknown option '%s'. Available options: %s.", ...
             name, strjoin(sort(known), ", "));
     end

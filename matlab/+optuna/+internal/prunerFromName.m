@@ -21,7 +21,7 @@ switch lower(name)
     case "threshold"
         pruner = optuna.ThresholdPruner();
     otherwise
-        error("radia:optuna:PrunerName", ...
+        error("optuna:PrunerName", ...
             "Unknown pruner '%s'.", name);
 end
 end

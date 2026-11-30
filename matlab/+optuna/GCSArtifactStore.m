@@ -13,7 +13,7 @@ classdef GCSArtifactStore < handle
                 client = []
             end
             if isempty(client)
-                error("radia:optuna:GCSDependency", ...
+                error("optuna:GCSDependency", ...
                     "GCSArtifactStore requires an explicit MATLAB GCS client adapter.");
             end
             obj.bucket_name=bucket_name;
@@ -24,7 +24,7 @@ classdef GCSArtifactStore < handle
             obj.requireOperation("get_blob");
             bytes=obj.client.get_blob(obj.bucket_name,string(artifact_id));
             if isempty(bytes)
-                error("radia:optuna:ArtifactNotFound","not found");
+                error("optuna:ArtifactNotFound","not found");
             end
             bytes=reshape(uint8(bytes),[],1);
         end
@@ -45,7 +45,7 @@ classdef GCSArtifactStore < handle
         function requireOperation(obj,name)
             if ~isstruct(obj.client) || ~isfield(obj.client,name) || ...
                     ~isa(obj.client.(name),"function_handle")
-                error("radia:optuna:GCSClient", ...
+                error("optuna:GCSClient", ...
                     "The GCS client adapter must provide %s.",name);
             end
         end

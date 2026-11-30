@@ -4666,6 +4666,6 @@
     }
   ],
   "optuna_version": "5.1.0",
-  "schema": "radia.test.optuna50-public-api.v1",
+  "schema": "optuna.test50-public-api.v1",
   "symbol_count": 207
 }

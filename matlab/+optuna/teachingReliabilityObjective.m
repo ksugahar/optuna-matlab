@@ -10,7 +10,7 @@ x = double(values.x);
 metric = (x - 0.1)^2;
 context.report(metric + 0.1, 0);
 if x < -0.5
-    error("radia:optuna:TeachingFailure", ...
+    error("optuna:TeachingFailure", ...
         "Deliberate teaching failure for x=%g.", x);
 end
 if x > 0.5

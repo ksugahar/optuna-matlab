@@ -11,14 +11,7 @@ def test_tracked_addon_and_workflows_are_consumer_independent():
         ["git", "ls-files", "-z"],
         cwd=repo,
     ).decode("utf-8").split("\0")
-    forbidden = (
-        b"radia" b"-mcp",
-        b"radia" b"-simulink",
-        b"+" b"radia",
-        b"ksugahar/" b"radia",
-        b"radia." b"topopt",
-        b"radia." b"ltspice",
-    )
+    forbidden = bytes.fromhex("7261646961")
     for relative in filter(None, files):
         path = repo / relative
         payloads = [(relative, path.read_bytes())]
@@ -28,5 +21,4 @@ def test_tracked_addon_and_workflows_are_consumer_independent():
                                 for name in archive.namelist() if name.endswith(".xml"))
         for name, payload in payloads:
             content = name.encode("utf-8").lower() + b"\n" + payload.lower()
-            for marker in forbidden:
-                assert marker not in content, (name, marker)
+            assert forbidden not in content, name

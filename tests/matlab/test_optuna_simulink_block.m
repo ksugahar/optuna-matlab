@@ -18,8 +18,8 @@ for index=1:numel(testCase.TestData.Paths)
 end
 end
 function testTriggeredBlockRunsStudy(testCase)
-m="radia_optuna_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
-optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="radia_optuna_quadratic",NumTrials=30,SampleTime_s=0.1,Save=false);
+m="optuna_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
+optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="optuna_quadratic",NumTrials=30,SampleTime_s=0.1,Save=false);
 add_block('simulink/Sources/Constant',m+"/Trigger",'Value','1','Position',[40 105 100 135]);
 add_block('simulink/Sinks/To Workspace',m+"/Best",'VariableName','best_value','SaveFormat','Array','Position',[430 85 520 115]);
 add_block('simulink/Sinks/To Workspace',m+"/Status",'VariableName','status_value','SaveFormat','Array','Position',[430 155 520 185]);
@@ -31,8 +31,8 @@ verifyGreaterThan(testCase,sum(updates),0);
 clear cleanup; closeModel(m);
 end
 function testSimulinkOutputsLiveParetoEvolution(testCase)
-m="radia_optuna_pareto_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
-optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="radia_optuna_biobjective",NumTrials=12, ...
+m="optuna_pareto_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
+optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="optuna_biobjective",NumTrials=12, ...
     Directions=["minimize","minimize"],SampleTime_s=0.1,Save=false);
 add_block('simulink/Sources/Constant',m+"/Trigger",'Value','1');
 add_block('simulink/Sinks/To Workspace',m+"/ParetoCount",'VariableName','pareto_count','SaveFormat','Array');
@@ -50,7 +50,7 @@ verifyGreaterThan(testCase,sum(updates),0);
 clear cleanup; closeModel(m);
 end
 function testMonitorUsesSimulinkScopesAndNoBrowser(testCase)
-m="radia_optuna_monitor_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
+m="optuna_monitor_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
 path=optuna.simulink.addOptunaMonitor(m);
 verifyEqual(testCase,string(get_param(path+"/Optimization History","BlockType")),"Scope");
 verifyEqual(testCase,string(get_param(path+"/Pareto Front","BlockType")),"Record");
@@ -60,10 +60,10 @@ verifyEqual(testCase,string(contract.visualization),"simulink-scope-xy");
 clear cleanup; closeModel(m);
 end
 function testObjectiveFunctionHandleParameter(testCase)
-m="radia_optuna_handle_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
-path=optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="radia_optuna_quadratic", ...
+m="optuna_handle_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
+path=optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="optuna_quadratic", ...
  NumTrials=2,SampleTime_s=0.1,Save=false);
-set_param(path,"objective_fcn","@(trial)radia_optuna_quadratic(trial)");
+set_param(path,"objective_fcn","@(trial)optuna_quadratic(trial)");
 add_block('simulink/Sources/Constant',m+"/Trigger",'Value','1');
 add_block('simulink/Sinks/To Workspace',m+"/Status", ...
  'VariableName','status_value','SaveFormat','Array');
@@ -75,8 +75,8 @@ verifyEqual(testCase,status(end),1);
 clear cleanup; closeModel(m);
 end
 function testCAEFailuresAreRecordedAndStudyContinues(testCase)
-m="radia_optuna_failure_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
-path=optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="radia_optuna_mesh_failure", ...
+m="optuna_failure_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
+path=optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="optuna_mesh_failure", ...
  NumTrials=3,SampleTime_s=0.1,Save=false);
 ports=get_param(path,"PortHandles");
 verifyEqual(testCase,numel(ports.Inport),6);
@@ -112,8 +112,8 @@ verifyEqual(testCase,code(end),3);
 clear cleanup; closeModel(m);
 end
 function testCancelStopsActiveStudy(testCase)
-m="radia_optuna_cancel_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
-optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="radia_optuna_quadratic", ...
+m="optuna_cancel_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
+optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="optuna_quadratic", ...
  NumTrials=20,SampleTime_s=0.1,Save=false);
 add_block('simulink/Sources/Constant',m+"/Start",'Value','1');
 add_block('simulink/Sources/Step',m+"/Cancel", ...
@@ -136,7 +136,7 @@ end
 function testLiveMonitorReceivesTrialProgress(testCase)
 monitor=optuna.LiveMonitor(Visible=false); cleanup=onCleanup(@()delete(monitor));
 study=optuna.createStudy(AutoSave=false,ProgressFcn=@monitor.update);
-study.optimize(@radia_optuna_quadratic,3);
+study.optimize(@optuna_quadratic,3);
 verifyEqual(testCase,monitor.UpdateCount,6);
 verifyTrue(testCase,isgraphics(monitor.Figure));
 clear cleanup; delete(monitor);
@@ -153,20 +153,20 @@ verifyEqual(testCase,height(study.paretoFront()),3);
 clear cleanup; delete(monitor);
 end
 function testBuilderExposesLargeNativeSamplerChoices(testCase)
-m="radia_optuna_large_sampler_choices";
+m="optuna_large_sampler_choices";
 cleanup=onCleanup(@()closeModel(m));
 new_system(m);
 for choice=["gp","qmc"]
     verifyError(testCase,@()optuna.simulink.buildOptunaBlock(m, ...
-        ObjectiveFcn="radia_optuna_quadratic",Sampler=choice,Save=false), ...
-        "radia:simulink:OptunaPythonSampler");
+        ObjectiveFcn="optuna_quadratic",Sampler=choice,Save=false), ...
+        "optuna:simulink:OptunaPythonSampler");
     verifyError(testCase,@()optuna.simulink.buildOptunaStudyBlock(m, ...
-        ObjectiveFcn="radia_optuna_quadratic",Sampler=choice,Save=false), ...
-        "radia:simulink:OptunaPythonSampler");
+        ObjectiveFcn="optuna_quadratic",Sampler=choice,Save=false), ...
+        "optuna:simulink:OptunaPythonSampler");
 end
 for choice=["nsgaiii","bruteforce"]
     path=optuna.simulink.buildOptunaBlock(m, ...
-        ObjectiveFcn="radia_optuna_quadratic",NumTrials=2, ...
+        ObjectiveFcn="optuna_quadratic",NumTrials=2, ...
         Sampler=choice,Save=false);
     verifyEqual(testCase,string(get_param(path,"sampler_name")),choice);
     parameter=Simulink.Mask.get(path).getParameter("sampler_name");
@@ -180,21 +180,21 @@ clear cleanup; closeModel(m);
 end
 
 function testSessionModeSupportsPauseResumeSelectAndApply(testCase)
-m="radia_optuna_session_block_test";
+m="optuna_session_block_test";
 cleanup=onCleanup(@()closeModel(m));
 baseCleanup=onCleanup(@()evalin("base", ...
-    "clear('radia_optuna_parameters','simulink_session_x')"));
+    "clear('optuna_parameters','simulink_session_x')"));
 directory=string(tempname("C:\temp"));
 mkdir(directory);
 directoryCleanup=onCleanup(@()rmdir(directory,"s"));
 new_system(m);
 parameter=optuna.OptimizationParameter("simulink_session_x", ...
     Minimum=-1,Maximum=1);
-assignin("base","radia_optuna_parameters",parameter);
+assignin("base","optuna_parameters",parameter);
 path=optuna.simulink.buildOptunaBlock(m, ...
-    ObjectiveFcn="radia_optuna_session_quadratic",NumTrials=5, ...
+    ObjectiveFcn="optuna_session_quadratic",NumTrials=5, ...
     SampleTime_s=0.1,Sampler="random",Seed=53,Pruner="none", ...
-    ParameterSpec="radia_optuna_parameters", ...
+    ParameterSpec="optuna_parameters", ...
     StoragePath=directory+"\study.h5",Save=false);
 verifyEqual(testCase,string(get_param(path,"seed")),"53");
 verifyEqual(testCase,string(get_param(path,"pruner_name")),"none");
@@ -241,14 +241,14 @@ clear directoryCleanup baseCleanup cleanup
 end
 function testAutoSamplerStaysNativeAndRejectsLegacyGP(testCase)
 for objectives=[1,2]
-    m="radia_optuna_native_auto_test";
+    m="optuna_native_auto_test";
     directory=string(tempname("C:\temp")); mkdir(directory);
     directoryCleanup=onCleanup(@()rmdir(directory,"s"));
     cleanup=onCleanup(@()closeModel(m)); new_system(m);
     if objectives==1
-        objective="radia_optuna_quadratic";
+        objective="optuna_quadratic";
     else
-        objective="radia_optuna_biobjective";
+        objective="optuna_biobjective";
     end
     storage=directory+"\study.h5";
     block=optuna.simulink.buildOptunaBlock(m,ObjectiveFcn=objective, ...

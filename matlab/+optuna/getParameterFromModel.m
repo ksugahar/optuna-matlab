@@ -1,6 +1,6 @@
 function parameters = getParameterFromModel(model, names)
 %GETPARAMETERFROMMODEL Read tunable parameters out of a Simulink model.
-%   PARAMETERS = RADIA.OPTUNA.GETPARAMETERFROMMODEL(MODEL, NAMES) returns a
+%   PARAMETERS = OPTUNA.GETPARAMETERFROMMODEL(MODEL, NAMES) returns a
 %   optuna.OptimizationParameter for each name, with Value taken from
 %   the model, matching how sdo.getParameterFromModel starts an optimization.
 %
@@ -27,7 +27,7 @@ arguments
     names (1,:) string
 end
 if exist("get_param", "file") ~= 2
-    error("radia:optuna:SimulinkRequired", ...
+    error("optuna:SimulinkRequired", ...
         "getParameterFromModel needs Simulink; get_param is not available.");
 end
 
@@ -51,12 +51,12 @@ for index = 1:numel(names)
         found = true;
     end
     if ~found
-        error("radia:optuna:ParameterNotFound", ...
+        error("optuna:ParameterNotFound", ...
             "Parameter '%s' is in neither the '%s' model workspace nor " + ...
             "the base workspace.", name, model);
     end
     if ~isnumeric(value) || ~isscalar(value)
-        error("radia:optuna:ParameterNotScalar", ...
+        error("optuna:ParameterNotScalar", ...
             "Parameter '%s' is %s of size %s; optimize searches scalar " + ...
             "numeric parameters.", name, class(value), ...
             mat2str(size(value)));

@@ -11,7 +11,7 @@ classdef PolynomialMutation < optuna.nsgaii.BaseMutation
                 options.Eta (1,1) double = 20.0
             end
             if ~isfinite(options.Eta) || options.Eta<0
-                error("radia:optuna:PolynomialMutationEta", ...
+                error("optuna:PolynomialMutationEta", ...
                     "Eta must be a nonnegative finite scalar.");
             end
             obj.Eta=double(options.Eta);

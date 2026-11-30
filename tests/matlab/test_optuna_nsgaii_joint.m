@@ -42,7 +42,7 @@ row=study.SamplerStateTable.Sampler=="nsgaii";
 state=study.SamplerStateTable.State{row};
 
 verifyEqual(testCase,study.SamplerStateTable.Schema(row), ...
-    "radia.optuna.nsgaii-sampler-state.v4");
+    "optuna.nsgaii-sampler-state.v4");
 verifyEqual(testCase,state.generation_by_trial, ...
     [0 0;1 0;2 1;3 1]);
 verifyEqual(testCase,numel(state.generation_parent_cache),1);

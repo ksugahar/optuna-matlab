@@ -27,7 +27,7 @@ classdef (Abstract) BaseTrial < handle
         end
 
         function report(~,~,~)
-            error("radia:optuna:AbstractTrial", ...
+            error("optuna:AbstractTrial", ...
                 "The concrete trial must implement report.");
         end
 

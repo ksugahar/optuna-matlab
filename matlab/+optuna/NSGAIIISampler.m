@@ -37,7 +37,7 @@ classdef NSGAIIISampler < optuna.BaseGASampler
             end
             obj@optuna.BaseGASampler(options.PopulationSize);
             if options.PopulationSize<2
-                error("radia:optuna:NSGAIIIPopulation", ...
+                error("optuna:NSGAIIIPopulation", ...
                     "PopulationSize must be at least 2.");
             end
             referencePoints=double(options.ReferencePoints);
@@ -46,7 +46,7 @@ classdef NSGAIIISampler < optuna.BaseGASampler
                     any(~isfinite(referencePoints),"all") || ...
                     any(referencePoints<0,"all") || ...
                     any(sum(referencePoints,2)<=0))
-                error("radia:optuna:NSGAIIIReferencePoints", ...
+                error("optuna:NSGAIIIReferencePoints", ...
                     "ReferencePoints must be finite, nonnegative, nonzero rows.");
             end
             obj.Seed=optuna.internal.resolveSeed(options.Seed);
@@ -190,7 +190,7 @@ classdef NSGAIIISampler < optuna.BaseGASampler
                 end
             end
             if any(isnan(values),"all")
-                error("radia:optuna:NSGAIIIObservations", ...
+                error("optuna:NSGAIIIObservations", ...
                     "NSGA-III objective values must not be NaN.");
             end
         end
@@ -198,7 +198,7 @@ classdef NSGAIIISampler < optuna.BaseGASampler
         function points=referencePointsFor(obj,nObjectives)
             if ~isempty(obj.ReferencePoints)
                 if size(obj.ReferencePoints,2)~=nObjectives
-                    error("radia:optuna:NSGAIIIReferencePoints", ...
+                    error("optuna:NSGAIIIReferencePoints", ...
                         "ReferencePoints must have one column per objective.");
                 end
                 points=obj.ReferencePoints;

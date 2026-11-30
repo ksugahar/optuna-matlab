@@ -1,6 +1,6 @@
 function value = decodeTypedTree(tree, label)
 %DECODETYPEDTREE Rebuild a MATLAB value from encodeTypedTree arrays.
-%   Every structural inconsistency raises radia:optuna:StorageFormat.
+%   Every structural inconsistency raises optuna:StorageFormat.
 arguments
     tree (1,1) struct
     label (1,1) string = "value"
@@ -181,7 +181,7 @@ end
     end
 
     function invalid(message)
-        error("radia:optuna:StorageFormat", ...
+        error("optuna:StorageFormat", ...
             "Typed HDF5 tree '%s' is invalid: %s.", label, message);
     end
 end

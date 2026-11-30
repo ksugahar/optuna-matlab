@@ -11,20 +11,20 @@ if environment.Status=="NotLoaded"
     environment=pyenv(ExecutionMode="InProcess");
 end
 if environment.ExecutionMode~="InProcess"
-    error("radia:optuna:IntegrationPython", ...
+    error("optuna:IntegrationPython", ...
         "Optuna integrations require in-process Python.");
 end
 try
     optunaModule=py.importlib.import_module("optuna");
     version=string(py.builtins.getattr(optunaModule,"__version__"));
     if version~=optuna.version()
-        error("radia:optuna:IntegrationVersion", ...
+        error("optuna:IntegrationVersion", ...
             "Optuna integrations require optuna==%s, found %s.",optuna.version(),version);
     end
     module=py.importlib.import_module("optuna.integration");
     symbol=py.builtins.getattr(module,char(symbolName));
 catch cause
-    error("radia:optuna:IntegrationUnavailable", ...
+    error("optuna:IntegrationUnavailable", ...
         "Optuna integration '%s' is unavailable: %s", ...
         symbolName,cause.message);
 end

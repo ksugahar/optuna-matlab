@@ -53,8 +53,8 @@ commit that changes no expected values:
   the test manifest, the MATLAB consumers in `tests/matlab/` and
   `validation_test/`, and `matlab/` metadata. Use `git grep optuna50_` to find
   them.
-- Keep the TPE selection/model producer/fixture pair (`oracles/generate_optuna50_cuda_oracle.py`
-  and `oracles/optuna50_cuda_oracle.json`) at its original paths. The
+- Keep the TPE selection/model producer/fixture pair (`oracles/generate_optuna_tpe_oracle.py`
+  and `oracles/optuna_tpe_oracle.json`) as the reference inputs. The
   producer writes the fixture by a hard-coded file name, and its
   LF-normalized bytes are hashed into that fixture. Renaming it now would
   either change those bytes or leave it writing to an obsolete name. Rename
@@ -98,7 +98,7 @@ package shares is implemented to match the new oracle.
 ## 5. Set the release version
 
 Set the package version and update the CHANGELOG before qualification. An
-upstream migration uses the pinned Optuna release version. A Radia-only
+upstream migration uses the pinned Optuna release version. A MATLAB port
 release on that pin increments the fourth release segment (`major.minor.patch.revision`).
 The release workflow binds the `pyproject.toml` version, the
 `optuna-matlab-v<version>` tag, the successful main CI run and the add-on's

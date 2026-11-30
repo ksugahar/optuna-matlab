@@ -21,7 +21,7 @@ switch string(action)
         end
         value = [];
     otherwise
-        error('radia:simulink:OptunaRuntimeAction', ...
+        error('optuna:simulink:OptunaRuntimeAction', ...
             'Unknown Optuna runtime-store action: %s', action);
 end
 end

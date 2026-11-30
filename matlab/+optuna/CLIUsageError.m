@@ -4,7 +4,7 @@ classdef CLIUsageError < optuna.OptunaError
     methods
         function obj=CLIUsageError(varargin)
             obj@optuna.OptunaError(varargin{:});
-            obj.identifier="radia:optuna:CLIUsageError";
+            obj.identifier="optuna:CLIUsageError";
         end
     end
 end

@@ -6,13 +6,13 @@ arguments
     python (1,1) string
     buildDirectory (1,1) string
 end
-assert(ispc && isfile(python),'radia:optuna:Build','An explicit Python interpreter is required.');
+assert(ispc && isfile(python),'optuna:Build','An explicit Python interpreter is required.');
 package=fileparts(mfilename('fullpath'));
 script=fullfile(package,'tools','build_native.ps1');
 command=sprintf('pwsh -NoProfile -File "%s" -Python "%s" -MatlabRoot "%s" -BuildDirectory "%s"', ...
     script,python,matlabroot,buildDirectory);
 [status,output]=system(command);fprintf('%s',output);
-assert(status==0,'radia:optuna:Build','Plain MEX build failed.');
+assert(status==0,'optuna:Build','Plain MEX build failed.');
 binary=fullfile(package,'matlab',"optuna_mex."+mexext);
-assert(isfile(binary),'radia:optuna:Build','Plain MEX target is missing.');
+assert(isfile(binary),'optuna:Build','Plain MEX target is missing.');
 end

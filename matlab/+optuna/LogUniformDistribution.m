@@ -3,7 +3,7 @@ classdef LogUniformDistribution < optuna.FloatDistribution
 
     methods
         function obj=LogUniformDistribution(low,high)
-            warning("radia:optuna:FutureWarning", ...
+            warning("optuna:FutureWarning", ...
                 "LogUniformDistribution is deprecated; use FloatDistribution(Log=true).");
             obj@optuna.FloatDistribution(low,high,Log=true);
             obj.name="LogUniformDistribution";

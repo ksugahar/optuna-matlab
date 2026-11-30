@@ -65,7 +65,7 @@ classdef GroupDecomposedSearchSpace < handle
             names=reshape(string(names),[],1);
             distributions=reshape(distributions,[],1);
             if numel(names)~=numel(distributions)
-                error("radia:optuna:GroupSearchSpace", ...
+                error("optuna:GroupSearchSpace", ...
                     "Names and distributions must have the same length.");
             end
             signature=strjoin(sort(names),"|");

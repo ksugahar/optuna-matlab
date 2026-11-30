@@ -3,7 +3,7 @@ function report_cross_validation_scores(trial,scores)
 
 scores=reshape(double(scores),1,[]);
 if numel(scores)<=1
-    error("radia:optuna:CrossValidationScores", ...
+    error("optuna:CrossValidationScores", ...
         "The length of scores must be greater than one.");
 end
 trial.setInternalAttribute("terminator:cv_scores",scores);

@@ -14,7 +14,7 @@ end
 function setupOnce(testCase)
 % An installed add-on run names its MATLAB directory explicitly; otherwise
 % the source tree beside this test is exercised.
-matlabDirectory = string(getenv("RADIA_OPTUNA_MATLAB_PATH"));
+matlabDirectory = string(getenv("OPTUNA_MATLAB_PATH"));
 if matlabDirectory == ""
     root = fileparts(fileparts(fileparts(mfilename("fullpath"))));
     matlabDirectory = fullfile(root, "matlab");
@@ -83,7 +83,7 @@ verifyEqual(testCase, string(h5readatt(path, "/", "schema")), ...
     "optuna.study");
 verifyEqual(testCase, h5readatt(path, "/", "schema_version"), int64(7));
 verifyEqual(testCase, string(h5readatt(path, "/", "encoding")), ...
-    "radia.optuna.typed-tree.v1");
+    "optuna.typed-tree.v1");
 verifyEqual(testCase, string(h5readatt(path, "/StudyData", ...
     "units:TrialTable.Duration_s")), "s");
 verifyEqual(testCase, h5readatt(path, "/StudyData", ...
@@ -147,26 +147,26 @@ trial.suggestFloat("x", 0, 1);
 study.tell(trial, 1);
 verifyError(testCase, @() optuna.Study( ...
     StoragePath=string(tempname("C:\temp")) + ".mat"), ...
-    "radia:optuna:StorageFormat");
+    "optuna:StorageFormat");
 
 h5writeatt(path, "/", "schema_version", int64(6));
 verifyError(testCase, @() optuna.Study.readStorageFile(path), ...
-    "radia:optuna:StorageVersion");
+    "optuna:StorageVersion");
 copyfile(path + ".bak", path, "f");
 h5writeatt(path, "/", "schema", "optuna.other");
 verifyError(testCase, @() optuna.Study.readStorageFile(path), ...
-    "radia:optuna:StorageVersion");
+    "optuna:StorageVersion");
 
 notHdf5 = temporaryPath(testCase);
 StudyData = struct("Schema", "optuna.study"); %#ok<NASGU>
 save(notHdf5, "StudyData", "-mat");
 verifyError(testCase, @() optuna.Study.readStorageFile(notHdf5), ...
-    "radia:optuna:StorageFormat");
+    "optuna:StorageFormat");
 verifyError(testCase, @() optuna.Study(StoragePath=notHdf5, ...
-    AutoSave=false), "radia:optuna:StorageRecovery");
+    AutoSave=false), "optuna:StorageRecovery");
 
 verifyError(testCase, @() optuna.internal.encodeTypedTree( ...
-    struct("callback", {{@sin}})), "radia:optuna:StorageUnsupported");
+    struct("callback", {{@sin}})), "optuna:StorageUnsupported");
 end
 
 function testSessionCallbacksStayUnresolved(testCase)
@@ -195,7 +195,7 @@ verifyEqual(testCase, h5readatt(sessionPath, "/SessionData", ...
     "restorable:UnresolvedCallbacks"), int64(0));
 
 verifyError(testCase, @() optuna.OptimizationSession.load( ...
-    sessionPath), "radia:optuna:SessionCallbackUnresolved");
+    sessionPath), "optuna:SessionCallbackUnresolved");
 restored = optuna.OptimizationSession.load(sessionPath, ...
     ObjectiveFcn=@(v) v.x);
 verifyEqual(testCase, restored.State, "paused");
@@ -214,7 +214,7 @@ verifyEqual(testCase, recorded.UnresolvedCallbacks.Slot, ...
     ["ObjectiveFcn"; "OutputFcn"]);
 verifyError(testCase, @() optuna.OptimizationSession.load( ...
     callbackPath, ObjectiveFcn=@(v) v.x), ...
-    "radia:optuna:SessionCallbackUnresolved");
+    "optuna:SessionCallbackUnresolved");
 end
 
 function testSessionRebindsAllCallbacksAndResumesIdentically(testCase)
@@ -277,7 +277,7 @@ options = optuna.optimoptions(MaxTrials=2, Sampler="random", ...
 session = optuna.OptimizationSession(objective, parameter, options);
 sessionPath = session.save();
 addTeardown(testCase, @() deleteIfPresent(sessionPath));
-id = "radia:optuna:SessionCallbackUnresolved";
+id = "optuna:SessionCallbackUnresolved";
 load = @(varargin) optuna.OptimizationSession.load( ...
     sessionPath, varargin{:});
 % Missing required callbacks.
@@ -317,14 +317,14 @@ before = fileread_bytes(sessionPath);
 withoutOutput = optuna.optimoptions(MaxTrials=4, Sampler="random", ...
     Seed=7, Display="off", StoragePath=storage);
 verifyError(testCase, @() optuna.OptimizationSession(objective, ...
-    parameter, withoutOutput), "radia:optuna:SessionCallbackUnresolved");
+    parameter, withoutOutput), "optuna:SessionCallbackUnresolved");
 verifyEqual(testCase, fileread_bytes(sessionPath), before, ...
     "A rejected constructor resume must not rewrite the checkpoint.");
 extraPlot = optuna.optimoptions(MaxTrials=4, Sampler="random", ...
     Seed=7, Display="off", StoragePath=storage, OutputFcn=output, ...
     PlotFcn=output);
 verifyError(testCase, @() optuna.OptimizationSession(objective, ...
-    parameter, extraPlot), "radia:optuna:SessionCallbackUnresolved");
+    parameter, extraPlot), "optuna:SessionCallbackUnresolved");
 
 extended = optuna.optimoptions(MaxTrials=4, Sampler="random", ...
     Seed=7, Display="off", StoragePath=storage, OutputFcn=output);
@@ -345,7 +345,7 @@ try
     verifyFail(testCase, "encodeTypedTree accepted a function handle.");
 catch failure
     verifyEqual(testCase, string(failure.identifier), ...
-        "radia:optuna:StorageUnsupported");
+        "optuna:StorageUnsupported");
     message = string(failure.message);
     verifyTrue(testCase, contains(message, "ProbeLabel"), message);
     verifyTrue(testCase, contains(message, "node "), message);

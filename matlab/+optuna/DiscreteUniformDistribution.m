@@ -7,7 +7,7 @@ classdef DiscreteUniformDistribution < optuna.FloatDistribution
 
     methods
         function obj=DiscreteUniformDistribution(low,high,q)
-            warning("radia:optuna:FutureWarning", ...
+            warning("optuna:FutureWarning", ...
                 "DiscreteUniformDistribution is deprecated; use FloatDistribution(Step=q).");
             obj@optuna.FloatDistribution(low,high,Step=q);
             obj.name="DiscreteUniformDistribution";

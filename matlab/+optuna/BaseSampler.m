@@ -60,7 +60,7 @@ classdef (Abstract) BaseSampler < handle
                 case "categorical"
                     value=obj.sampleCategorical(study,trial,param_name,spec.choices);
                 otherwise
-                    error("radia:optuna:DistributionKind", ...
+                    error("optuna:DistributionKind", ...
                         "Unsupported distribution kind '%s'.",spec.kind);
             end
         end
@@ -81,7 +81,7 @@ classdef (Abstract) BaseSampler < handle
             elseif isstruct(search_space) && isscalar(search_space)
                 names=reshape(string(fieldnames(search_space)),1,[]);
             else
-                error("radia:optuna:SearchSpace", ...
+                error("optuna:SearchSpace", ...
                     "search_space must be a distribution struct or containers.Map.");
             end
             for name=names

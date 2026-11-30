@@ -17,7 +17,7 @@ classdef Boto3ArtifactStore < handle
                 options.AvoidBufCopy (1,1) logical = false
             end
             if isempty(client)
-                error("radia:optuna:Boto3Dependency", ...
+                error("optuna:Boto3Dependency", ...
                     "Boto3ArtifactStore requires an explicit MATLAB S3 client adapter.");
             end
             obj.bucket=bucket_name;
@@ -47,7 +47,7 @@ classdef Boto3ArtifactStore < handle
         function requireOperation(obj,name)
             if ~isstruct(obj.client) || ~isfield(obj.client,name) || ...
                     ~isa(obj.client.(name),"function_handle")
-                error("radia:optuna:Boto3Client", ...
+                error("optuna:Boto3Client", ...
                     "The S3 client adapter must provide %s.",name);
             end
         end

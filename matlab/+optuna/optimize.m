@@ -1,6 +1,6 @@
 function [x, fval, exitflag, output] = optimize(fun, parameters, options)
 %OPTIMIZE Run an Optuna study with a Global Optimization Toolbox signature.
-%   [X, FVAL, EXITFLAG, OUTPUT] = RADIA.OPTUNA.OPTIMIZE(FUN, PARAMETERS)
+%   [X, FVAL, EXITFLAG, OUTPUT] = OPTUNA.OPTIMIZE(FUN, PARAMETERS)
 %   searches PARAMETERS for the parameter set minimizing FUN, and returns the
 %   four values ga, particleswarm and simulannealbnd return.
 %
@@ -47,7 +47,7 @@ arguments
 end
 
 if ~isscalar(options.Directions)
-    error("radia:optuna:OptimizeDirections", ...
+    error("optuna:OptimizeDirections", ...
         "optuna.optimize follows the single-objective Global " + ...
         "Optimization Toolbox contract. Use OptimizationSession for " + ...
         "multiple objectives and Pareto-front selection.");
@@ -57,14 +57,14 @@ if isstruct(parameters)
     parameters = optuna.OptimizationParameter.fromStruct(parameters);
 end
 if ~isa(parameters, "optuna.OptimizationParameter")
-    error("radia:optuna:Optimize", ...
+    error("optuna:Optimize", ...
         "PARAMETERS must be optuna.OptimizationParameter objects " + ...
         "or a struct of bounds.");
 end
 parameters = reshape(parameters, 1, []);
 searchable = parameters([parameters.Free]);
 if isempty(searchable)
-    error("radia:optuna:Optimize", ...
+    error("optuna:Optimize", ...
         "Every parameter has Free=false, so there is nothing to search.");
 end
 arrayfun(@(p) p.mustBeSearchable(), searchable);
@@ -72,7 +72,7 @@ arrayfun(@(p) p.mustBeSearchable(), searchable);
 fixed = parameters(~[parameters.Free]);
 for index = 1:numel(fixed)
     if isempty(fixed(index).Value)
-        error("radia:optuna:Optimize", ...
+        error("optuna:Optimize", ...
             "Parameter '%s' is fixed (Free=false) but has no Value.", ...
             fixed(index).Name);
     end
@@ -227,7 +227,7 @@ if options.StoragePath == ""
 else
     if ~options.Resume && (isfile(options.StoragePath) || ...
             isfile(options.StoragePath + ".bak"))
-        error("radia:optuna:Resume", ...
+        error("optuna:Resume", ...
             "Storage '%s' already exists and Resume=false.", ...
             options.StoragePath);
     end
@@ -301,7 +301,7 @@ try
             "Objective function must return one finite scalar.";
     end
 catch problem
-    if problem.identifier == "radia:optuna:TrialPruned"
+    if problem.identifier == "optuna:TrialPruned"
         score.pruned = true;
         score.state = "PRUNED";
     else
@@ -319,7 +319,7 @@ function count = batchSize(options, remaining)
 if options.UseParallel
     pool = gcp("nocreate");
     if isempty(pool)
-        error("radia:optuna:UseParallel", ...
+        error("optuna:UseParallel", ...
             "UseParallel=true but no parallel pool is open. " + ...
             "Open one with parpool, or set UseParallel=false.");
     end

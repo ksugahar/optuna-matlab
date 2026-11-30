@@ -13,7 +13,7 @@ classdef LiveMonitor < handle
     methods
         function obj = LiveMonitor(options)
             arguments
-                options.Name (1,1) string = "Radia MATLAB Optuna"
+                options.Name (1,1) string = "Optuna for MATLAB"
                 options.Visible (1,1) logical = true
             end
             visibility = "off";

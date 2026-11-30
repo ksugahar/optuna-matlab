@@ -115,7 +115,7 @@ end
 function testOracleProvenance(testCase)
 oracle=testCase.TestData.Oracle;
 verifyEqualWithPrecision(testCase,string(oracle.schema), ...
-    "radia.test.optuna-upstream-oracle.v1");
+    "optuna.test-upstream-oracle.v1");
 verifyEqualWithPrecision(testCase,string(oracle.optuna_version),optuna.version());
 verifyEqualWithPrecision(testCase,optuna.version(),string(oracle.optuna_version));
 verifyNotEmpty(testCase,string(oracle.numpy_version));
@@ -131,7 +131,7 @@ fixtureDirectory=fullfile(root,"oracles");
 manifest=jsondecode(fileread(fullfile( ...
     fixtureDirectory,"optuna_test_manifest.json")));
 verifyEqualWithPrecision(testCase,string(manifest.schema), ...
-    "radia.test.optuna-matlab-policy.v1");
+    "optuna.test-matlab-policy.v1");
 verifyEqualWithPrecision(testCase,string(manifest.upstream_version),optuna.version());
 
 files=dir(fullfile(root,"tests","matlab","test_optuna*.m"));
@@ -160,11 +160,11 @@ for index=1:numel(entries)
         expectedOracle="optuna_oracle.json";
         if string(entries(index).file)=="test_optuna_native_cpu.m" && ...
                 string(entries(index).test)=="testDensityMatchesUpstream"
-            expectedOracle="optuna_cuda_density_oracle.json";
+            expectedOracle="optuna_density_oracle.json";
         end
         if string(entries(index).file)=="test_optuna_native_cpu.m" && ...
                 string(entries(index).test)=="testModelConstructionMatchesUpstream"
-            expectedOracle="optuna50_cuda_oracle.json";
+            expectedOracle="optuna_tpe_oracle.json";
         end
         verifyEqualWithPrecision(testCase,string(entries(index).oracle), ...
             expectedOracle);
@@ -521,8 +521,8 @@ for gaIndex=1:size(gaConstructors,1)
         double(contract.population_size_after_set),gaName);
 end
 
-warning("off","radia:optuna:FutureWarning");
-warningCleanup=onCleanup(@()warning("on","radia:optuna:FutureWarning"));
+warning("off","optuna:FutureWarning");
+warningCleanup=onCleanup(@()warning("on","optuna:FutureWarning"));
 hyperopt=optuna.TPESampler.hyperopt_parameters();
 verifyEqualWithPrecision(testCase,hyperopt.consider_endpoints, ...
     logical(expected.hyperopt_parameters.consider_endpoints));
@@ -603,8 +603,8 @@ verifyEqualWithPrecision(testCase,snapshot.State,string(expected.failed_state));
 verifyEqualWithPrecision(testCase,isnan(snapshot.Value),logical(expected.failed_value_is_none));
 
 trial=study.ask();
-warning("off","radia:optuna:InvalidObjectiveValue");
-cleanup=onCleanup(@()warning("on","radia:optuna:InvalidObjectiveValue"));
+warning("off","optuna:InvalidObjectiveValue");
+cleanup=onCleanup(@()warning("on","optuna:InvalidObjectiveValue"));
 snapshot=study.tell(trial);
 verifyEqualWithPrecision(testCase,snapshot.State,string(expected.missing_state));
 clear cleanup
@@ -676,7 +676,7 @@ for name=reshape(names,1,[])
             verifyFail(testCase,"Optuna exception was not thrown: "+name);
         catch caught
             verifyEqualWithPrecision(testCase,string(caught.identifier), ...
-                "radia:optuna:"+name,name);
+                "optuna:"+name,name);
             verifyEqualWithPrecision(testCase,string(caught.message),string(item.message),name);
         end
     end
@@ -692,7 +692,7 @@ expected=testCase.TestData.Oracle.lifecycle_errors;
 study=optuna.Study(AutoSave=false);
 trial=study.ask();
 study.tell(trial,1);
-verifyError(testCase,@()study.tell(trial,2),"radia:optuna:TrialState");
+verifyError(testCase,@()study.tell(trial,2),"optuna:TrialState");
 snapshot=study.tell(trial,999,SkipIfFinished=true);
 verifyEqualWithPrecision(testCase,snapshot.Value,double(expected.finished_tell.skip_value));
 verifyEqualWithPrecision(testCase,snapshot.State,string(expected.finished_tell.skip_state));
@@ -702,7 +702,7 @@ sampler=optuna.TPESampler(Seed=83, ...
 constrained=optuna.Study(Sampler=sampler,AutoSave=false);
 verifyError(testCase,@()constrained.optimize( ...
     @(item)item.suggest_float("x",0,1),1), ...
-    "radia:test:ConstraintCallback");
+    "optuna:test:ConstraintCallback");
 verifyEqualWithPrecision(testCase,constrained.TrialTable.State, ...
     string(expected.constraint_callback_failure.state));
 verifyEqualWithPrecision(testCase,isfinite(constrained.TrialTable.Value), ...
@@ -739,13 +739,13 @@ trialConstraints=trial.constraints();
 verifyEqualWithPrecision(testCase,trialConstraints("limit"), ...
     double(expected.constraints.limit));
 verifyEqualWithPrecision(testCase,string(constraintWarning), ...
-    "radia:optuna:DuplicateConstraint");
+    "optuna:DuplicateConstraint");
 
 lastwarn("");
 repeated=trial.suggest_float("x",0.6,1);
 [~,warningId]=lastwarn;
 verifyEqualWithPrecision(testCase,repeated,double(expected.repeated_out_of_range));
-verifyEqualWithPrecision(testCase,string(warningId),"radia:optuna:FixedParameter");
+verifyEqualWithPrecision(testCase,string(warningId),"optuna:FixedParameter");
 verifyEqualWithPrecision(testCase,string(trial.Distributions.x.name), ...
     string(expected.distribution_types.x));
 verifyEqualWithPrecision(testCase,string(trial.Distributions.n.name), ...
@@ -753,12 +753,12 @@ verifyEqualWithPrecision(testCase,string(trial.Distributions.n.name), ...
 verifyEqualWithPrecision(testCase,string(trial.Distributions.kind.name), ...
     string(expected.distribution_types.kind));
 verifyError(testCase,@()trial.suggest_float("missing",0,1), ...
-    "radia:optuna:FixedParameterMissing");
+    "optuna:FixedParameterMissing");
 verifyError(testCase,@()trial.suggest_int("x",0,2), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 invalid=optuna.FixedTrial(struct("choice","z"));
 verifyError(testCase,@()invalid.suggest_categorical( ...
-    "choice",["a","b"]),"radia:optuna:FixedParameter");
+    "choice",["a","b"]),"optuna:FixedParameter");
 end
 
 function testFrozenTrialPublicBehaviorMatchesUpstream(testCase)
@@ -789,11 +789,11 @@ verifyEqualWithPrecision(testCase,trialConstraints("limit"), ...
 verifyEqualWithPrecision(testCase,trialConstraints("margin"), ...
     double(expected.constraints.margin));
 verifyError(testCase,@()trial.suggest_float("missing",0,1), ...
-    "radia:optuna:FrozenParameterMissing");
+    "optuna:FrozenParameterMissing");
 verifyError(testCase,@()trial.suggest_int("x",0,2), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 verifyError(testCase,@()trial.suggest_categorical("kind",["a","c"]), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 end
 
 function testMigrationEdgeCasesMatchUpstream(testCase)
@@ -915,7 +915,7 @@ verifyEqualWithPrecision(testCase,string(multiSummary.directions), ...
 verifyEqualWithPrecision(testCase,string(expected.multi_summary.direction_error), ...
     "RuntimeError");
 verifyError(testCase,@()readSummaryDirection(multiSummary), ...
-    "radia:optuna:MultiObjectiveDirection");
+    "optuna:MultiObjectiveDirection");
 
 optuna.delete_study(study_name="alpha",storage=source);
 verifyEqualWithPrecision(testCase,optuna.get_all_study_names(source), ...
@@ -1022,10 +1022,10 @@ verifyEqualWithPrecision(testCase,width(emptyFrame),double(expected.empty_column
 verifyFalse(testCase,logical(expected.multi_index_default));
 verifyEqualWithPrecision(testCase,string(expected.errors.unknown_attr),"AttributeError");
 verifyError(testCase,@()study.trials_dataframe(attrs="not_an_attr"), ...
-    "radia:optuna:TrialsDataframeAttribute");
+    "optuna:TrialsDataframeAttribute");
 verifyEqualWithPrecision(testCase,string(expected.errors.empty_attrs),"TypeError");
 verifyError(testCase,@()study.trials_dataframe(attrs=strings(1,0)), ...
-    "radia:optuna:TrialsDataframeAttrs");
+    "optuna:TrialsDataframeAttrs");
 end
 
 function testParameterImportancesMatchUpstream(testCase)
@@ -1090,7 +1090,7 @@ for index=1:numel(names)
                 "MATLAB:UndefinedFunction",name);
         else
             verifyError(testCase,@()operation(), ...
-                "radia:optuna:IntegrationUnavailable",name);
+                "optuna:IntegrationUnavailable",name);
         end
     end
 end
@@ -1149,7 +1149,7 @@ for backendIndex=1:numel(backends)
                 backend+":"+name);
         else
             verifyError(testCase,@()operation(study,arguments{:}), ...
-                "radia:optuna:VisualizationUnavailable",backend+":"+name);
+                "optuna:VisualizationUnavailable",backend+":"+name);
         end
     end
 end
@@ -1180,7 +1180,7 @@ verifyEqualWithPrecision(testCase,cvEvaluator.evaluate( ...
     double(expected.cross_validation_error),AbsTol=1e-15);
 trial=cvStudy.ask();
 verifyError(testCase,@()optuna.report_cross_validation_scores( ...
-    trial,1),"radia:optuna:CrossValidationScores");
+    trial,1),"optuna:CrossValidationScores");
 cvStudy.tell(trial,State="FAIL");
 
 staticEvaluator=optuna.StaticErrorEvaluator(1.25);
@@ -1248,7 +1248,7 @@ end
 lastwarn("");
 emmr=optuna.EMMREvaluator(min_n_trials=2,seed=101);
 [~,warningId]=lastwarn;
-verifyEqualWithPrecision(testCase,string(warningId),"radia:optuna:ExperimentalWarning");
+verifyEqualWithPrecision(testCase,string(warningId),"optuna:ExperimentalWarning");
 verifyEqualWithPrecision(testCase,string(advanced.results.emmr.warning), ...
     "ExperimentalWarning");
 verifyEqualWithPrecision(testCase,emmr.evaluate(advancedTrials,"minimize"), ...
@@ -1257,7 +1257,7 @@ lastwarn("");
 regret=optuna.RegretBoundEvaluator( ...
     min_n_trials=5,top_trials_ratio=0.8,seed=101);
 [~,warningId]=lastwarn;
-verifyEqualWithPrecision(testCase,string(warningId),"radia:optuna:ExperimentalWarning");
+verifyEqualWithPrecision(testCase,string(warningId),"optuna:ExperimentalWarning");
 verifyEqualWithPrecision(testCase,string(advanced.results.regret_bound.warning), ...
     "ExperimentalWarning");
 verifyEqualWithPrecision(testCase,regret.evaluate(advancedTrials,"minimize"), ...
@@ -1290,10 +1290,10 @@ verifyEqualWithPrecision(testCase,optuna.internal.ArtifactIO.readFile(destinatio
 verifyEqualWithPrecision(testCase,string(expected.existing_download_error),"FileExistsError");
 verifyError(testCase,@()optuna.download_artifact( ...
     artifact_store=store,file_path=destination,artifact_id=artifactId), ...
-    "radia:optuna:ArtifactFileExists");
+    "optuna:ArtifactFileExists");
 verifyEqualWithPrecision(testCase,string(expected.traversal_error),"ValueError");
 verifyError(testCase,@()store.open_reader("../outside"), ...
-    "radia:optuna:ArtifactId");
+    "optuna:ArtifactId");
 
 backoff=optuna.Backoff(store,MaxRetries=2, ...
     MinDelay=1e-9,MaxDelay=2e-9);
@@ -1303,7 +1303,7 @@ verifyEqualWithPrecision(testCase,backoff.open_reader("backoff"), ...
 verifyWarningFree(testCase,@()backoff.remove("backoff"));
 verifyEqualWithPrecision(testCase,string(expected.backoff_missing_error),"ArtifactNotFound");
 verifyError(testCase,@()backoff.open_reader("backoff"), ...
-    "radia:optuna:ArtifactNotFound");
+    "optuna:ArtifactNotFound");
 
 botoClient=struct( ...
     "get_object",@(~,~)reshape(uint8(expected.boto_open),[],1), ...
@@ -1348,7 +1348,7 @@ heartbeatTrial=storage.create_new_trial(heartbeatStudy);
 verifyWarningFree(testCase,@()storage.record_heartbeat(heartbeatTrial));
 storage.delete_study(heartbeatStudy);
 verifyWarning(testCase,@()storage.get_failed_trial_callback(), ...
-    "radia:optuna:FutureWarning");
+    "optuna:FutureWarning");
 end
 
 function testRDBStorageMatchesUpstream(testCase)
@@ -1365,7 +1365,7 @@ verifyEmpty(testCase,storage.get_heartbeat_stale_trial_callback());
 verifyTrue(testCase,logical(expected.failed_callback_is_none));
 verifyEqualWithPrecision(testCase,string(expected.failed_callback_warning),"FutureWarning");
 verifyWarning(testCase,@()storage.get_failed_trial_callback(), ...
-    "radia:optuna:FutureWarning");
+    "optuna:FutureWarning");
 verifyWarningFree(testCase,@()storage.upgrade());
 verifyTrue(testCase,logical(expected.upgrade_preserves_version));
 end
@@ -1382,7 +1382,7 @@ lastwarn("");
 server=optuna.run_grpc_proxy_server(backend, ...
     host="127.0.0.1",port=port,Background=true);
 [~,warningId]=lastwarn;
-verifyEqualWithPrecision(testCase,string(warningId),"radia:optuna:ExperimentalWarning");
+verifyEqualWithPrecision(testCase,string(warningId),"optuna:ExperimentalWarning");
 cleanup=onCleanup(@()cleanupGrpcServer(server,databasePath));
 proxy=optuna.GrpcStorageProxy(host="127.0.0.1",port=port);
 % A fresh Python process may need to import SQLAlchemy and initialize the
@@ -1433,7 +1433,7 @@ for index=1:numel(lockClasses)
     verifyEqualWithPrecision(testCase,string(expectedLock.second_release_error), ...
         "RuntimeError");
     verifyError(testCase,@()lock.release(), ...
-        "radia:optuna:JournalLockOwnership");
+        "optuna:JournalLockOwnership");
     cleanupStudyFiles(target);
 end
 clear cleanup
@@ -1476,7 +1476,7 @@ verifyEqualWithPrecision(testCase,backend.load_snapshot(), ...
     reshape(uint8(expected.load_snapshot),1,[]));
 verifyWarning(testCase,@()optuna.JournalRedisStorage( ...
     "redis://oracle",use_cluster=true,prefix="oracle",Client=client), ...
-    "radia:optuna:FutureWarning");
+    "optuna:FutureWarning");
 end
 
 function testRetryHeartbeatCallbackMatchesUpstream(testCase)
@@ -1492,7 +1492,7 @@ lastwarn("");
 callback=optuna.RetryHeartbeatStaleTrialCallback( ...
     max_retry=2,inherit_intermediate_values=true);
 [~,warningId]=lastwarn;
-verifyEqualWithPrecision(testCase,string(warningId),"radia:optuna:ExperimentalWarning");
+verifyEqualWithPrecision(testCase,string(warningId),"optuna:ExperimentalWarning");
 verifyEqualWithPrecision(testCase,string(expected.callback_warning),"ExperimentalWarning");
 trials=study.get_trials();
 callback.call(study,trials(1));
@@ -1508,7 +1508,7 @@ verifyEqualWithPrecision(testCase,trials(2).IntermediateValues.Value, ...
     double(expected.first_intermediate.x2));
 verifyEqualWithPrecision(testCase,reshape(secondRetry.SystemAttrs.retry_history,1,[]), ...
     reshape(double(expected.second_history),1,[]));
-warningState=warning("off","radia:optuna:ExperimentalWarning");
+warningState=warning("off","optuna:ExperimentalWarning");
 cleanup=onCleanup(@()warning(warningState));
 number=callback.retried_trial_number(secondRetry);
 history=callback.retry_history(secondRetry);
@@ -1518,16 +1518,16 @@ verifyEqualWithPrecision(testCase,history,reshape(double(expected.history),1,[])
 verifyEqualWithPrecision(testCase,reshape(string(expected.static_warnings),1,[]), ...
     ["ExperimentalWarning","ExperimentalWarning"]);
 verifyWarning(testCase,@()callback.retried_trial_number(secondRetry), ...
-    "radia:optuna:ExperimentalWarning");
+    "optuna:ExperimentalWarning");
 verifyWarning(testCase,@()callback.retry_history(secondRetry), ...
-    "radia:optuna:ExperimentalWarning");
+    "optuna:ExperimentalWarning");
 verifyEqualWithPrecision(testCase,string(expected.alias_warning),"FutureWarning");
 verifyWarning(testCase,@()optuna.RetryFailedTrialCallback( ...
-    max_retry=1),"radia:optuna:FutureWarning");
+    max_retry=1),"optuna:FutureWarning");
 verifyTrue(testCase,logical(expected.fail_stale_is_none));
 verifyEqualWithPrecision(testCase,string(expected.fail_stale_warning),"ExperimentalWarning");
 verifyWarning(testCase,@()optuna.fail_stale_trials(study), ...
-    "radia:optuna:ExperimentalWarning");
+    "optuna:ExperimentalWarning");
 end
 
 function exerciseStorageContract(testCase,storage,expected,studyName)
@@ -1562,7 +1562,7 @@ verifyEqualWithPrecision(testCase,storage.get_trial_system_attrs(trialId), ...
 verifyEqualWithPrecision(testCase,string(expected.finished_update_error), ...
     "UpdateFinishedTrialError");
 verifyError(testCase,@()storage.set_trial_user_attr( ...
-    trialId,"late",true),"radia:optuna:UpdateFinishedTrialError");
+    trialId,"late",true),"optuna:UpdateFinishedTrialError");
 
 failedId=storage.create_new_trial(studyId);
 verifyEqualWithPrecision(testCase,failedId,double(expected.failed_id));
@@ -1599,12 +1599,12 @@ verifyEqualWithPrecision(testCase,summaries(1).study_name,string(expected.summar
 verifyEqualWithPrecision(testCase,string(expected.duplicate_error),"DuplicatedStudyError");
 verifyError(testCase,@()storage.create_new_study( ...
     optuna.StudyDirection.MINIMIZE,studyName), ...
-    "radia:optuna:DuplicatedStudyError");
+    "optuna:DuplicatedStudyError");
 verifyTrue(testCase,logical(expected.remove_session_is_none));
 verifyWarningFree(testCase,@()storage.remove_session());
 storage.delete_study(studyId);
 verifyError(testCase,@()storage.get_study_name_from_id(studyId), ...
-    "radia:optuna:StudyNotFound");
+    "optuna:StudyNotFound");
 end
 
 function testRandomSamplerSeededSequence(testCase)
@@ -1632,24 +1632,24 @@ function testDistributionCompatibilityMatchesUpstream(testCase)
 expected=testCase.TestData.Oracle.distributions;
 study=optuna.Study(Sampler=optuna.RandomSampler(4),AutoSave=false);
 trial=study.ask();
-warning("off","radia:optuna:DistributionAdjusted");
-cleanup=onCleanup(@()warning("on","radia:optuna:DistributionAdjusted"));
+warning("off","optuna:DistributionAdjusted");
+cleanup=onCleanup(@()warning("on","optuna:DistributionAdjusted"));
 value=trial.suggest_int("mesh order",2,10,Step=3);
 lastwarn("");
 repeated=trial.suggest_int("mesh order",2,10,Step=2);
 [~,warningId]=lastwarn;
 verifyEqualWithPrecision(testCase,value,double(expected.integer_value));
 verifyEqualWithPrecision(testCase,repeated,double(expected.inconsistent_repeat_value));
-verifyEqualWithPrecision(testCase,string(warningId),"radia:optuna:InconsistentParameter");
+verifyEqualWithPrecision(testCase,string(warningId),"optuna:InconsistentParameter");
 verifyError(testCase,@()trial.suggest_float("mesh order",2,10), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 verifyError(testCase,@()trial.suggest_int("mesh order",2,10,Log=true), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 
 categorical=study.ask();
 categorical.suggest_categorical("choice",["A","B"]);
 verifyError(testCase,@()categorical.suggest_categorical( ...
-    "choice",["A","C"]),"radia:optuna:IncompatibleDistribution");
+    "choice",["A","C"]),"optuna:IncompatibleDistribution");
 
 collision=study.ask();
 first=collision.suggest_float("a-b",0,1);
@@ -1672,8 +1672,8 @@ verifyEqualWithPrecision(testCase,string(expected.base_construction_error),"Type
 verifyError(testCase,@()optuna.BaseDistribution(), ...
     "MATLAB:class:abstract");
 
-warning("off","radia:optuna:FutureWarning");
-cleanup=onCleanup(@()warning("on","radia:optuna:FutureWarning"));
+warning("off","optuna:FutureWarning");
+cleanup=onCleanup(@()warning("on","optuna:FutureWarning"));
 instances=struct( ...
     "FloatDistribution",optuna.FloatDistribution(1,1), ...
     "IntDistribution",optuna.IntDistribution(1,1), ...
@@ -1937,8 +1937,8 @@ end
 
 function testDistributionJSONAndCompatibilityMatchUpstream(testCase)
 expected=testCase.TestData.Oracle.distribution_json;
-warning("off","radia:optuna:FutureWarning");
-cleanup=onCleanup(@()warning("on","radia:optuna:FutureWarning"));
+warning("off","optuna:FutureWarning");
+cleanup=onCleanup(@()warning("on","optuna:FutureWarning"));
 actual=struct( ...
     "float",optuna.FloatDistribution(0,1), ...
     "log_float",optuna.FloatDistribution(0.001,1,Log=true), ...
@@ -1970,15 +1970,15 @@ verifyEqualWithPrecision(testCase,string(struct2cell(expected.compatibility.erro
 verifyError(testCase,@()optuna.check_distribution_compatibility( ...
     optuna.FloatDistribution(0,1), ...
     optuna.IntDistribution(0,1)), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 verifyError(testCase,@()optuna.check_distribution_compatibility( ...
     optuna.FloatDistribution(0,1), ...
     optuna.FloatDistribution(0.001,1,Log=true)), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 verifyError(testCase,@()optuna.check_distribution_compatibility( ...
     optuna.CategoricalDistribution(["A","B"]), ...
     optuna.CategoricalDistribution(["A","C"])), ...
-    "radia:optuna:IncompatibleDistribution");
+    "optuna:IncompatibleDistribution");
 clear cleanup
 end
 
@@ -2096,9 +2096,9 @@ verifyEqualWithPrecision(testCase,string( ...
     "FutureWarning");
 verifyWarningFree(testCase,@()optuna.TPESampler());
 verifyWarning(testCase,@()optuna.TPESampler(ConsiderPrior=true), ...
-    "radia:optuna:FutureWarning");
+    "optuna:FutureWarning");
 verifyWarning(testCase,@()optuna.TPESampler(ConsiderPrior=false), ...
-    "radia:optuna:FutureWarning");
+    "optuna:FutureWarning");
 
 runTPEConstantLiarContract(testCase,contract.univariate,false,contract);
 runTPEConstantLiarContract(testCase,contract.multivariate,true,contract);
@@ -2239,7 +2239,7 @@ verifyEqualWithPrecision(testCase,double(contract.group_warning_count),0);
 enabled=tpeWarningStudy(true,false);
 trial=enabled.ask();
 verifyWarning(testCase,@()trial.suggest_float("y",0,1), ...
-    "radia:optuna:TPEIndependentSampling");
+    "optuna:TPEIndependentSampling");
 
 disabled=tpeWarningStudy(false,false);
 trial=disabled.ask();
@@ -2265,7 +2265,7 @@ verifyEqualWithPrecision(testCase,actual,reshape(double(expected.values_seed_109
 verifyEqualWithPrecision(testCase,mutation.mutation(0.75,stream,[],[2,2]), ...
     double(expected.fixed_bound_value));
 verifyError(testCase,@()optuna.nsgaii.PolynomialMutation(Eta=-1), ...
-    "radia:optuna:PolynomialMutationEta");
+    "optuna:PolynomialMutationEta");
 end
 
 function testMultiObjectiveTPESamplerSeededSequence(testCase)
@@ -2452,8 +2452,8 @@ function testCmaEsAdvancedContinuousModesMatchUpstream(testCase)
 contract=testCase.TestData.Oracle.cmaes_advanced;
 warningState=warning;
 cleanup=onCleanup(@()warning(warningState));
-warning("off","radia:optuna:ExperimentalWarning");
-warning("off","radia:optuna:FutureWarning");
+warning("off","optuna:ExperimentalWarning");
+warning("off","optuna:FutureWarning");
 cases={ ...
     "standard",@()optuna.CmaEsSampler( ...
         Seed=131,NStartupTrials=1,PopulationSize=4); ...
@@ -2487,7 +2487,7 @@ function testCmaEsWithMarginMatchesUpstream(testCase)
 expected=testCase.TestData.Oracle.cmaes_advanced.with_margin;
 warningState=warning;
 cleanup=onCleanup(@()warning(warningState));
-warning("off","radia:optuna:ExperimentalWarning");
+warning("off","optuna:ExperimentalWarning");
 sampler=optuna.CmaEsSampler(Seed=137,NStartupTrials=1, ...
     PopulationSize=4,WithMargin=true);
 study=optuna.Study(Sampler=sampler,AutoSave=false);
@@ -2509,7 +2509,7 @@ contract=testCase.TestData.Oracle.cmaes_advanced;
 sourceTrials=cmaSourceTrials(contract.source_trials);
 warningState=warning;
 cleanup=onCleanup(@()warning(warningState));
-warning("off","radia:optuna:ExperimentalWarning");
+warning("off","optuna:ExperimentalWarning");
 sampler=optuna.CmaEsSampler(Seed=149,NStartupTrials=1, ...
     PopulationSize=4,SourceTrials=sourceTrials);
 study=optuna.Study(Sampler=sampler,AutoSave=false);
@@ -2531,7 +2531,7 @@ function testCmaEsConsiderPrunedTrialsMatchesUpstream(testCase)
 expected=testCase.TestData.Oracle.cmaes_advanced.consider_pruned_trials;
 warningState=warning;
 cleanup=onCleanup(@()warning(warningState));
-warning("off","radia:optuna:ExperimentalWarning");
+warning("off","optuna:ExperimentalWarning");
 sampler=optuna.CmaEsSampler(Seed=151,NStartupTrials=1, ...
     PopulationSize=4,ConsiderPrunedTrials=true);
 study=optuna.Study(Sampler=sampler,AutoSave=false);
@@ -2568,19 +2568,19 @@ verifyEqualWithPrecision(testCase,string(warnings.margin),"ExperimentalWarning")
 verifyEqualWithPrecision(testCase,string(warnings.lr_adapt),"ExperimentalWarning");
 verifyEqualWithPrecision(testCase,string(warnings.source_trials),"ExperimentalWarning");
 verifyWarning(testCase,@()optuna.CmaEsSampler( ...
-    RestartStrategy="ipop",IncPopsize=2),"radia:optuna:FutureWarning");
+    RestartStrategy="ipop",IncPopsize=2),"optuna:FutureWarning");
 verifyWarning(testCase,@()optuna.CmaEsSampler( ...
-    X0=struct("x",0.5)),"radia:optuna:FutureWarning");
+    X0=struct("x",0.5)),"optuna:FutureWarning");
 verifyWarning(testCase,@()optuna.CmaEsSampler( ...
-    Sigma0=0.2),"radia:optuna:FutureWarning");
+    Sigma0=0.2),"optuna:FutureWarning");
 verifyWarning(testCase,@()optuna.CmaEsSampler( ...
-    UseSeparableCMA=true),"radia:optuna:ExperimentalWarning");
+    UseSeparableCMA=true),"optuna:ExperimentalWarning");
 verifyWarning(testCase,@()optuna.CmaEsSampler( ...
-    WithMargin=true),"radia:optuna:ExperimentalWarning");
+    WithMargin=true),"optuna:ExperimentalWarning");
 verifyWarning(testCase,@()optuna.CmaEsSampler( ...
-    LrAdapt=true),"radia:optuna:ExperimentalWarning");
+    LrAdapt=true),"optuna:ExperimentalWarning");
 verifyWarning(testCase,@()optuna.CmaEsSampler( ...
-    SourceTrials=sourceTrials),"radia:optuna:ExperimentalWarning");
+    SourceTrials=sourceTrials),"optuna:ExperimentalWarning");
 
 errors=contract.invalid_combinations;
 names=string(fieldnames(errors));
@@ -2589,26 +2589,26 @@ for index=1:numel(names)
 end
 warningState=warning;
 cleanup=onCleanup(@()warning(warningState));
-warning("off","radia:optuna:FutureWarning");
-warning("off","radia:optuna:ExperimentalWarning");
+warning("off","optuna:FutureWarning");
+warning("off","optuna:ExperimentalWarning");
 verifyError(testCase,@()optuna.CmaEsSampler( ...
     SourceTrials=sourceTrials,X0=struct("x",0)), ...
-    "radia:optuna:CMASourceTrials");
+    "optuna:CMASourceTrials");
 verifyError(testCase,@()optuna.CmaEsSampler( ...
     SourceTrials=sourceTrials,Sigma0=0.2), ...
-    "radia:optuna:CMASourceTrials");
+    "optuna:CMASourceTrials");
 verifyError(testCase,@()optuna.CmaEsSampler( ...
     SourceTrials=sourceTrials,UseSeparableCMA=true), ...
-    "radia:optuna:CMASourceTrials");
+    "optuna:CMASourceTrials");
 verifyError(testCase,@()optuna.CmaEsSampler( ...
     LrAdapt=true,UseSeparableCMA=true), ...
-    "radia:optuna:CMALearningRate");
+    "optuna:CMALearningRate");
 verifyError(testCase,@()optuna.CmaEsSampler( ...
     LrAdapt=true,WithMargin=true), ...
-    "radia:optuna:CMALearningRate");
+    "optuna:CMALearningRate");
 verifyError(testCase,@()optuna.CmaEsSampler( ...
     UseSeparableCMA=true,WithMargin=true), ...
-    "radia:optuna:CMAMargin");
+    "optuna:CMAMargin");
 clear cleanup
 end
 
@@ -2782,7 +2782,7 @@ actual=sampler.unitPoints(dimension,size(contract.proposals,1)-1);
 expected=(double(contract.proposals(2:end,:))+1)/2;
 verifyEqualWithPrecision(testCase,actual,expected,AbsTol=0);
 verifyError(testCase,@()sampler.unitPoints(21202,1), ...
-    "radia:optuna:QMCDimension");
+    "optuna:QMCDimension");
 end
 
 function testQMCWarningOptionsMatchUpstream(testCase)
@@ -2794,7 +2794,7 @@ verifyEqualWithPrecision(testCase,double(expected.independent_disabled_count),0)
 
 verifyWarning(testCase,@()optuna.QMCSampler( ...
     Scramble=true,WarnAsynchronousSeeding=true), ...
-    "radia:optuna:QMCAsynchronousSeeding");
+    "optuna:QMCAsynchronousSeeding");
 verifyWarningFree(testCase,@()optuna.QMCSampler( ...
     Scramble=true,WarnAsynchronousSeeding=false));
 
@@ -2824,10 +2824,10 @@ second=pendingStudy.ask(); second.suggest_int("y",0,4);
 pendingSampler=optuna.QMCSampler(Seed=13);
 verifyGreaterThan(testCase,double(pending.conditional_warning_count),0);
 verifyWarning(testCase,@()pendingSampler.inferRelativeSearchSpace( ...
-    pendingStudy,second),"radia:optuna:QMCConditionalSearchSpace");
-warning("off","radia:optuna:QMCConditionalSearchSpace");
+    pendingStudy,second),"optuna:QMCConditionalSearchSpace");
+warning("off","optuna:QMCConditionalSearchSpace");
 cleanup=onCleanup(@()warning( ...
-    "on","radia:optuna:QMCConditionalSearchSpace"));
+    "on","optuna:QMCConditionalSearchSpace"));
 space=pendingSampler.inferRelativeSearchSpace(pendingStudy,second);
 verifyEqualWithPrecision(testCase,string({space.name}), ...
     reshape(string(pending.union_keys),1,[]));
@@ -2922,8 +2922,8 @@ addCompletedTrial(wilcoxon,0:5,zeros(1,6));
 wilcoxonTrial=wilcoxon.ask();
 for step=0:5, wilcoxonTrial.report(10,step); end
 nonfinite=wilcoxon.ask(); nonfinite.report(Inf,0);
-warning("off","radia:optuna:WilcoxonNonfinite");
-cleanup=onCleanup(@()warning("on","radia:optuna:WilcoxonNonfinite"));
+warning("off","optuna:WilcoxonNonfinite");
+cleanup=onCleanup(@()warning("on","optuna:WilcoxonNonfinite"));
 verifyEqualWithPrecision(testCase,[wilcoxon.Pruner.prune(wilcoxon,wilcoxonTrial), ...
     wilcoxon.Pruner.prune(wilcoxon,nonfinite)], ...
     reshape(logical(expected.wilcoxon),1,[]));
@@ -2938,13 +2938,13 @@ verifyTrue(testCase,any(string(warningCategories.NSGAIISampler)=="FutureWarning"
 verifyTrue(testCase,any(string(warningCategories.NSGAIIISampler)=="FutureWarning"));
 verifyTrue(testCase,any(string(warningCategories.GPSampler)=="FutureWarning"));
 verifyWarning(testCase,@()optuna.TPESampler( ...
-    ConstraintsFcn=@(~)0),"radia:optuna:FutureWarning");
+    ConstraintsFcn=@(~)0),"optuna:FutureWarning");
 verifyWarning(testCase,@()optuna.NSGAIISampler( ...
-    ConstraintsFcn=@(~)0),"radia:optuna:FutureWarning");
+    ConstraintsFcn=@(~)0),"optuna:FutureWarning");
 verifyWarning(testCase,@()optuna.NSGAIIISampler( ...
-    ConstraintsFcn=@(~)0),"radia:optuna:FutureWarning");
+    ConstraintsFcn=@(~)0),"optuna:FutureWarning");
 verifyWarning(testCase,@()optuna.GPSampler( ...
-    ConstraintsFcn=@(~)0),"radia:optuna:FutureWarning");
+    ConstraintsFcn=@(~)0),"optuna:FutureWarning");
 sampler=optuna.NSGAIISampler(Seed=73,PopulationSize=4);
 study=optuna.Study(Directions=["minimize","minimize"], ...
     Sampler=sampler,AutoSave=false);
@@ -2969,12 +2969,12 @@ verifyEqualWithPrecision(testCase,study.TrialTable.State, ...
     reshape(string(expected.states),[],1));
 duplicate.set_constraint("limit",1.25);
 verifyWarning(testCase,@()duplicate.set_constraint("limit",-9), ...
-    "radia:optuna:DuplicateConstraint");
+    "optuna:DuplicateConstraint");
 duplicateConstraints=duplicate.constraints();
 verifyEqualWithPrecision(testCase,duplicateConstraints("limit"), ...
     double(expected.duplicate_value));
 verifyError(testCase,@()duplicate.set_constraint("not_nan",NaN), ...
-    "radia:optuna:ConstraintNaN");
+    "optuna:ConstraintNaN");
 
 ranking=expected.named_dictionary_ranking;
 rankStudy=optuna.Study(Directions=["minimize","minimize"], ...
@@ -3033,7 +3033,7 @@ end
 
 function value=failingConstraintCallback()
 value=[]; %#ok<NASGU>
-error("radia:test:ConstraintCallback","constraint callback failed");
+error("optuna:test:ConstraintCallback","constraint callback failed");
 end
 
 function sourceTrials=cmaSourceTrials(rows)
@@ -3102,7 +3102,7 @@ generator=py.importlib.import_module("generate_optuna_oracle");
 expectedFile=string(fullfile(oracles,"generate_optuna_oracle.py"));
 loadedFile=string(py.os.path.normcase(py.os.path.realpath(py.builtins.getattr(generator,"__file__"))));
 wantedFile=string(py.os.path.normcase(py.os.path.realpath(expectedFile)));
-assert(loadedFile==wantedFile,"radia:optuna:OracleGeneratorSource", ...
+assert(loadedFile==wantedFile,"optuna:OracleGeneratorSource", ...
     "Loaded oracle generator %s, expected %s.",loadedFile,wantedFile);
 generate=py.builtins.getattr(generator,name);
 value=jsondecode(string(py.json.dumps(generate())));

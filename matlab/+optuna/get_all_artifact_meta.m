@@ -6,7 +6,7 @@ arguments
 end
 if isa(study_or_trial,"optuna.FrozenTrial")
     if isempty(options.storage)
-        error("radia:optuna:ArtifactStorage", ...
+        error("optuna:ArtifactStorage", ...
             "storage is required for FrozenTrial.");
     end
     attributes=options.storage.get_trial_system_attrs( ...
@@ -14,7 +14,7 @@ if isa(study_or_trial,"optuna.FrozenTrial")
 elseif ismethod(study_or_trial,"internalAttributes")
     attributes=study_or_trial.internalAttributes();
 else
-    error("radia:optuna:ArtifactTarget", ...
+    error("optuna:ArtifactTarget", ...
         "study_or_trial must be an Optuna Study, Trial, or FrozenTrial.");
 end
 names=string(fieldnames(attributes));

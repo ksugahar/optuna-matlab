@@ -23,7 +23,7 @@ end
 function testOfficialMCPProvenanceAndToolContract(testCase)
 oracle=testCase.TestData.Oracle;
 verifyEqual(testCase,string(oracle.schema), ...
-    "radia.test.optuna-upstream-mcp-oracle.v1");
+    "optuna.test-upstream-mcp-oracle.v1");
 verifyEqual(testCase,string(oracle.transport),"stdio");
 verifyEqual(testCase,string(oracle.optuna_version),optuna.version());
 [~, expectedMcp]=optuna.version();
@@ -152,5 +152,5 @@ for index=1:numel(front)
 end
 verifyTrue(testCase,logical(expected.best_trial_is_error));
 verifyError(testCase,@()study.best_trial(), ...
-    "radia:optuna:MultiObjectiveBest");
+    "optuna:MultiObjectiveBest");
 end

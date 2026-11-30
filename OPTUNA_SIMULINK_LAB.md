@@ -27,7 +27,7 @@ size never changes model topology.
 ```matlab
 addpath("matlab")
 optuna.simulink.buildOptunaTeachingModel(Exercise="quadratic")
-open_system("radia_optuna_teaching")
+open_system("optuna_teaching")
 ```
 
 Run the model. The constrained quadratic has its unconstrained minimum at
@@ -40,13 +40,13 @@ Double-click `Optuna Study` and press **Review saved study**, or run:
 
 ```matlab
 review = optuna.simulink.reviewOptunaStudy( ...
-    "radia_optuna_teaching/Optuna Study");
+    "optuna_teaching/Optuna Study");
 review.trials
 review.parameters
 ```
 
-The mask button also assigns `radia_optuna_review` and
-`radia_optuna_trials` in the base workspace.
+The mask button also assigns `optuna_review` and
+`optuna_trials` in the base workspace.
 
 ## 2. Perform a fair comparison without rewiring
 
@@ -87,8 +87,8 @@ available from MATLAB:
 
 ```matlab
 values = optuna.simulink.applyOptunaTrial( ...
-    "radia_optuna_teaching/Optuna Study", -1);
-sim("radia_optuna_teaching")
+    "optuna_teaching/Optuna Study", -1);
+sim("optuna_teaching")
 ```
 
 The selected parameter values are applied to the model workspace when the

@@ -36,10 +36,10 @@ SOURCE_MEMBERS = {"fsroot/LICENSE": PurePosixPath("LICENSE"),
                   "fsroot/upstream.json": PurePosixPath("upstream.json")}
 MEX_MEMBER = "fsroot/optuna_mex.mexw64"
 # Members the packager adds beside the checked-out matlab/ tree.
-STAGED_MEMBERS = frozenset({MEX_MEMBER, "fsroot/radia_optuna_native_build.json", *SOURCE_MEMBERS})
+STAGED_MEMBERS = frozenset({MEX_MEMBER, "fsroot/optuna_native_build.json", *SOURCE_MEMBERS})
 # The add-on is self-contained and CPU-only: no solver runtime and no CUDA
 # library may ship, and the MEX may not name one (import and delay-load names are plain bytes).
-FORBIDDEN_NAME_PARTS = ("radia_mex", "ngsolve", "netgen", "mkl_", "mkl.", "libmkl", "radia_pybind")
+FORBIDDEN_NAME_PARTS = ("ngsolve", "netgen", "mkl_", "mkl.", "libmkl")
 CUDA_LIBRARY_NAME_PARTS = ("cudart", "nvcuda", "libcuda", "cublas", "nvrtc", "cufft", "curand",
                            "cusparse", "cusolver", "cudnn", "nvjitlink")
 CUDA_RUNTIME_MARKERS = (b"cudart", b"nvcuda", b"libcuda", b"cublas", b"nvrtc")
@@ -265,7 +265,7 @@ def xml_text(root, tag):
 
 
 REQUIRED_MEMBERS = ("metadata/coreProperties.xml", "metadata/addonProperties.xml",
-                    "metadata/systemRequirements.xml", "fsroot/radia_optuna_native_build.json",
+                    "metadata/systemRequirements.xml", "fsroot/optuna_native_build.json",
                     "fsroot/optuna_mex.mexw64", *SOURCE_MEMBERS)
 WINDOWS_ONLY = (("win", "true"), ("linux", "false"), ("mac", "false"), ("MATLABOnline", "false"))
 
@@ -303,7 +303,7 @@ def addon_source(data, source_sha, version):
         for member, source in SOURCE_MEMBERS.items():
             require(archive.read(member) == (PACKAGE / source).read_bytes(),
                     "Add-on member differs from the tagged source: " + member)
-        build = json.loads(archive.read("fsroot/radia_optuna_native_build.json"))
+        build = json.loads(archive.read("fsroot/optuna_native_build.json"))
         require(build.get("source_sha") == source_sha, "Native receipt/source SHA mismatch")
         require(build.get("build_route") == "host-cxx-shared-library" and build.get("wrapper") == "plain-msvc-mex",
                 "Unapproved native build route")

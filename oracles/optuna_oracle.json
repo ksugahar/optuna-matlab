@@ -1616,7 +1616,7 @@
   "constructor_defaults": {
     "class_count": 59,
     "excluded_modules": {
-      "optuna.integration": "Third-party framework callbacks are scoped out-of-scope and discharged by radia_optuna.bridge. optuna.integration also raises on attribute access for any integration whose backend is absent, so recording its defaults would make the oracle depend on optional third-party installs.",
+      "optuna.integration": "Third-party framework callbacks are scoped out-of-scope and handled outside the MATLAB port. optuna.integration also raises on attribute access for any integration whose backend is absent, so recording its defaults would make the oracle depend on optional third-party installs.",
       "optuna.visualization": "Plotting is scoped out-of-scope; the study is exported and plotted from Python."
     },
     "modules": {
@@ -9678,7 +9678,7 @@
     "exact_sequence_oracle_requires_explicit_seed": true,
     "semantic": "fresh nondeterministic entropy per unseeded sampler instance"
   },
-  "schema": "radia.test.optuna-upstream-oracle.v1",
+  "schema": "optuna.test-upstream-oracle.v1",
   "scikit_learn_version": "1.9.1",
   "scipy_version": "1.17.1",
   "scrambled_qmc_sampler_seed_47": {

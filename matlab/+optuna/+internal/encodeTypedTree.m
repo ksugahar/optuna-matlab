@@ -13,7 +13,7 @@ function tree = encodeTypedTree(value, label)
 %   the exact double-double milliseconds since 1970-01-01 (UTC for zoned
 %   values) in datetime_ms_hi/datetime_ms_lo. Unsupported classes,
 %   function handles, objects, complex and sparse values raise
-%   radia:optuna:StorageUnsupported before any file is written.
+%   optuna:StorageUnsupported before any file is written.
 arguments
     value
     label (1,1) string = "value"
@@ -181,7 +181,7 @@ end
 end
 
 function unsupported(label, index, what)
-error("radia:optuna:StorageUnsupported", ...
+error("optuna:StorageUnsupported", ...
     "Value '%s' node %d (%s) has no HDF5 storage mapping.", ...
     label, index, what);
 end

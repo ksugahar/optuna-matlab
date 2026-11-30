@@ -5,13 +5,13 @@
         "directions": null,
         "metric_names": null,
         "sampler_name": null,
-        "study_name": "radia-matlab-mcp-single"
+        "study_name": "optuna-matlab-mcp-single"
       },
       {
         "directions": null,
         "metric_names": null,
         "sampler_name": null,
-        "study_name": "radia-matlab-mcp-multi"
+        "study_name": "optuna-matlab-mcp-multi"
       }
     ]
   },
@@ -75,7 +75,7 @@
       "directions": null,
       "metric_names": null,
       "sampler_name": null,
-      "study_name": "radia-matlab-mcp-multi"
+      "study_name": "optuna-matlab-mcp-multi"
     },
     "directions": {
       "directions": [
@@ -84,7 +84,7 @@
       ],
       "metric_names": null,
       "sampler_name": null,
-      "study_name": "radia-matlab-mcp-multi"
+      "study_name": "optuna-matlab-mcp-multi"
     },
     "get_metric_names": {
       "directions": null,
@@ -93,7 +93,7 @@
         "score"
       ],
       "sampler_name": null,
-      "study_name": "radia-matlab-mcp-multi"
+      "study_name": "optuna-matlab-mcp-multi"
     },
     "set_metric_names": {
       "directions": null,
@@ -102,9 +102,9 @@
         "score"
       ],
       "sampler_name": null,
-      "study_name": "radia-matlab-mcp-multi"
+      "study_name": "optuna-matlab-mcp-multi"
     },
-    "study_name": "radia-matlab-mcp-multi",
+    "study_name": "optuna-matlab-mcp-multi",
     "tell": {
       "params": null,
       "system_attrs": null,
@@ -119,7 +119,7 @@
   "optuna_mcp_version": "0.2.0",
   "optuna_version": "5.1.0",
   "sampler_seed_supported": false,
-  "schema": "radia.test.optuna-upstream-mcp-oracle.v1",
+  "schema": "optuna.test-upstream-mcp-oracle.v1",
   "set_sampler_arguments": [
     "name"
   ],
@@ -160,7 +160,7 @@
       "directions": null,
       "metric_names": null,
       "sampler_name": null,
-      "study_name": "radia-matlab-mcp-single"
+      "study_name": "optuna-matlab-mcp-single"
     },
     "directions": {
       "directions": [
@@ -168,15 +168,15 @@
       ],
       "metric_names": null,
       "sampler_name": null,
-      "study_name": "radia-matlab-mcp-single"
+      "study_name": "optuna-matlab-mcp-single"
     },
     "set_sampler": {
       "directions": null,
       "metric_names": null,
       "sampler_name": "RandomSampler",
-      "study_name": "radia-matlab-mcp-single"
+      "study_name": "optuna-matlab-mcp-single"
     },
-    "study_name": "radia-matlab-mcp-single",
+    "study_name": "optuna-matlab-mcp-single",
     "tell": {
       "params": null,
       "system_attrs": null,

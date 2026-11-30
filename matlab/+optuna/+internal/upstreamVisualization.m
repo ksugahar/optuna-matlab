@@ -19,7 +19,7 @@ for index=1:2:numel(varargin)-1
 end
 varargin=varargin(keep);
 if ~ismember(backend,["plotly","matplotlib"])
-    error("radia:optuna:VisualizationBackend", ...
+    error("optuna:VisualizationBackend", ...
         "Backend must be 'plotly' or 'matplotlib'.");
 end
 moduleName="optuna.visualization";
@@ -33,7 +33,7 @@ try
     module=py.importlib.import_module(char(moduleName));
     operation=py.builtins.getattr(module,char(functionName));
 catch cause
-    error("radia:optuna:VisualizationUnavailable", ...
+    error("optuna:VisualizationUnavailable", ...
         "Optuna visualization backend '%s' is unavailable: %s", ...
         backend,cause.message);
 end

@@ -103,11 +103,11 @@ def build_manifest(test_directory: Path) -> dict[str, object]:
                 )
             if filename == "test_optuna_native_cpu.m" and test_name == "testDensityMatchesUpstream":
                 effective_classification = "upstream-python"
-                oracle = "optuna_cuda_density_oracle.json"
+                oracle = "optuna_density_oracle.json"
                 scope = f"Optuna {UPSTREAM_VERSION} mixture densities evaluated by the native CPU kernels"
             if filename == "test_optuna_native_cpu.m" and test_name == "testModelConstructionMatchesUpstream":
                 effective_classification = "upstream-python"
-                oracle = "optuna50_cuda_oracle.json"
+                oracle = "optuna_tpe_oracle.json"
                 scope = f"Optuna {UPSTREAM_VERSION} observation-built TPE models and ordered RNG"
             entries.append(
                 {
@@ -120,7 +120,7 @@ def build_manifest(test_directory: Path) -> dict[str, object]:
             )
 
     return {
-        "schema": "radia.test.optuna-matlab-policy.v1",
+        "schema": "optuna.test-matlab-policy.v1",
         "upstream_version": UPSTREAM_VERSION,
         "entries": entries,
     }

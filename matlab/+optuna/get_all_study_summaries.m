@@ -16,7 +16,7 @@ if options.include_best_trial && isscalar(study.Directions) && ...
     try
         best=study.best_trial();
     catch exception
-        if string(exception.identifier)~="radia:optuna:NoFeasibleTrial"
+        if string(exception.identifier)~="optuna:NoFeasibleTrial"
             rethrow(exception);
         end
     end

@@ -6,19 +6,19 @@ arguments
 end
 storagePath = evaluatedMaskValue(blockPath, "storage_path");
 if strlength(storagePath) == 0
-    error("radia:simulink:OptunaStudyStorage", ...
+    error("optuna:simulink:OptunaStudyStorage", ...
         "Set Study HDF5 file before applying a trial.");
 end
 study = optuna.loadStudy(storage=storagePath);
 if trialNumber == -1
     best = study.bestSolution();
     if ~best.available
-        error("radia:simulink:OptunaStudySelection", ...
+        error("optuna:simulink:OptunaStudySelection", ...
             "The study has no completed feasible trial to apply.");
     end
     trialNumber = best.trial_number;
 elseif trialNumber < 0
-    error("radia:simulink:OptunaStudySelection", ...
+    error("optuna:simulink:OptunaStudySelection", ...
         "Trial must be nonnegative, or -1 for the best trial.");
 end
 sessionPath = optuna.OptimizationSession.sessionPathFor(storagePath);
@@ -37,7 +37,7 @@ else
     completed = study.trials("COMPLETE");
     row = find(completed.TrialNumber == trialNumber, 1);
     if isempty(row)
-        error("radia:simulink:OptunaStudySelection", ...
+        error("optuna:simulink:OptunaStudySelection", ...
             "Trial %d is not a completed trial.", trialNumber);
     end
     values = completed.Params{row};
@@ -50,7 +50,7 @@ end
 
 function applyParameterValues(values, modelName)
 if ~isstruct(values) || ~isscalar(values)
-    error("radia:simulink:OptunaStudySelection", ...
+    error("optuna:simulink:OptunaStudySelection", ...
         "The selected trial has no applicable parameter struct.");
 end
 if ~bdIsLoaded(modelName)
@@ -75,7 +75,7 @@ function objective = maskObjective(blockPath)
 variables = get_param(blockPath, "MaskWSVariables");
 match = find(strcmp({variables.Name}, "objective_fcn"), 1);
 if isempty(match)
-    error("radia:simulink:OptunaStudyMask", ...
+    error("optuna:simulink:OptunaStudyMask", ...
         "Block '%s' has no 'objective_fcn' mask parameter.", blockPath);
 end
 objective = variables(match).Value;
@@ -88,7 +88,7 @@ function value = evaluatedMaskValue(blockPath, name)
 variables = get_param(blockPath, "MaskWSVariables");
 match = find(strcmp({variables.Name}, name), 1);
 if isempty(match)
-    error("radia:simulink:OptunaStudyMask", ...
+    error("optuna:simulink:OptunaStudyMask", ...
         "Block '%s' has no '%s' mask parameter.", blockPath, name);
 end
 value = string(variables(match).Value);

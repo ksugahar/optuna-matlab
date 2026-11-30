@@ -21,15 +21,15 @@ FROZEN = {
     "optuna_review.md",
     "oracles/README.md",
     "oracles/generate_optuna_api_inventory.py",
-    "oracles/generate_optuna50_cuda_oracle.py",
+    "oracles/generate_optuna_tpe_oracle.py",
     "oracles/generate_optuna_mcp_oracle.py",
     "oracles/generate_optuna_oracle.py",
-    "oracles/generate_optuna_cuda_density_oracle.py",
-    "oracles/optuna50_cuda_oracle.json",
+    "oracles/generate_optuna_density_oracle.py",
+    "oracles/optuna_tpe_oracle.json",
     "oracles/optuna_mcp_oracle.json",
     "oracles/optuna_oracle.json",
     "oracles/optuna_public_api.json",
-    "oracles/optuna_cuda_density_oracle.json",
+    "oracles/optuna_density_oracle.json",
     "oracles/optuna_test_manifest.json",
     "matlab/optuna_api_coverage.json",
     "matlab/optuna_upstream_compatibility.json",
@@ -44,7 +44,7 @@ def test_upstream_pin_matches_compatibility_metadata():
     record = json.loads((ROOT / "oracles/evidence_manifest.json").read_text(encoding="utf-8"))
     assert record["oracle_version"] == PIN["optuna"]
     for key, name in (("upstream_oracle", "optuna_oracle.json"),
-                      ("cuda_oracle", "optuna50_cuda_oracle.json")):
+                      ("cuda_oracle", "optuna_tpe_oracle.json")):
         fixture = json.loads((ROOT / "oracles" / name).read_text(encoding="utf-8"))
         for dependency, version in PIN["generation"][key].items():
             assert fixture[f"{dependency}_version"] == version, (name, dependency)

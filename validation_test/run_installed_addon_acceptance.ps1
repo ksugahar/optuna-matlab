@@ -46,8 +46,8 @@ try {
     # Gate self-tests first, each in its own session: the HDF5 storage inventory gate
     # (pure logic), then refusal and cleanup (installs only in temporary add-on folders).
     Invoke-Matlab "r = runtests('$rootMatlab/tests/matlab/test_installed_hdf5_gate.m'); assert(numel(r) == 5 && all([r.Passed]), 'Installed HDF5 storage gate self-test failed.');" 'The HDF5 gate self-test'
-    $env:RADIA_OPTUNA_MLTBX = $addon
-    $env:RADIA_OPTUNA_SOURCE_SHA = $env:GITHUB_SHA
+    $env:OPTUNA_MLTBX = $addon
+    $env:OPTUNA_SOURCE_SHA = $env:GITHUB_SHA
     Invoke-Matlab "r = runtests('$rootMatlab/tests/matlab/test_installed_addon_guard.m'); assert(numel(r) == 8 && all([r.Passed]), 'Add-on acceptance guard self-test failed.');" 'The guard self-test'
     Invoke-Matlab "addpath('$rootMatlab/tests/matlab'); run_installed_addon_acceptance('$rootMatlab','$addonMatlab','$env:GITHUB_SHA','$outMatlab', IsolatedProfile=true);" 'The add-on acceptance'
 } finally {
@@ -62,11 +62,11 @@ if ([System.IO.Path]::GetFullPath($snapshot.prefdir).TrimEnd([char]92) -ieq [Sys
     throw 'The account snapshot ran in the job-owned profile.'
 }
 $summary = [ordered]@{
-    schema = 'radia.optuna.addon-account-unchanged.v1'
+    schema = 'optuna.addon-account-unchanged.v1'
     account_unchanged = $true
     account_addon_rows = @($snapshot.addons).Count
-    account_radia_optuna_registered = [bool]$snapshot.radia_optuna_registered
-    account_radia_optuna_trees = @($snapshot.trees).Count
+    account_optuna_registered = [bool]$snapshot.optuna_registered
+    account_optuna_trees = @($snapshot.trees).Count
 }
 $summary | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'account-unchanged.json') -Encoding utf8NoBOM
 Remove-Item -LiteralPath $prefs -Recurse -Force

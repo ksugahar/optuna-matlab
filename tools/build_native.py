@@ -41,7 +41,7 @@ def main():
             subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True)
     objects=[build/x.strip() for x in (build/'object-list.txt').read_text().split(';') if x.strip()]
     mex=ROOT/'matlab/optuna_mex.mexw64'
-    receipt={'schema':'radia.optuna.native-build.v2','source_sha':source_sha,'recipe_hashes':recipes,
+    receipt={'schema':'optuna.native-build.v2','source_sha':source_sha,'recipe_hashes':recipes,
              'source_hashes':native_sources,'compiler':str(cl),'commands':commands,
              'archive_sha256':sha(build/'optuna_kernels.lib'),
              'objects':{str(f):sha(f) for f in objects},'mex_sha256':sha(mex),

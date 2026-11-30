@@ -96,8 +96,8 @@ addCompletedTrial(wilcoxon,0:5,zeros(1,6));
 wilcoxonTrial=wilcoxon.ask();
 for step=0:5, wilcoxonTrial.report(10,step); end
 nonfinite=wilcoxon.ask(); nonfinite.report(Inf,0);
-warning("off","radia:optuna:WilcoxonNonfinite");
-cleanup=onCleanup(@()warning("on","radia:optuna:WilcoxonNonfinite"));
+warning("off","optuna:WilcoxonNonfinite");
+cleanup=onCleanup(@()warning("on","optuna:WilcoxonNonfinite"));
 verifyEqual(testCase,[wilcoxonTrial.shouldPrune(),nonfinite.shouldPrune()], ...
     reshape(logical(expected.wilcoxon),1,[]));
 clear cleanup

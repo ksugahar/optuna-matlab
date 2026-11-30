@@ -133,7 +133,7 @@ async def _build_oracle() -> dict[str, object]:
             sampler_schema = tools["set_sampler"].inputSchema
             sampler_properties = sorted(sampler_schema.get("properties", {}))
 
-            single_name = "radia-matlab-mcp-single"
+            single_name = "optuna-matlab-mcp-single"
             create_single = await _call(
                 session,
                 "create_study",
@@ -186,7 +186,7 @@ async def _build_oracle() -> dict[str, object]:
             if not isinstance(single_trials_csv, str):
                 raise TypeError("get_trials did not return its documented CSV text.")
 
-            multi_name = "radia-matlab-mcp-multi"
+            multi_name = "optuna-matlab-mcp-multi"
             create_multi = await _call(
                 session,
                 "create_study",
@@ -224,7 +224,7 @@ async def _build_oracle() -> dict[str, object]:
             all_studies = await _call(session, "get_all_study_names")
 
             return {
-                "schema": "radia.test.optuna-upstream-mcp-oracle.v1",
+                "schema": "optuna.test-upstream-mcp-oracle.v1",
                 "transport": "stdio",
                 "optuna_version": optuna_version,
                 "optuna_mcp_version": optuna_mcp_version,

@@ -29,7 +29,7 @@ for index = 1:numel(payloadNames)
     element.DimensionsMode = "Fixed";
     element.Complexity = "real";
     if payloadNames(index) == "header"
-        element.DataType = "Bus: RadiaMonitorHeaderV1";
+        element.DataType = "Bus: OptunaMonitorHeaderV1";
     else
         element.DataType = "double";
     end

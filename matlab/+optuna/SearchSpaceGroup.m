@@ -31,7 +31,7 @@ classdef SearchSpaceGroup < handle
                     values{index}=distributions.(names(index));
                 end
             else
-                error("radia:optuna:SearchSpaceGroup", ...
+                error("optuna:SearchSpaceGroup", ...
                     "distributions must be a scalar struct or containers.Map.");
             end
             obj.Core.update(names,values);

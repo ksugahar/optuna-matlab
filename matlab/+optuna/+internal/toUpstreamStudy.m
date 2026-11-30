@@ -10,13 +10,13 @@ if environment.Status=="NotLoaded"
     environment=pyenv(ExecutionMode="InProcess");
 end
 if environment.ExecutionMode~="InProcess"
-    error("radia:optuna:UpstreamPython", ...
+    error("optuna:UpstreamPython", ...
         "Upstream adapters require in-process Python.");
 end
 optunaModule=py.importlib.import_module("optuna");
 version=string(py.builtins.getattr(optunaModule,"__version__"));
 if version~=optuna.version()
-    error("radia:optuna:UpstreamVersion", ...
+    error("optuna:UpstreamVersion", ...
         "Upstream adapters require optuna==%s, found %s.",optuna.version(),version);
 end
 if isa(trials,"optuna.Study")

@@ -44,7 +44,7 @@ arguments
     options.IsolatedProfile (1,1) logical = false
 end
 
-refuse = "radia:optuna:AddonRefused";
+refuse = "optuna:AddonRefused";
 assert(isfile(mltbxFile), refuse, "Missing add-on: %s", mltbxFile);
 assert(~isempty(regexp(expectedSourceSha, "^[0-9a-f]{40}$", "once")), refuse, ...
     "Expected a 40-digit source SHA.");
@@ -107,11 +107,11 @@ removed = removeOtherTrees();
 % From here on the target folder, if present, was created by this call.
 state("attempted") = true;
 info = matlab.addons.install(mltbxFile);
-assert(state("fault") ~= "install", "radia:optuna:AddonAcceptance", "Injected fault after the install.");
+assert(state("fault") ~= "install", "optuna:AddonAcceptance", "Injected fault after the install.");
 installed = installedCores(root);
 added = setdiff(installed.identifier, existing.identifier);
 state("installed") = any(added == expectedIdentifier);
-fail = "radia:optuna:AddonAcceptance";
+fail = "optuna:AddonAcceptance";
 assert(isequal(added, expectedIdentifier) && height(info) == 1 && ...
     string(info.Identifier(1)) == expectedIdentifier && ...
     isequal(installed.folder(installed.identifier == expectedIdentifier), canonical(target)), fail, ...
@@ -122,7 +122,7 @@ assert(numel(mexCandidates) == 1, fail, ...
     "Expected one optuna_mex on the path, found %d.", numel(mexCandidates));
 assert(isInside(mexCandidates(1), target), fail, "optuna_mex does not come from %s.", target);
 matlabPath = string(fileparts(mexCandidates(1)));
-build = jsondecode(fileread(fullfile(matlabPath, "radia_optuna_native_build.json")));
+build = jsondecode(fileread(fullfile(matlabPath, "optuna_native_build.json")));
 assert(string(build.source_sha) == expectedSourceSha, fail, ...
     "The add-on was built from %s, expected %s.", build.source_sha, expectedSourceSha);
 mexSha256 = fileSha256(mexCandidates(1));
@@ -130,7 +130,7 @@ assert(mexSha256 == string(build.mex_sha256), fail, ...
     "The installed MEX differs from the add-on build receipt.");
 
 if ~isfolder(evidenceDirectory), mkdir(evidenceDirectory); end
-addpath(fullfile(checkout, "validation_test", "radia_optuna"));
+addpath(fullfile(checkout, "validation_test", "optuna"));
 native = validate_native_cpu(checkout, matlabPath, fullfile(evidenceDirectory, "validation.json"));
 addpath(fullfile(checkout, "validation_test", "optimization"));
 selection = validate_optuna_tpe_selection(checkout, ...
@@ -158,7 +158,7 @@ assert(isfolder(accountFolder) == accountExists && isequal(folderListing(account
     "The account add-on folder changed.");
 assert(registrySettlesTo(accountRegistry), fail, "The account add-on registry changed.");
 
-result = struct("schema", "radia.optuna.installed-addon-acceptance.v2", ...
+result = struct("schema", "optuna.installed-addon-acceptance.v2", ...
     "ok", true, "mltbx", string(mltbxFile), "mltbx_sha256", fileSha256(mltbxFile), ...
     "identifier", expectedIdentifier, "version", expectedVersion, ...
     "source_sha", expectedSourceSha, "mex_sha256", mexSha256, ...
@@ -180,7 +180,7 @@ if state("installed") || (state("attempted") && isfile(fullfile(target, "resourc
     % Live random-state handles keep the MEX locked; an unloaded MEX lets
     % the uninstaller delete the add-on folder.
     clear mex
-    assert(state("fault") ~= "uninstall", "radia:optuna:AddonAcceptance", "Injected uninstall fault.");
+    assert(state("fault") ~= "uninstall", "optuna:AddonAcceptance", "Injected uninstall fault.");
     matlab.addons.uninstall(identifier);
     state("installed") = false;
 end
@@ -235,7 +235,7 @@ end
 end
 
 function cores = installedCores(root)
-assert(isAbsolutePath(root), "radia:optuna:AddonAcceptance", "Not an absolute path: ""%s""", root);
+assert(isAbsolutePath(root), "optuna:AddonAcceptance", "Not an absolute path: ""%s""", root);
 files = dir(fullfile(root, "**", "resources", "addons_core.xml"));
 cores = struct("identifier", {strings(1, 0)}, "label", {strings(1, 0)}, "folder", {strings(1, 0)});
 for file = files(:).'
@@ -248,7 +248,7 @@ end
 
 function value = coreText(text, tag)
 tokens = regexp(text, "<" + tag + ">([^<]*)</" + tag + ">", "tokens");
-assert(numel(tokens) == 1, "radia:optuna:AddonRefused", "Unreadable installed add-on metadata.");
+assert(numel(tokens) == 1, "optuna:AddonRefused", "Unreadable installed add-on metadata.");
 value = string(tokens{1}{1});
 end
 
@@ -257,17 +257,17 @@ function folder = accountAddonFolder(setting)
 % reads as empty; MATLAB then uses its default under the roaming profile.
 folder = setting;
 if strlength(folder) == 0
-    assert(ispc && strlength(string(getenv("APPDATA"))) > 0, "radia:optuna:AddonRefused", ...
+    assert(ispc && strlength(string(getenv("APPDATA"))) > 0, "optuna:AddonRefused", ...
         "Cannot resolve the default add-on folder of this account.");
     folder = fullfile(string(getenv("APPDATA")), "MathWorks", "MATLAB Add-Ons");
 end
-assert(isAbsolutePath(folder), "radia:optuna:AddonRefused", ...
+assert(isAbsolutePath(folder), "optuna:AddonRefused", ...
     "The account add-on folder is not an absolute path: ""%s""", folder);
 end
 
 function listing = folderListing(folder)
 % Empty for a missing folder; never resolved against the current folder.
-assert(isAbsolutePath(folder), "radia:optuna:AddonAcceptance", "Not an absolute path: ""%s""", folder);
+assert(isAbsolutePath(folder), "optuna:AddonAcceptance", "Not an absolute path: ""%s""", folder);
 listing = strings(0, 1);
 if ~isfolder(folder), return, end
 entries = dir(fullfile(folder, "**", "*"));
@@ -293,21 +293,21 @@ end
 
 function value = xmlText(file, tag)
 tokens = regexp(fileread(file), "<" + tag + "(?: [^>]*)?>([^<]*)</" + tag + ">", "tokens");
-assert(numel(tokens) == 1, "radia:optuna:AddonRefused", "Missing add-on metadata %s.", tag);
+assert(numel(tokens) == 1, "optuna:AddonRefused", "Missing add-on metadata %s.", tag);
 value = string(tokens{1}{1});
 end
 
 function value = checkoutIdentifier(checkout)
 text = fileread(fullfile(checkout, "matlab", "+optuna", "+internal", "addonIdentifier.m"));
 tokens = regexp(text, 'value = "([0-9a-f-]{36})";', "tokens");
-assert(numel(tokens) == 1, "radia:optuna:AddonRefused", "Cannot read the checkout add-on identifier.");
+assert(numel(tokens) == 1, "optuna:AddonRefused", "Cannot read the checkout add-on identifier.");
 value = string(tokens{1}{1});
 end
 
 function version = projectVersion(checkout)
 text = fileread(fullfile(checkout, "pyproject.toml"));
 tokens = regexp(text, '(?m)^version\s*=\s*"([0-9]+(?:\.[0-9]+){2,3})"\s*$', "tokens", "once");
-assert(~isempty(tokens), "radia:optuna:AddonRefused", "Cannot read the project version.");
+assert(~isempty(tokens), "optuna:AddonRefused", "Cannot read the project version.");
 version = string(tokens{1});
 end
 
@@ -322,7 +322,7 @@ for entry = entries
     end
 end
 assert(isempty(which("optuna_mex")) && isempty(which("optuna.Study")), ...
-    "radia:optuna:AddonRefused", "Another optuna-matlab tree is still on the path.");
+    "optuna:AddonRefused", "Another optuna-matlab tree is still on the path.");
 end
 
 function inside = isInside(file, folder)
@@ -336,7 +336,7 @@ end
 
 function value = fileSha256(pathText)
 fileId = fopen(pathText, "r");
-assert(fileId >= 0, "radia:optuna:AddonAcceptance", "Cannot read %s", pathText);
+assert(fileId >= 0, "optuna:AddonAcceptance", "Cannot read %s", pathText);
 closeFile = onCleanup(@()fclose(fileId));
 bytes = fread(fileId, Inf, "*uint8");
 engine = java.security.MessageDigest.getInstance("SHA-256");

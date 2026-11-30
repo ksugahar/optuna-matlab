@@ -20,7 +20,7 @@ classdef GridSampler < optuna.BaseSampler
             end
             names=sort(string(fieldnames(searchSpace)));
             if isempty(names)
-                error("radia:optuna:GridSearchSpace", ...
+                error("optuna:GridSearchSpace", ...
                     "SearchSpace must contain at least one parameter.");
             end
             normalized=struct();
@@ -28,7 +28,7 @@ classdef GridSampler < optuna.BaseSampler
             for index=1:numel(names)
                 value=searchSpace.(names(index));
                 if isempty(value)
-                    error("radia:optuna:GridSearchSpace", ...
+                    error("optuna:GridSearchSpace", ...
                         "Grid parameter '%s' has no candidate values.",names(index));
                 end
                 if iscell(value)
@@ -63,7 +63,7 @@ classdef GridSampler < optuna.BaseSampler
             else
                 target=obj.unvisitedGridIds(study);
                 if isempty(target)
-                    warning("radia:optuna:GridExhausted", ...
+                    warning("optuna:GridExhausted", ...
                         "GridSampler is re-evaluating a configuration because the grid is exhausted.");
                     target=0:(count-1);
                 end
@@ -104,7 +104,7 @@ classdef GridSampler < optuna.BaseSampler
             for index=1:numel(names)
                 value=obj.gridValue(trial,names(index));
                 if ~isnumeric(value) || ~isscalar(value)
-                    error("radia:optuna:GridJoint", ...
+                    error("optuna:GridJoint", ...
                         "Joint numeric parameter '%s' must be scalar numeric.", ...
                         names(index));
                 end
@@ -130,17 +130,17 @@ classdef GridSampler < optuna.BaseSampler
     methods (Access=private)
         function value=gridValue(obj,trial,name)
             if ~isfield(trial.SystemAttrs,"grid_id")
-                error("radia:optuna:GridEnqueue", ...
+                error("optuna:GridEnqueue", ...
                     "All grid parameters must be supplied when enqueueTrial is used.");
             end
             index=find(obj.ParameterNames==string(name),1);
             if isempty(index)
-                error("radia:optuna:GridParameter", ...
+                error("optuna:GridParameter", ...
                     "Parameter '%s' is not present in SearchSpace.",name);
             end
             gridId=double(trial.SystemAttrs.grid_id);
             if gridId<0 || gridId>=size(obj.AllGrids,1)
-                error("radia:optuna:GridIdentifier", ...
+                error("optuna:GridIdentifier", ...
                     "Trial grid identifier is outside SearchSpace.");
             end
             value=obj.AllGrids{gridId+1,index};
@@ -174,7 +174,7 @@ classdef GridSampler < optuna.BaseSampler
 
         function warnIfOutside(~,name,value,contained)
             if ~contained
-                warning("radia:optuna:GridValue", ...
+                warning("optuna:GridValue", ...
                     "Grid value %s is outside the requested distribution for '%s'.", ...
                     string(value),name);
             end

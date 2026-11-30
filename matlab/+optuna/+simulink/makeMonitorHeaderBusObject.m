@@ -1,5 +1,5 @@
 function [busObject, value] = makeMonitorHeaderBusObject(options)
-%MAKEMONITORHEADERBUSOBJECT Define the common Radia monitor header.
+%MAKEMONITORHEADERBUSOBJECT Define the common Optuna monitor header.
 arguments
     options.AssignToBase (1,1) logical = true
 end
@@ -11,9 +11,9 @@ value = struct( ...
     "revision", 0, ...
     "error_code", 0);
 busObject = makeScalarBus(value, ...
-    "Radia monitor lifecycle header v1");
+    "Optuna monitor lifecycle header v1");
 if options.AssignToBase
-    assignin("base", "RadiaMonitorHeaderV1", busObject);
+    assignin("base", "OptunaMonitorHeaderV1", busObject);
 end
 end
 

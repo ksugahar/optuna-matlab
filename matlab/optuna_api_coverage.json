@@ -8142,15 +8142,15 @@
       "discharged_by": [
         "optuna artifact-store classes"
       ],
-      "reason": "MATLAB artifact stores and Radia result contracts replace Python artifact-store objects.",
+      "reason": "MATLAB artifact stores and MATLAB result contracts replace Python artifact-store objects.",
       "scope": "replaced"
     },
     "optuna.exceptions": {
       "discharged_by": [
         "optuna exception classes",
-        "radia:optuna:* error identifiers"
+        "optuna:* error identifiers"
       ],
-      "reason": "MATLAB signals failures through named exception classes and radia:optuna:* identifiers.",
+      "reason": "MATLAB signals failures through named exception classes and optuna:* identifiers.",
       "scope": "replaced"
     },
     "optuna.integration": {
@@ -8188,8 +8188,8 @@
   "surface_missing_count": 0,
   "surface_present_count": 812,
   "upstream_inventory": "oracles/optuna_public_api.json",
-  "upstream_inventory_sha256": "F4B8BD46DD72BCAFC8BD79651F368D90E7D77EEB318AD765F30B2363137BF678",
+  "upstream_inventory_sha256": "5992BE470AF661B4C3CEB1BBCD86E46DCB4392C72BB9AEB7E042850449345D7D",
   "upstream_oracle": "oracles/optuna_oracle.json",
-  "upstream_oracle_sha256": "C981660F04E0500ED6FA60284C93ECF49DC09ABA9192A88BF66FA8A9EEA0E1A7",
+  "upstream_oracle_sha256": "3A6492DCA8A64C7741E3D2554F022A808F69C1220FCF4041C4F8C7CDA404CD26",
   "upstream_version": "5.1.0"
 }

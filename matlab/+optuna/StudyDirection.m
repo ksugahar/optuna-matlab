@@ -15,7 +15,7 @@ classdef StudyDirection < uint8
 
         function text=char(obj)
             if ~isscalar(obj)
-                error("radia:optuna:StudyDirection", ...
+                error("optuna:StudyDirection", ...
                     "char requires a scalar StudyDirection.");
             end
             text=char(string(obj));
@@ -88,7 +88,7 @@ classdef StudyDirection < uint8
                     optuna.StudyDirection.MAXIMIZE];
                 match=find(double(members)==double(value),1);
                 if isempty(match)
-                    error("radia:optuna:Direction", ...
+                    error("optuna:Direction", ...
                         "Unknown study direction.");
                 end
                 value=members(match);
@@ -96,7 +96,7 @@ classdef StudyDirection < uint8
             end
             text=upper(string(value));
             if any(~ismember(text,["NOT_SET","MINIMIZE","MAXIMIZE"]))
-                error("radia:optuna:Direction", ...
+                error("optuna:Direction", ...
                     "Unknown study direction.");
             end
             value=repmat(optuna.StudyDirection.NOT_SET,size(text));
@@ -108,7 +108,7 @@ classdef StudyDirection < uint8
             value=optuna.StudyDirection.from(value);
             text=lower(string(value));
             if any(text=="not_set")
-                error("radia:optuna:Direction", ...
+                error("optuna:Direction", ...
                     "NOT_SET is not a valid direction for create_study.");
             end
         end

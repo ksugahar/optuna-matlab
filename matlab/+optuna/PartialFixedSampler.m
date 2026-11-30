@@ -15,7 +15,7 @@ classdef PartialFixedSampler < optuna.BaseSampler
             required=["sampleFloat","sampleInteger","sampleCategorical"];
             for method=required
                 if ~ismethod(baseSampler,method)
-                    error("radia:optuna:BaseSampler", ...
+                    error("optuna:BaseSampler", ...
                         "BaseSampler must implement %s.",method);
                 end
             end
@@ -136,7 +136,7 @@ classdef PartialFixedSampler < optuna.BaseSampler
 
         function warnIfOutside(~,name,value,contained)
             if ~contained
-                warning("radia:optuna:FixedParameter", ...
+                warning("optuna:FixedParameter", ...
                     "Fixed parameter '%s' with value %s is outside the requested distribution.", ...
                     name,string(value));
             end

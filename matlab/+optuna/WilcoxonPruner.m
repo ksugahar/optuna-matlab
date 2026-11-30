@@ -14,12 +14,12 @@ classdef WilcoxonPruner < optuna.BasePruner
             end
             if options.PThreshold<0 || options.PThreshold>1 || ...
                     ~isfinite(options.PThreshold)
-                error("radia:optuna:WilcoxonThreshold", ...
+                error("optuna:WilcoxonThreshold", ...
                     "PThreshold must be between zero and one inclusive.");
             end
             if options.NStartupSteps<0 || ...
                     options.NStartupSteps~=floor(options.NStartupSteps)
-                error("radia:optuna:WilcoxonStartup", ...
+                error("optuna:WilcoxonStartup", ...
                     "NStartupSteps must be a nonnegative integer.");
             end
             obj.PThreshold=options.PThreshold;
@@ -33,28 +33,28 @@ classdef WilcoxonPruner < optuna.BasePruner
             end
             current=sortrows(trial.IntermediateValues,"Step");
             if any(~isfinite(current.Value))
-                warning("radia:optuna:WilcoxonNonfinite", ...
+                warning("optuna:WilcoxonNonfinite", ...
                     "Current trial has nonfinite intermediate values and will not be pruned.");
                 return
             end
             try
                 bestRow=study.bestTrial();
             catch exception
-                if exception.identifier=="radia:optuna:NoCompletedTrials" || ...
-                        exception.identifier=="radia:optuna:NoFeasibleTrial"
+                if exception.identifier=="optuna:NoCompletedTrials" || ...
+                        exception.identifier=="optuna:NoFeasibleTrial"
                     return
                 end
                 rethrow(exception)
             end
             best=study.freezeTrial(bestRow.TrialNumber);
             if isempty(best.IntermediateValues)
-                warning("radia:optuna:WilcoxonNoIntermediate", ...
+                warning("optuna:WilcoxonNoIntermediate", ...
                     "The best trial has no intermediate values.");
                 return
             end
             reference=sortrows(best.IntermediateValues,"Step");
             if any(~isfinite(reference.Value))
-                warning("radia:optuna:WilcoxonNonfinite", ...
+                warning("optuna:WilcoxonNonfinite", ...
                     "The best trial has nonfinite intermediate values.");
                 return
             end

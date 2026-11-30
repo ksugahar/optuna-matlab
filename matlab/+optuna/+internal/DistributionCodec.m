@@ -14,7 +14,7 @@ classdef DistributionCodec
 
         function spec = categorical(choices)
             if isempty(choices)
-                error("radia:optuna:Choices", ...
+                error("optuna:Choices", ...
                     "Categorical choices must not be empty.");
             end
             if ischar(choices)
@@ -32,7 +32,7 @@ classdef DistributionCodec
 
         function encoded = encode(spec)
             payload = struct( ...
-                "schema", "radia.optuna.distribution.v1", ...
+                "schema", "optuna.distribution.v1", ...
                 "kind", spec.kind);
             switch spec.kind
                 case {"float", "integer"}
@@ -45,7 +45,7 @@ classdef DistributionCodec
                 case "categorical"
                     payload.choices = spec.choices;
                 otherwise
-                    error("radia:optuna:DistributionKind", ...
+                    error("optuna:DistributionKind", ...
                         "Unsupported distribution kind '%s'.", spec.kind);
             end
             encoded = string(jsonencode(payload));
@@ -64,13 +64,13 @@ classdef DistributionCodec
 
             if decodedJSON && isstruct(decoded) && ...
                     isfield(decoded, "schema")
-                if string(decoded.schema) ~= "radia.optuna.distribution.v1"
-                    error("radia:optuna:DistributionSchema", ...
+                if string(decoded.schema) ~= "optuna.distribution.v1"
+                    error("optuna:DistributionSchema", ...
                         "Unsupported distribution schema '%s'.", ...
                         string(decoded.schema));
                 end
                 if string(decoded.kind) ~= kind
-                    error("radia:optuna:DistributionKind", ...
+                    error("optuna:DistributionKind", ...
                         "Stored distribution kind does not match ParamTable.Kind.");
                 end
                 switch kind
@@ -90,7 +90,7 @@ classdef DistributionCodec
                             optuna.internal.DistributionCodec.categorical( ...
                             decoded.choices);
                     otherwise
-                        error("radia:optuna:DistributionKind", ...
+                        error("optuna:DistributionKind", ...
                             "Unsupported distribution kind '%s'.", kind);
                 end
                 return
@@ -104,7 +104,7 @@ classdef DistributionCodec
                         bounds = sscanf(char(text), "[%f,%f]", 2).';
                     end
                     if numel(bounds) ~= 2
-                        error("radia:optuna:DistributionMetadata", ...
+                        error("optuna:DistributionMetadata", ...
                             "Cannot decode legacy distribution metadata '%s'.", text);
                     end
                     logScale = contains(lower(text), "log");
@@ -117,13 +117,13 @@ classdef DistributionCodec
                         kind, bounds(1), bounds(2), logScale, step);
                 case "categorical"
                     if ~decodedJSON
-                        error("radia:optuna:DistributionMetadata", ...
+                        error("optuna:DistributionMetadata", ...
                             "Cannot decode categorical distribution metadata.");
                     end
                     spec = ...
                         optuna.internal.DistributionCodec.categorical(decoded);
                 otherwise
-                    error("radia:optuna:DistributionKind", ...
+                    error("optuna:DistributionKind", ...
                         "Unsupported distribution kind '%s'.", kind);
             end
         end
@@ -172,7 +172,7 @@ classdef DistributionCodec
             elseif optuna.internal.DistributionCodec.isSpec(value)
                 spec=value;
             else
-                error("radia:optuna:Distribution", ...
+                error("optuna:Distribution", ...
                     "Value is not a Optuna MATLAB distribution.");
             end
         end
@@ -207,19 +207,19 @@ classdef DistributionCodec
     methods (Static, Access=private)
         function spec = numericSpec(kind, low, high, logScale, step)
             if ~(isfinite(low) && isfinite(high) && low <= high)
-                error("radia:optuna:Bounds", ...
+                error("optuna:Bounds", ...
                     "Distribution bounds must satisfy low <= high.");
             end
             if logScale && low <= 0
-                error("radia:optuna:LogBounds", ...
+                error("optuna:LogBounds", ...
                     "Log-distribution bounds must be positive.");
             end
             if kind == "float" && logScale && isfinite(step)
-                error("radia:optuna:Step", ...
+                error("optuna:Step", ...
                     "Float log distributions cannot use a finite step.");
             end
             if isfinite(step) && step <= 0
-                error("radia:optuna:Step", "Step must be positive.");
+                error("optuna:Step", "Step must be positive.");
             end
             if kind=="float"
                 distributionName="FloatDistribution";

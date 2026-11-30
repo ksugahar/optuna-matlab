@@ -20,7 +20,7 @@ classdef IntEnumSupport
 
         function bytes=toBytes(value,length,byteorder)
             if ~isscalar(value) || length<0 || length~=fix(length)
-                error("radia:optuna:IntEnumBytes", ...
+                error("optuna:IntEnumBytes", ...
                     "to_bytes requires a scalar value and nonnegative length.");
             end
             numeric=uint64(value);
@@ -30,13 +30,13 @@ classdef IntEnumSupport
                 numeric=bitshift(numeric,-8);
             end
             if numeric~=0
-                error("radia:optuna:IntEnumBytes", ...
+                error("optuna:IntEnumBytes", ...
                     "Integer does not fit in the requested byte length.");
             end
             if lower(string(byteorder))=="little"
                 bytes=fliplr(bytes);
             elseif lower(string(byteorder))~="big"
-                error("radia:optuna:IntEnumBytes", ...
+                error("optuna:IntEnumBytes", ...
                     "byteorder must be 'big' or 'little'.");
             end
         end
@@ -47,7 +47,7 @@ classdef IntEnumSupport
             if order=="little"
                 bytes=fliplr(bytes);
             elseif order~="big"
-                error("radia:optuna:IntEnumBytes", ...
+                error("optuna:IntEnumBytes", ...
                     "byteorder must be 'big' or 'little'.");
             end
             numeric=uint64(0);

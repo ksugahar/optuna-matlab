@@ -16,7 +16,7 @@ classdef FileSystemArtifactStore < handle
         function bytes=open_reader(obj,artifact_id)
             path=obj.artifactPath(artifact_id);
             if ~isfile(path)
-                error("radia:optuna:ArtifactNotFound","not found");
+                error("optuna:ArtifactNotFound","not found");
             end
             bytes=optuna.internal.ArtifactIO.readFile(path);
         end
@@ -30,7 +30,7 @@ classdef FileSystemArtifactStore < handle
         function remove(obj,artifact_id)
             path=obj.artifactPath(artifact_id);
             if ~isfile(path)
-                error("radia:optuna:ArtifactNotFound","not found");
+                error("optuna:ArtifactNotFound","not found");
             end
             delete(path);
         end
@@ -42,7 +42,7 @@ classdef FileSystemArtifactStore < handle
             if ~isscalar(artifact_id) || strlength(artifact_id)==0 || ...
                     isfile(artifact_id) || startsWith(artifact_id,["/","\"]) || ...
                     ~isempty(regexp(artifact_id,"^[A-Za-z]:","once")) %#ok<RGXP1>
-                error("radia:optuna:ArtifactId", ...
+                error("optuna:ArtifactId", ...
                     "Invalid artifact_id: %s",artifact_id);
             end
             base=string(java.io.File(char(obj.BasePath)).getCanonicalPath());
@@ -50,7 +50,7 @@ classdef FileSystemArtifactStore < handle
                 artifact_id))).getCanonicalPath());
             prefix=base+string(filesep);
             if candidate~=base && ~startsWith(candidate,prefix,IgnoreCase=ispc)
-                error("radia:optuna:ArtifactId", ...
+                error("optuna:ArtifactId", ...
                     "Invalid artifact_id: %s",artifact_id);
             end
             path=candidate;

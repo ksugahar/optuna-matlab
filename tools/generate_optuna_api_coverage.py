@@ -772,7 +772,7 @@ SCOPE_RULES = {
     "optuna.artifacts": {
         "scope": "replaced",
         "reason": (
-            "MATLAB artifact stores and Radia result contracts replace "
+            "MATLAB artifact stores and MATLAB result contracts replace "
             "Python artifact-store objects."
         ),
         "discharged_by": ["optuna artifact-store classes"],
@@ -789,11 +789,11 @@ SCOPE_RULES = {
         "scope": "replaced",
         "reason": (
             "MATLAB signals failures through named exception classes and "
-            "radia:optuna:* identifiers."
+            "optuna:* identifiers."
         ),
         "discharged_by": [
             "optuna exception classes",
-            "radia:optuna:* error identifiers",
+            "optuna:* error identifiers",
         ],
     },
 }

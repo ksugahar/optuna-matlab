@@ -5,7 +5,7 @@ classdef ArtifactIO
         function bytes=readFile(path)
             [file,message]=fopen(path,"rb");
             if file<0
-                error("radia:optuna:ArtifactRead","%s",message);
+                error("optuna:ArtifactRead","%s",message);
             end
             cleanup=onCleanup(@()fclose(file));
             bytes=fread(file,Inf,"*uint8");
@@ -15,17 +15,17 @@ classdef ArtifactIO
         function writeFile(path,bytes,exclusive)
             if nargin<3, exclusive=false; end
             if exclusive && isfile(path)
-                error("radia:optuna:ArtifactFileExists", ...
+                error("optuna:ArtifactFileExists", ...
                     "File already exists: %s",path);
             end
             [file,message]=fopen(path,"wb");
             if file<0
-                error("radia:optuna:ArtifactWrite","%s",message);
+                error("optuna:ArtifactWrite","%s",message);
             end
             cleanup=onCleanup(@()fclose(file));
             count=fwrite(file,reshape(uint8(bytes),[],1),"uint8");
             if count~=numel(bytes)
-                error("radia:optuna:ArtifactWrite", ...
+                error("optuna:ArtifactWrite", ...
                     "The complete artifact could not be written.");
             end
             clear cleanup
@@ -37,7 +37,7 @@ classdef ArtifactIO
             elseif ischar(content) || (isstring(content) && isscalar(content))
                 bytes=optuna.internal.ArtifactIO.readFile(string(content));
             else
-                error("radia:optuna:ArtifactContent", ...
+                error("optuna:ArtifactContent", ...
                     "Artifact content must be uint8 data or a scalar file path.");
             end
         end

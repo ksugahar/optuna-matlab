@@ -29,9 +29,9 @@ names = ["optuna.Study", "optuna.OptimizationSession", ...
 resolved = resolveInside(names, installedMatlabPath);
 before = optuna_mex('api.info');
 
-previous = getenv("RADIA_OPTUNA_MATLAB_PATH");
-restore = onCleanup(@() setenv("RADIA_OPTUNA_MATLAB_PATH", previous));
-setenv("RADIA_OPTUNA_MATLAB_PATH", installedMatlabPath);
+previous = getenv("OPTUNA_MATLAB_PATH");
+restore = onCleanup(@() setenv("OPTUNA_MATLAB_PATH", previous));
+setenv("OPTUNA_MATLAB_PATH", installedMatlabPath);
 results = runtests(char(testFile));
 clear restore
 
@@ -40,7 +40,7 @@ resolvedAfter = resolveInside(names, installedMatlabPath);
 [inventoryOk, inventory] = installed_test_inventory(results, expectedTests);
 
 receipt = struct();
-receipt.schema = "radia.optuna.installed-hdf5-storage.v4";
+receipt.schema = "optuna.installed-hdf5-storage.v4";
 receipt.matlab_release = string(version("-release"));
 receipt.installed_matlab_path = installedMatlabPath;
 receipt.test_file = testFile;
@@ -66,12 +66,12 @@ receipt.ok = inventoryOk && receipt.resolved_unchanged && ...
     receipt.cpu_density_calls_delta > 0;
 
 fileId = fopen(evidencePath, "w");
-assert(fileId >= 0, "radia:optuna:InstalledEvidence", ...
+assert(fileId >= 0, "optuna:InstalledEvidence", ...
     "Cannot write installed HDF5 storage evidence: %s", evidencePath);
 closeFile = onCleanup(@()fclose(fileId));
 fprintf(fileId, "%s\n", jsonencode(receipt, PrettyPrint=true));
 clear closeFile
-assert(receipt.ok, "radia:optuna:InstalledHdf5Storage", ...
+assert(receipt.ok, "optuna:InstalledHdf5Storage", ...
     "Installed HDF5 storage gate failed: %d of %d expected tests " + ...
     "ran and passed (missing %s; extra %s; duplicated %s; not passed %s); " + ...
     "execution %s->%s; build route %s->%s; CPU density calls +%d; " + ...
@@ -90,7 +90,7 @@ resolved = strings(size(names));
 for k = 1:numel(names)
     resolved(k) = string(which(names(k)));
     assert(installed_path_inside(resolved(k), installedMatlabPath), ...
-        "radia:optuna:InstalledPath", ...
+        "optuna:InstalledPath", ...
         "%s resolved outside the installed add-on: %s", names(k), resolved(k));
 end
 end

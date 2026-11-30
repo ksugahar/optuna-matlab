@@ -1,5 +1,5 @@
 function study=import_study(payload,options)
-%IMPORT_STUDY Rebuild a study from radia.optuna.study-export.v2.
+%IMPORT_STUDY Rebuild a study from optuna.study-export.v2.
 
 arguments
     payload
@@ -12,16 +12,16 @@ end
 if isstring(payload) || ischar(payload)
     path=string(payload);
     if ~isfile(path)
-        error("radia:optuna:ImportStudy", ...
+        error("optuna:ImportStudy", ...
             "Export file '%s' does not exist.",path);
     end
     payload=jsondecode(fileread(path));
 end
 if ~isstruct(payload) || ~isscalar(payload) || ...
         ~isfield(payload,"schema") || ...
-        string(payload.schema)~="radia.optuna.study-export.v2"
-    error("radia:optuna:ImportStudy", ...
-        "Expected one radia.optuna.study-export.v2 payload.");
+        string(payload.schema)~="optuna.study-export.v2"
+    error("optuna:ImportStudy", ...
+        "Expected one optuna.study-export.v2 payload.");
 end
 
 name=options.Name;
@@ -73,11 +73,11 @@ if isfield(record,"values") && ~isempty(record.values)
     values=reshape(double(cell2mat( ...
         normalizeNumericList(record.values))),1,[]);
 elseif state=="COMPLETE"
-    error("radia:optuna:ImportStudy", ...
+    error("optuna:ImportStudy", ...
         "Trial %d is COMPLETE but carries no value.",double(record.number));
 end
 if state=="COMPLETE" && numel(values)~=objectiveCount
-    error("radia:optuna:ImportStudy", ...
+    error("optuna:ImportStudy", ...
         "Trial %d has %d values for %d directions.", ...
         double(record.number),numel(values),objectiveCount);
 end

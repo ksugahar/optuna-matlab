@@ -16,7 +16,7 @@ import scipy
 import scipy.stats._sobol as scipy_sobol
 
 EXPECTED_SCIPY_VERSION = "1.17.1"
-MAGIC = b"RADIA_SOBOL_JK6"
+MAGIC = b"OPTUN_SOBOL_JK6"
 SCHEMA_VERSION = 1
 MAX_DIMENSION = 21_201
 MAX_DEGREE = 18

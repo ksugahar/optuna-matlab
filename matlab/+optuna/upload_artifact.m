@@ -9,7 +9,7 @@ arguments
     options.encoding (1,1) string = ""
 end
 if ~isfile(options.file_path)
-    error("radia:optuna:ArtifactRead", ...
+    error("optuna:ArtifactRead", ...
         "Artifact file does not exist: %s",options.file_path);
 end
 [~,name,extension]=fileparts(options.file_path);
@@ -31,14 +31,14 @@ key="artifacts:"+artifact_id;
 target=options.study_or_trial;
 if isa(target,"optuna.FrozenTrial")
     if isempty(options.storage)
-        error("radia:optuna:ArtifactStorage", ...
+        error("optuna:ArtifactStorage", ...
             "storage is required for FrozenTrial.");
     end
     options.storage.set_trial_system_attr(target.Number,key,jsonencode(payload));
 elseif ismethod(target,"setInternalAttribute")
     target.setInternalAttribute(key,jsonencode(payload));
 else
-    error("radia:optuna:ArtifactTarget", ...
+    error("optuna:ArtifactTarget", ...
         "study_or_trial must be an Optuna Study, Trial, or FrozenTrial.");
 end
 bytes=optuna.internal.ArtifactIO.readFile(options.file_path);

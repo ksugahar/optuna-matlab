@@ -20,20 +20,20 @@ classdef ParzenEstimator
             end
             observations = reshape(double(observations), [], 1);
             if any(~isfinite(observations))
-                error("radia:optuna:ParzenObservations", ...
+                error("optuna:ParzenObservations", ...
                     "Parzen observations must be finite.");
             end
             if options.PriorWeight < 0 || ~isfinite(options.PriorWeight)
-                error("radia:optuna:TPEPriorWeight", ...
+                error("optuna:TPEPriorWeight", ...
                     "PriorWeight must be finite and nonnegative.");
             end
             if ~(isfinite(low) && isfinite(high) && low < high)
-                error("radia:optuna:Bounds", ...
+                error("optuna:Bounds", ...
                     "Float bounds must satisfy low < high.");
             end
             isDiscrete = isfinite(options.Step);
             if isDiscrete && options.Step <= 0
-                error("radia:optuna:Step", "Step must be positive.");
+                error("optuna:Step", "Step must be positive.");
             end
 
             supportLow = low;
@@ -44,7 +44,7 @@ classdef ParzenEstimator
             end
             if options.Log
                 if supportLow <= 0
-                    error("radia:optuna:LogBounds", ...
+                    error("optuna:LogBounds", ...
                         "Log-distribution support must be positive.");
                 end
                 mus = log(observations);
@@ -91,12 +91,12 @@ classdef ParzenEstimator
             end
             observedIndices = reshape(double(observedIndices), [], 1);
             if options.PriorWeight < 0 || ~isfinite(options.PriorWeight)
-                error("radia:optuna:TPEPriorWeight", ...
+                error("optuna:TPEPriorWeight", ...
                     "PriorWeight must be finite and nonnegative.");
             end
             if any(observedIndices ~= floor(observedIndices)) || ...
                     any(observedIndices < 1 | observedIndices > nChoices)
-                error("radia:optuna:ParzenCategory", ...
+                error("optuna:ParzenCategory", ...
                     "Categorical observations must index the available choices.");
             end
 
@@ -162,7 +162,7 @@ classdef ParzenEstimator
             components = reshape(double(components), [], 1);
             if any(components < 1 | components > numel(estimator.weights) | ...
                     components ~= floor(components))
-                error("radia:optuna:ParzenComponents", ...
+                error("optuna:ParzenComponents", ...
                     "Invalid Parzen mixture component index.");
             end
             mu = estimator.mu(components);
@@ -210,7 +210,7 @@ classdef ParzenEstimator
             components = reshape(double(components), [], 1);
             if any(components < 1 | components > numel(estimator.weights) | ...
                     components ~= floor(components))
-                error("radia:optuna:ParzenComponents", ...
+                error("optuna:ParzenComponents", ...
                     "Invalid Parzen mixture component index.");
             end
             values = zeros(numel(components), 1);
@@ -299,7 +299,7 @@ classdef ParzenEstimator
             samples = reshape(double(samples), [], 1);
             if any(samples ~= floor(samples)) || ...
                     any(samples < 1 | samples > estimator.n_choices)
-                error("radia:optuna:ParzenCategory", ...
+                error("optuna:ParzenCategory", ...
                     "Categorical samples must index the available choices.");
             end
             % Keep the categorical acquisition calculation in the same
@@ -393,12 +393,12 @@ classdef ParzenEstimator
             else
                 observationWeights = reshape(double(observationWeights), [], 1);
                 if numel(observationWeights) ~= count
-                    error("radia:optuna:TPEWeights", ...
+                    error("optuna:TPEWeights", ...
                         "Observation weights must match the observations.");
                 end
                 if any(~isfinite(observationWeights) | observationWeights < 0) || ...
                         sum(observationWeights) <= 0
-                    error("radia:optuna:TPEWeights", ...
+                    error("optuna:TPEWeights", ...
                         "Observation weights must be finite, nonnegative, " + ...
                         "and contain positive mass.");
                 end
@@ -410,7 +410,7 @@ classdef ParzenEstimator
             weights = [observationWeights; priorWeight];
             total = sum(weights);
             if total <= 0
-                error("radia:optuna:TPEWeights", ...
+                error("optuna:TPEWeights", ...
                     "Parzen mixture weights must contain positive mass.");
             end
             weights = weights / total;

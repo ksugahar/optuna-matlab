@@ -172,7 +172,7 @@ session.cancel();
 session.cancel();
 verifyEqual(testCase, session.State, "cancelled");
 verifyError(testCase, @() session.runNext(), ...
-    "radia:optuna:SessionState");
+    "optuna:SessionState");
 end
 
 function result = structuredObjective(values, ~)

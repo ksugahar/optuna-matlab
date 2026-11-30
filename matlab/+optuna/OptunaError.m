@@ -4,7 +4,7 @@ classdef OptunaError < optuna.ExceptionValue
     methods
         function obj=OptunaError(varargin)
             obj@optuna.ExceptionValue( ...
-                "radia:optuna:OptunaError",varargin{:});
+                "optuna:OptunaError",varargin{:});
         end
     end
 end

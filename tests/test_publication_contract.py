@@ -84,7 +84,7 @@ def addon_members(source=SOURCE, version=VERSION, identifier=IDENTIFIER, mac="fa
                                             f'linux="false" mac="{mac}" win="true"{platform_extra}/>'
                                             f'<releaseCompatibility end="latest" start="{start}"{release_extra}/>'
                                             f'</systemRequirements>').encode(),
-        "fsroot/radia_optuna_native_build.json": json.dumps({
+        "fsroot/optuna_native_build.json": json.dumps({
             "source_sha": source, "build_route": "host-cxx-shared-library", "wrapper": "plain-msvc-mex",
             "mex_sha256": hashlib.sha256(MEX).hexdigest()}).encode(),
         "fsroot/optuna_mex.mexw64": mex,
@@ -209,7 +209,7 @@ def test_artifact_must_be_unique_live_and_bounded(mode):
 
 
 @pytest.mark.parametrize("name", ["../"+FILENAME, "nested/"+FILENAME, "C:\\"+FILENAME,
-    "optuna-matlab-0.5.1.mltbx", "radia_optuna-0.5.0-py3-none-win_amd64.whl", "optuna-matlab-0.5.0.zip"])
+    "optuna-matlab-0.5.1.mltbx", "optuna-0.5.0-py3-none-win_amd64.whl", "optuna-matlab-0.5.0.zip"])
 def test_archive_paths_and_version_cannot_be_substituted(name):
     with pytest.raises(gate.GateError): gate.unpack_addon(artifact(addon(), name), VERSION)
 
@@ -436,7 +436,7 @@ def test_valid_but_different_artifact_digest_is_rejected(package, tmp_path):
 
 @pytest.mark.parametrize("version,ok", [("1.2.3", True), ("1.2.3.4", True),
     ("1.2", False), ("1.2.3.4.5", False), ("1.2.3a1", False), ("1.2.3.post1", False)])
-def test_release_version_accepts_upstream_and_radia_fix_forms(version, ok):
+def test_release_version_accepts_upstream_and_port_build_forms(version, ok):
     ctx = dict(context(), ref="refs/tags/optuna-matlab-v" + version)
     if ok:
         assert gate.ref_identity(ctx, version)[1] == "optuna-matlab-v" + version

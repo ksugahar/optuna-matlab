@@ -14,7 +14,7 @@ classdef EMMREvaluator < optuna.BaseImprovementEvaluator
                     {mustBeInteger,mustBePositive} = 2
                 options.seed double = NaN
             end
-            warning("radia:optuna:ExperimentalWarning", ...
+            warning("optuna:ExperimentalWarning", ...
                 "EMMREvaluator is experimental (supported from Optuna 4.0.0).");
             module=py.importlib.import_module("optuna.terminator");
             evaluatorClass=py.builtins.getattr(module,"EMMREvaluator");

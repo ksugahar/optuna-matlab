@@ -30,7 +30,7 @@ study = optuna.Study( ...
 
 verifyError(testCase, ...
     @()study.optimize(@(trial)trial.suggestFloat("x", 0, 1), 1), ...
-    "radia:test:ConstraintCallback");
+    "optuna:test:ConstraintCallback");
 verifyEqual(testCase, study.TrialTable.State, "COMPLETE");
 verifyTrue(testCase, isfinite(study.TrialTable.Value));
 verifyEqual(testCase, height(study.ObjectiveTable), 1);
@@ -48,7 +48,7 @@ study = optuna.Study(Sampler=optuna.CmaEsSampler(Seed=3), ...
     AutoSave=false);
 trial = study.ask();
 verifyError(testCase, @()study.recordConstraints(trial, 1), ...
-    "radia:optuna:SamplerConstraints");
+    "optuna:SamplerConstraints");
 study.fail(trial, "unsupported constrained sampler");
 end
 
@@ -63,7 +63,7 @@ verifyEqual(testCase, recovered.ErrorMessage, "worker lease expired");
 verifyEqual(testCase, sum(study.TrialTable.State == "RUNNING"), 0);
 study.tell(trial, 1, SkipIfFinished=true);
 verifyError(testCase, @()study.tell(trial, 1), ...
-    "radia:optuna:TrialState");
+    "optuna:TrialState");
 end
 
 function testStateCountCacheTracksMATLABStorageLifecycle(testCase)
@@ -120,12 +120,12 @@ verifyEqual(testCase, h5readatt(storagePath, "/", "schema_version"), ...
 
 overwriteFile(storagePath, "damaged primary");
 lastwarn("");
-warning("on", "radia:optuna:RecoveredStorage");
+warning("on", "optuna:RecoveredStorage");
 reloaded = optuna.Study(StoragePath=storagePath, ...
     Sampler=optuna.RandomSampler(3), AutoSave=false);
 [~, warningId] = lastwarn;
 verifyEqual(testCase, string(warningId), ...
-    "radia:optuna:RecoveredStorage");
+    "optuna:RecoveredStorage");
 verifyEqual(testCase, reloaded.Name, "recoverable");
 verifyEqual(testCase, reloaded.TrialTable.State, "COMPLETE");
 
@@ -229,14 +229,14 @@ switch name
             Seed=seed, PopulationSize=2);
         directions = ["minimize", "minimize"];
     otherwise
-        error("radia:test:Sampler", "Unknown sampler '%s'.", name);
+        error("optuna:test:Sampler", "Unknown sampler '%s'.", name);
 end
 end
 
 function overwriteFile(path, text)
 stream = fopen(path, "w");
 if stream < 0
-    error("radia:test:Storage", "Cannot overwrite '%s'.", path);
+    error("optuna:test:Storage", "Cannot overwrite '%s'.", path);
 end
 cleanup = onCleanup(@()fclose(stream));
 fwrite(stream, char(text), "char");
@@ -245,7 +245,7 @@ end
 
 function value = constraintCallbackFailure()
 value = NaN; %#ok<NASGU>
-error("radia:test:ConstraintCallback", ...
+error("optuna:test:ConstraintCallback", ...
     "Constraint evaluation failed after the objective returned.");
 end
 
@@ -275,7 +275,7 @@ restored.save();
 damaged=raw; damaged.TrialIntermediateSnapshots.TrialNumber(1)=999;
 delete(path); optuna.Study.writeStorageFile(path,damaged);
 verifyWarning(testCase,@() optuna.Study(StoragePath=path,AutoSave=false), ...
-    'radia:optuna:RecoveredStorage');
+    'optuna:RecoveredStorage');
 restored=optuna.Study(StoragePath=path,AutoSave=false);
 verifyEqual(testCase,restored.TrialTable,expectedTrials);
 clear cleanup

@@ -3,7 +3,7 @@ classdef UniformDistribution < optuna.FloatDistribution
 
     methods
         function obj=UniformDistribution(low,high)
-            warning("radia:optuna:FutureWarning", ...
+            warning("optuna:FutureWarning", ...
                 "UniformDistribution is deprecated; use FloatDistribution.");
             obj@optuna.FloatDistribution(low,high);
             obj.name="UniformDistribution";

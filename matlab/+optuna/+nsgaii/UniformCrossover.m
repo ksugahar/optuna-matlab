@@ -34,7 +34,7 @@ end
 
 function mustBeProbability(value,name)
 if ~isfinite(value) || value < 0 || value > 1
-    error("radia:optuna:NSGAIIProbability", ...
+    error("optuna:NSGAIIProbability", ...
         "%s must be in [0,1].",name);
 end
 end

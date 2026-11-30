@@ -4,7 +4,7 @@ end
 
 function testDensityMatchesUpstream(testCase)
 root=fileparts(mfilename('fullpath'));
-oracle=jsondecode(fileread(fullfile(root,'..','..','oracles','optuna_cuda_density_oracle.json')));
+oracle=jsondecode(fileread(fullfile(root,'..','..','oracles','optuna_density_oracle.json')));
 verifyEqual(testCase,string(oracle.optuna_version),optuna.version());
 before=optuna_mex('api.info');
 for index=1:numel(oracle.cases)
@@ -49,7 +49,7 @@ end
 
 function testModelConstructionMatchesUpstream(testCase)
 root=fileparts(mfilename('fullpath'));
-oracle=jsondecode(fileread(fullfile(root,'..','..','oracles','optuna50_cuda_oracle.json')));
+oracle=jsondecode(fileread(fullfile(root,'..','..','oracles','optuna_tpe_oracle.json')));
 verifyEqual(testCase,string(oracle.optuna_version),optuna.version());
 before=optuna_mex('api.info');
 for entry=reshape(oracle.model_cases,1,[])
@@ -107,9 +107,9 @@ call=@()evaluateCommand('optuna.parzen.log_pdf_numerical',[0;1],[.3;.7], ...
 expected=call();
 for index=1:20, verifyEqual(testCase,call(),expected,'AbsTol',0); end
 verifyError(testCase,@()evaluateCommand('optuna.parzen.log_pdf_categorical', ...
-    0,1,[.5,.5]),'radia:optuna:mex:Exception');
+    0,1,[.5,.5]),'optuna:mex:Exception');
 verifyError(testCase,@()evaluateCommand('optuna.parzen.log_pdf_numerical', ...
-    1e308,1,0,1,-2,3,false,NaN),'radia:optuna:mex:Exception');
+    1e308,1,0,1,-2,3,false,NaN),'optuna:mex:Exception');
 verifyEqual(testCase,call(),expected,'AbsTol',0);
 end
 
@@ -122,7 +122,7 @@ state=optuna_mex('optuna.random_state.create',42);
 reference=optuna_mex('optuna.random_state.create',42);
 cleanup=onCleanup(@()destroyStates(state,reference));
 verifyError(testCase,@()evaluateCommand('optuna.tpe.best_joint',state,24,false,{lower},{upper}), ...
-    'radia:optuna:mex:Exception');
+    'optuna:mex:Exception');
 actual=optuna_mex('optuna.random_state.rand',state,8);
 expected=optuna_mex('optuna.random_state.rand',reference,8);
 verifyEqual(testCase,actual,expected);
@@ -134,7 +134,7 @@ for repeat=1:2
     % Overflowing support produces an invalid model after model construction.
     verifyError(testCase,@()evaluateCommand('optuna.tpe.best_joint_observations', ...
         state,24,false,-1e308,1e308,false,NaN,0,0,1,1,true,false,[],[]), ...
-        'radia:optuna:mex:Exception');
+        'optuna:mex:Exception');
     actual=optuna_mex('optuna.random_state.rand',state,8);
     expected=optuna_mex('optuna.random_state.rand',reference,8);
     verifyEqual(testCase,actual,expected);

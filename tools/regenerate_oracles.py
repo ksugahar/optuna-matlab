@@ -19,8 +19,8 @@ PRODUCERS = (
     ("generate_optuna_oracle.py", "optuna50_oracle.json", "optuna_oracle.json"),
     ("generate_optuna_mcp_oracle.py", "optuna50_mcp_oracle.json", "optuna_mcp_oracle.json"),
     ("generate_optuna_api_inventory.py", "optuna50_public_api.json", "optuna_public_api.json"),
-    ("generate_optuna50_cuda_oracle.py", "optuna50_cuda_oracle.json", "optuna50_cuda_oracle.json"),
-    ("generate_optuna_cuda_density_oracle.py", "optuna_cuda_density_oracle.json", "optuna_cuda_density_oracle.json"),
+    ("generate_optuna_tpe_oracle.py", "optuna_tpe_oracle.json", "optuna_tpe_oracle.json"),
+    ("generate_optuna_density_oracle.py", "optuna_density_oracle.json", "optuna_density_oracle.json"),
 )
 PIN_PATH = Path("upstream.json")
 COVERAGE = Path("matlab/optuna_api_coverage.json")
@@ -207,8 +207,8 @@ def regenerate(args):
         original = script.read_bytes()
         prefix = {
             "generate_optuna_mcp_oracle.py": "EXPECTED_OPTUNA_VERSION = ",
-            "generate_optuna50_cuda_oracle.py": "if optuna.__version__ != ",
-            "generate_optuna_cuda_density_oracle.py": "assert optuna.__version__ == ",
+            "generate_optuna_tpe_oracle.py": "if optuna.__version__ != ",
+            "generate_optuna_density_oracle.py": "assert optuna.__version__ == ",
         }.get(producer, "EXPECTED_VERSION = ")
         adapt_guard(script, prefix, pin["optuna"], args.optuna)
         if producer == "generate_optuna_mcp_oracle.py":

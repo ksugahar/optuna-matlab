@@ -40,18 +40,18 @@ for root = roots(:).'
 end
 
 registered = any(endsWith(rows, "|" + identifier));
-snapshot = struct("schema", "radia.optuna.addon-account-snapshot.v1", ...
-    "prefdir", string(prefdir), "addons", {rows}, "radia_optuna_registered", registered, ...
+snapshot = struct("schema", "optuna.addon-account-snapshot.v1", ...
+    "prefdir", string(prefdir), "addons", {rows}, "optuna_registered", registered, ...
     "trees", trees);
 fileId = fopen(outputFile, "w");
-assert(fileId >= 0, "radia:optuna:AddonAcceptance", "Cannot write %s", outputFile);
+assert(fileId >= 0, "optuna:AddonAcceptance", "Cannot write %s", outputFile);
 closeFile = onCleanup(@()fclose(fileId));
 fprintf(fileId, "%s\n", jsonencode(snapshot, PrettyPrint=true));
 end
 
 function value = fileSha256(pathText)
 fileId = fopen(pathText, "r");
-assert(fileId >= 0, "radia:optuna:AddonAcceptance", "Cannot read %s", pathText);
+assert(fileId >= 0, "optuna:AddonAcceptance", "Cannot read %s", pathText);
 closeFile = onCleanup(@()fclose(fileId));
 bytes = fread(fileId, Inf, "*uint8");
 engine = java.security.MessageDigest.getInstance("SHA-256");

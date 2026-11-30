@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(radia_optuna_kernels LANGUAGES CXX)
+project(optuna_kernels LANGUAGES CXX)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "optuna-matlab builds the Windows x64 MATLAB MEX only")
 endif()

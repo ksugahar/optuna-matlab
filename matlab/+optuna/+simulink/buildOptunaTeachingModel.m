@@ -13,13 +13,13 @@ end
 matlabRoot = fileparts(fileparts(fileparts(mfilename("fullpath"))));
 if strlength(options.OutputPath) == 0
     options.OutputPath = fullfile(matlabRoot, ...
-        "radia_optuna_teaching.slx");
+        "optuna_teaching.slx");
 end
 [folder, modelName, extension] = fileparts(options.OutputPath);
 if extension == ""
     options.OutputPath = options.OutputPath + ".slx";
 elseif ~strcmpi(extension, ".slx")
-    error("radia:simulink:TeachingModelPath", ...
+    error("optuna:simulink:TeachingModelPath", ...
         "OutputPath must name an SLX file.");
 end
 if strlength(folder) > 0 && ~isfolder(folder)
@@ -36,7 +36,7 @@ cleanup = onCleanup(@()closeIfLoaded(modelName));
     nTrials, initialValue] = ...
     exerciseConfiguration(options.Exercise);
 workspace = get_param(modelName, "ModelWorkspace");
-assignin(workspace, "radia_optuna_teaching_exercise", options.Exercise);
+assignin(workspace, "optuna_teaching_exercise", options.Exercise);
 assignin(workspace, "x", initialValue);
 storagePath = options.StoragePath;
 if strlength(storagePath) == 0

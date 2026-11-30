@@ -3,7 +3,7 @@ function optunaPrecision(action,varargin)
 persistent output records provenance
 switch action
     case 'begin'
-        output=string(getenv('RADIA_OPTUNA_PRECISION_OUTPUT'));
+        output=string(getenv('OPTUNA_PRECISION_OUTPUT'));
         records={}; provenance=varargin{1};
     case 'record'
         if isempty(output)||strlength(output)==0, return; end
@@ -25,7 +25,7 @@ switch action
         digest=java.security.MessageDigest.getInstance('SHA-256');
         digest.update(unicode2native(fileread(source),'UTF-8'));
         sourceHash=lower(reshape(dec2hex(typecast(digest.digest(),'uint8'),2).',1,[]));
-        result=struct('schema','radia.validation.optuna-float-precision.v1', ...
+        result=struct('schema','optuna.validation-float-precision.v1', ...
             'host',strtrim(host),'matlab',version, ...
             'test_source_file','tests/matlab/test_optuna_upstream_oracle.m', ...
             'test_source_sha256',sourceHash, ...

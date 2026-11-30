@@ -35,7 +35,7 @@ classdef GrpcStorageProxy < optuna.RDBStorage
                     obj.PythonStorage.wait_server_ready(double(timeout));
                 catch cause
                     if contains(string(cause.message),"GRPC connection timeout")
-                        error("radia:optuna:GrpcConnectionTimeout", ...
+                        error("optuna:GrpcConnectionTimeout", ...
                             "GRPC connection timeout");
                     end
                     rethrow(cause)

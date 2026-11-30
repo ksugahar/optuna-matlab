@@ -3565,7 +3565,7 @@ def _constructor_default_contract() -> dict[str, object]:
         "excluded_modules": {
             "optuna.integration": (
                 "Third-party framework callbacks are scoped out-of-scope and "
-                "discharged by radia_optuna.bridge. optuna.integration also "
+                "handled outside the MATLAB port. optuna.integration also "
                 "raises on attribute access for any integration whose backend "
                 "is absent, so recording its defaults would make the oracle "
                 "depend on optional third-party installs."
@@ -3625,7 +3625,7 @@ def build_oracle() -> dict[str, object]:
     single = optuna.create_study()
     multi = optuna.create_study(directions=["minimize", "maximize"])
     return {
-        "schema": "radia.test.optuna-upstream-oracle.v1",
+        "schema": "optuna.test-upstream-oracle.v1",
         "optuna_version": optuna.__version__,
         "numpy_version": np.__version__,
         "scipy_version": scipy.__version__,

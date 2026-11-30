@@ -20,11 +20,11 @@ classdef JournalFileOpenLock < handle
             if ~isempty(grace_period) && ...
                     (~isscalar(grace_period) || grace_period<=0 || ...
                     grace_period~=floor(grace_period))
-                error("radia:optuna:JournalLockGrace", ...
+                error("optuna:JournalLockGrace", ...
                     "grace_period must be a positive integer or empty.");
             end
             if ~isempty(grace_period) && grace_period<3
-                warning("radia:optuna:OptunaWarning", ...
+                warning("optuna:OptunaWarning", ...
                     "The value of grace_period might be too small.");
             end
             obj.FilePath=filepath;
@@ -62,14 +62,14 @@ classdef JournalFileOpenLock < handle
 
         function release(obj)
             if ~obj.Owned || ~isfile(obj.LockPath)
-                error("radia:optuna:JournalLockOwnership", ...
+                error("optuna:JournalLockOwnership", ...
                     "Error: did not possess lock");
             end
             renamed=obj.LockPath+"."+string(java.util.UUID.randomUUID())+ ...
                 ".rename";
             [moved,message]=movefile(obj.LockPath,renamed,"f");
             if ~moved
-                error("radia:optuna:JournalLockOwnership","%s",message);
+                error("optuna:JournalLockOwnership","%s",message);
             end
             delete(renamed);
             obj.Owned=false;

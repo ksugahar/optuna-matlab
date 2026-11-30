@@ -21,7 +21,7 @@ classdef JournalStorage < optuna.RDBStorage
             elseif isa(log_storage,"optuna.JournalRedisBackend")
                 pythonBackend=log_storage.pythonBackend();
             else
-                error("radia:optuna:JournalBackend", ...
+                error("optuna:JournalBackend", ...
                     "Unsupported journal backend '%s'.",class(log_storage));
             end
             storageClass=py.builtins.getattr(journalModule,"JournalStorage");

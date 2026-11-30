@@ -40,7 +40,7 @@ classdef IntersectionSearchSpace < handle
                 return
             end
             if ~isa(trials,"optuna.FrozenTrial")
-                error("radia:optuna:SearchSpaceTrials", ...
+                error("optuna:SearchSpaceTrials", ...
                     "trials must contain FrozenTrial objects.");
             end
             selected=false(size(trials));

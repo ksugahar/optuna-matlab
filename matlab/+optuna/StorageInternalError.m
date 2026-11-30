@@ -4,7 +4,7 @@ classdef StorageInternalError < optuna.OptunaError
     methods
         function obj=StorageInternalError(varargin)
             obj@optuna.OptunaError(varargin{:});
-            obj.identifier="radia:optuna:StorageInternalError";
+            obj.identifier="optuna:StorageInternalError";
         end
     end
 end

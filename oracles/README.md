@@ -1,9 +1,6 @@
 # Oracle source evidence
 
-The TPE selection/model and density fixtures keep their recorded file names
-(`*_cuda_*`). They are the stored upstream references for the native CPU
-kernels; renaming them is a separate reviewed change because the names are
-part of their recorded identity.
+The stored TPE selection and density fixtures are upstream references for the native CPU kernels. The 5.1.0.7 rename updates fixture names and metadata only.
 
 Run oracle producers in a separate regeneration directory. The regeneration
 tool also maps historical output names when reproducing older commits.
@@ -25,8 +22,8 @@ including their order, values and random consumption, are unchanged.
 
 | Input | SHA-256 of Git blob bytes |
 | --- | --- |
-| `generate_optuna50_cuda_oracle.py` | `b5e49a9bea5253c8e1a7b55222a3a2a66a3915da475797c5d1248f8ecb0dd7dc` |
-| `optuna50_cuda_oracle.json` | `73375a7e511cfccaa4916b4304c433c9f53e3d881df0b10c9dc5a3c29d0fa4d8` |
+| `generate_optuna_tpe_oracle.py` | `0115a483d21f084d8185fbe82bab0039efae3afd917392290276798aacd7cb9c` |
+| `optuna_tpe_oracle.json` | `503792ad17279c14cbba276b91a30576ed70c249c91c450074f1820c63319da0` |
 
 The producer hash embedded in the fixture uses LF-normalized bytes, matching
 its existing generation procedure. Git pins the fixture itself to LF. The
@@ -49,8 +46,8 @@ producer (which writes the fixture at module import).
 
 | Input | SHA-256 of Git blob bytes |
 | --- | --- |
-| `generate_optuna_cuda_density_oracle.py` | `3cf68642bd20dd9d1eafe32f659525689cdc26843f7fbbc83a1bb2f1e5e49b36` |
-| `optuna_cuda_density_oracle.json` | `167f8bef1d1088ab5c55c6bb2845c97e6084a496e665d672e9e877b20697545b` |
+| `generate_optuna_density_oracle.py` | `e020f3ad577e467307abc44ed3d15ebe76ff8a162c5c30c22f34b846f3f0a2aa` |
+| `optuna_density_oracle.json` | `87a919b9dfd72c2c3799bd29f13951164c994aa59757fbe6b2e47b7f392daa9f` |
 
 This stored schema records Optuna 5.1.0 and cases, but no NumPy version or
 embedded producer hash. The companion producer is identified by its Git bytes;
@@ -70,8 +67,8 @@ producer must not be executed during relocation or ordinary source checks.
 
 | Input | Git blob SHA256 |
 | --- | --- |
-| `generate_optuna_mcp_oracle.py` | `b1ecc55ace63671b153fceaa5b90f0a3cbf3b25f855ce9f5de758294ab399ba6` |
-| `optuna_mcp_oracle.json` | `894dff133d12e2f2e13058b17bfa4dd5e81aadf8c36668042e0703b0d7f3cd0e` |
+| `generate_optuna_mcp_oracle.py` | `b9601ae6de082755273544e19069f06ba9dc53ac739b891060d0511a002d437b` |
+| `optuna_mcp_oracle.json` | `c63a2853700ce6f8bc139197f064c9d674c7ab13de75413f28f366374531f583` |
 
 ## Public API inventory
 
@@ -83,8 +80,8 @@ upstream version and the NSGA-III reference-point input type in the inventory.
 
 | Input | Git blob SHA256 |
 | --- | --- |
-| `generate_optuna_api_inventory.py` | `bcc580d912b0e5f724d8e9ece58d48674f267a208a792ffe535fabdce81ece12` |
-| `optuna_public_api.json` | `f4b8bd46dd72bcafc8bd79651f368d90e7d77eeb318ad765f30b2363137bf678` |
+| `generate_optuna_api_inventory.py` | `18fae23600184e36d995efddab5e52cf649f5821a1a98cbb5ce45d593752a3d7` |
+| `optuna_public_api.json` | `5992be470af661b4c3ceb1bbcd86e46dcb4392c72bb9aeb7e042850449345d7d` |
 
 ## Main upstream behavior oracle
 
@@ -103,8 +100,8 @@ expectations across runner differences. The fixture has no embedded generator ha
 
 | Input | Git blob SHA256 |
 | --- | --- |
-| `generate_optuna_oracle.py` | `956a6c58750a89e732cfee6fe721fe924714424c35f33ce51cfe8a247e5bc109` |
-| `optuna_oracle.json` | `c981660f04e0500ed6fa60284c93ecf49dc09aba9192a88bf66fa8a9eea0e1a7` |
+| `generate_optuna_oracle.py` | `d641e0814ed2689da312d3fa33ec06306f8bef58d9ea2133dc88cee85cfeeffb` |
+| `optuna_oracle.json` | `3a6492dca8a64c7741e3d2554f022a808f69c1220fcf4041c4f8c7cda404cd26` |
 
 ## MATLAB test classification
 

@@ -3,7 +3,7 @@ classdef (Abstract) ExceptionValue < handle
 
     properties (SetAccess=protected)
         args (1,:) cell = cell(1,0)
-        identifier (1,1) string = "radia:optuna:OptunaError"
+        identifier (1,1) string = "optuna:OptunaError"
     end
 
     properties (SetAccess=private)
@@ -27,7 +27,7 @@ classdef (Abstract) ExceptionValue < handle
         function add_note(obj,note)
             if ~((ischar(note) && (isrow(note) || isempty(note))) || ...
                     (isstring(note) && isscalar(note)))
-                error("radia:optuna:ExceptionNoteType", ...
+                error("optuna:ExceptionNoteType", ...
                     "Exception notes must be scalar text.");
             end
             obj.notes(end+1)=string(note);
@@ -43,7 +43,7 @@ classdef (Abstract) ExceptionValue < handle
             exception=MException(char(obj.identifier),"%s",obj.message);
             for index=1:numel(obj.notes)
                 exception=addCause(exception,MException( ...
-                    "radia:optuna:ExceptionNote","%s",obj.notes(index)));
+                    "optuna:ExceptionNote","%s",obj.notes(index)));
             end
             throw(exception);
         end

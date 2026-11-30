@@ -3,7 +3,7 @@ function fail_stale_trials(study)
 arguments
     study
 end
-warning("radia:optuna:ExperimentalWarning", ...
+warning("optuna:ExperimentalWarning", ...
     "fail_stale_trials is experimental (supported from Optuna 2.9.0).");
 if isa(study,"optuna.Study")
     % Native table/HDF5 studies do not implement heartbeat, matching
@@ -15,7 +15,7 @@ try
     operation=py.builtins.getattr(module,"fail_stale_trials");
     operation(study);
 catch cause
-    error("radia:optuna:HeartbeatStudy", ...
+    error("optuna:HeartbeatStudy", ...
         "study must be a MATLAB Study or upstream optuna.Study: %s", ...
         cause.message);
 end

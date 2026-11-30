@@ -16,7 +16,7 @@ classdef (Abstract) BaseGASampler < optuna.BaseSampler
             end
             if ~isempty(populationSize) && (~isscalar(populationSize) || ...
                     populationSize~=floor(populationSize) || populationSize<=0)
-                error("radia:optuna:GAPopulation", ...
+                error("optuna:GAPopulation", ...
                     "population_size must be empty or a positive integer.");
             end
             obj.BasePopulationSize=double(populationSize);
@@ -28,7 +28,7 @@ classdef (Abstract) BaseGASampler < optuna.BaseSampler
 
         function set.population_size(obj,value)
             if ~isscalar(value) || value~=floor(value) || value<=0
-                error("radia:optuna:GAPopulation", ...
+                error("optuna:GAPopulation", ...
                     "population_size must be a positive integer.");
             end
             obj.BasePopulationSize=double(value);
@@ -50,7 +50,7 @@ classdef (Abstract) BaseGASampler < optuna.BaseSampler
             maxGeneration=max([0,generations]);
             count=sum(generations==maxGeneration);
             if isempty(obj.population_size)
-                error("radia:optuna:GAPopulation", ...
+                error("optuna:GAPopulation", ...
                     "Population size must be set.");
             end
             generation=maxGeneration+(count>=obj.population_size);

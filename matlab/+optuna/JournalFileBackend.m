@@ -7,7 +7,7 @@ classdef JournalFileBackend < optuna.JournalFileStorage
                 file_path (1,1) string
                 lock_obj = []
             end
-            warningState=warning("off","radia:optuna:FutureWarning");
+            warningState=warning("off","optuna:FutureWarning");
             cleanup=onCleanup(@()warning(warningState));
             obj@optuna.JournalFileStorage(file_path,lock_obj);
             clear cleanup

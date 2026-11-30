@@ -28,13 +28,13 @@ assert(string(nativeBefore.execution)=="matlab-mex-shared-cpu" && ...
     string(nativeBefore.build_route)=="host-cxx-shared-library", ...
     "The installed add-on must contain the plain MEX/shared CPU library gateway.");
 assert(~isempty(ver("simulink")), ...
-    "radia:optuna:StandaloneSimulinkUnavailable", ...
+    "optuna:StandaloneSimulinkUnavailable", ...
     "Simulink is required for the installed add-on acceptance test.");
 
 scratchDirectory = string(tempname("C:\temp"));
 mkdir(scratchDirectory);
 [~, token] = fileparts(scratchDirectory);
-modelName = "radia_optuna_addon_" + string(token);
+modelName = "optuna_addon_" + string(token);
 modelFile = fullfile(scratchDirectory, modelName + ".slx");
 blockModelName = modelName + "_block";
 blockModelFile = fullfile(scratchDirectory, blockModelName + ".slx");
@@ -76,7 +76,7 @@ assert(any(study.UserAttrTable.Name == "cae_validation"));
 assert(any(study.UserAttrTable.Name == "cae_artifacts"));
 executionRow = find(study.UserAttrTable.Name == "cae_execution", 1);
 execution = jsondecode(study.UserAttrTable.ValueJSON(executionRow));
-assert(string(execution.schema) == "radia.optuna.cae-trial.v1");
+assert(string(execution.schema) == "optuna.cae-trial.v1");
 assert(string(execution.status) == "complete");
 assert(string(execution.context.distribution) == "optuna-matlab");
 assert(strlength(string(execution.model.sha256)) == 64);
@@ -94,7 +94,7 @@ assert(failureTrials.State == "FAIL");
 failureRow = find(failureStudy.UserAttrTable.Name == "cae_failure", 1);
 assert(~isempty(failureRow));
 failure = jsondecode(failureStudy.UserAttrTable.ValueJSON(failureRow));
-assert(string(failure.identifier) == "radia:optuna:StandaloneFailure");
+assert(string(failure.identifier) == "optuna:StandaloneFailure");
 assert(string(failure.stage) == "postprocess");
 
 blockStudyFile = fullfile(scratchDirectory, "block-study.h5");
@@ -105,7 +105,7 @@ for pythonSampler=["gp","qmc"]
         optuna.simulink.buildOptunaStudyBlock(blockModelName, ...
             Sampler=pythonSampler,Save=false);
     catch exception
-        assert(string(exception.identifier)=="radia:simulink:OptunaPythonSampler");
+        assert(string(exception.identifier)=="optuna:simulink:OptunaPythonSampler");
         rejected=true;
     end
     assert(rejected,"A Python sampler must not enter the step-time block.");
@@ -114,7 +114,7 @@ blockWorkspace = get_param(blockModelName, "ModelWorkspace");
 assignin(blockWorkspace, "x", NaN);
 optimizationBlock = optuna.simulink.buildOptunaStudyBlock(blockModelName, ...
     BlockName="Optuna Study", ...
-    ObjectiveFcn="radia_optuna_standalone_objective", ...
+    ObjectiveFcn="optuna_standalone_objective", ...
     NumTrials=4, StoragePath=blockStudyFile, ...
     SampleTime_s=0.1, Sampler="tpe", Save=false);
 monitorBlock = optuna.simulink.addOptunaMonitor(blockModelName, ...
@@ -184,7 +184,7 @@ tableNames = ["TrialTable", "ObjectiveTable", "ParamTable", ...
     "SamplerStateTable"];
 for tableName = tableNames
     assert(isprop(blockStudy, tableName), ...
-        "radia:optuna:StandaloneResumeTable", ...
+        "optuna:StandaloneResumeTable", ...
         "Restored Study is missing %s.", tableName);
 end
 tableResume = struct( ...
@@ -293,7 +293,7 @@ end
 
 function assertPathComesFromInstall(actualPath, installedMatlabPath, label)
 assert(strlength(actualPath) > 0, ...
-    "radia:optuna:StandaloneMissingEntry", ...
+    "optuna:StandaloneMissingEntry", ...
     "%s was not found on the MATLAB path.", label);
 actual = lower(replace(actualPath, "/", "\"));
 expected = lower(replace(installedMatlabPath, "/", "\"));
@@ -301,7 +301,7 @@ if ~endsWith(expected, "\")
     expected = expected + "\";
 end
 assert(startsWith(actual, expected), ...
-    "radia:optuna:StandalonePathLeak", ...
+    "optuna:StandalonePathLeak", ...
     "%s resolved outside the installed add-on: %s", label, actualPath);
 end
 
@@ -347,7 +347,7 @@ end
 
 function value = standaloneFailureScore(simOut, trial) %#ok<INUSD>
 value = NaN; %#ok<NASGU>
-error("radia:optuna:StandaloneFailure", ...
+error("optuna:StandaloneFailure", ...
     "Intentional installed add-on Simulink failure-path test.");
 end
 
@@ -360,7 +360,7 @@ end
 scratch = string(java.io.File(char(scratchDirectory)).getCanonicalPath());
 tempRoot = string(java.io.File("C:\temp").getCanonicalPath()) + filesep;
 assert(startsWith(lower(scratch + filesep), lower(tempRoot)), ...
-    "radia:optuna:UnsafeScratchCleanup", ...
+    "optuna:UnsafeScratchCleanup", ...
     "Refusing to remove a scratch directory outside C:\temp: %s", scratch);
 if isfolder(scratch)
     rmdir(scratch, "s");

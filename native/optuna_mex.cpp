@@ -675,7 +675,7 @@ mxArray* Commands() {
 void OptunaParetoRankCrowding(int nlhs, mxArray* plhs[], int nrhs,
                               const mxArray* prhs[]) {
     CheckArity(nrhs, 3, nlhs, 2,
-        "[rank, crowding] = radia_mex('optuna.pareto.rank_crowding', values, signs)");
+        "[rank, crowding] = optuna_mex('optuna.pareto.rank_crowding', values, signs)");
 
     std::size_t count = 0, objective_count = 0;
     const auto values = RealMatrix(prhs[1], count, objective_count, "values");
@@ -811,7 +811,7 @@ double OptunaLogSumExp(const std::vector<double>& values) {
 void OptunaParzenLogPdfNumerical(int nlhs, mxArray* plhs[], int nrhs,
                                  const mxArray* prhs[]) {
     CheckArity(nrhs, 9, nlhs, 1,
-        "value = radia_mex('optuna.parzen.log_pdf_numerical', samples, weights, mu, sigma, internal_low, internal_high, log_scale, step)");
+        "value = optuna_mex('optuna.parzen.log_pdf_numerical', samples, weights, mu, sigma, internal_low, internal_high, log_scale, step)");
     const auto samples = RealVector(prhs[1], "samples");
     const auto weights = RealVector(prhs[2], "weights");
     const auto mu = RealVector(prhs[3], "mu");
@@ -895,7 +895,7 @@ void OptunaParzenLogPdfNumerical(int nlhs, mxArray* plhs[], int nrhs,
 void OptunaParzenLogPdfCategorical(int nlhs, mxArray* plhs[], int nrhs,
                                    const mxArray* prhs[]) {
     CheckArity(nrhs, 4, nlhs, 1,
-        "value = radia_mex('optuna.parzen.log_pdf_categorical', samples, weights, probabilities)");
+        "value = optuna_mex('optuna.parzen.log_pdf_categorical', samples, weights, probabilities)");
     const auto samples = RealVector(prhs[1], "samples");
     const auto weights = RealVector(prhs[2], "weights");
     std::size_t kernel_count = 0, choice_count = 0;
@@ -1087,7 +1087,7 @@ double OptunaParzenLogPdfAt(
 void OptunaTPEBestNumerical(int nlhs, mxArray* plhs[], int nrhs,
                             const mxArray* prhs[]) {
     CheckArity(nrhs, 15, nlhs, 1,
-        "value = radia_mex('optuna.tpe.best_numerical', handle, count, below_weights, below_mu, below_sigma, above_weights, above_mu, above_sigma, internal_low, internal_high, low, high, log_scale, step)");
+        "value = optuna_mex('optuna.tpe.best_numerical', handle, count, below_weights, below_mu, below_sigma, above_weights, above_mu, above_sigma, internal_low, internal_high, low, high, log_scale, step)");
     OptunaRandomStateHandle& state = OptunaRandomState(Handle(prhs[1]));
     const int count = PositiveInteger(prhs[2], "count");
     const auto below_weights = RealVector(prhs[3], "below_weights");
@@ -1416,7 +1416,7 @@ std::vector<double> OptunaBestJoint(
 void OptunaTPEBestJoint(int nlhs, mxArray* plhs[], int nrhs,
                         const mxArray* prhs[]) {
     CheckArity(nrhs, 6, nlhs, 1,
-        "values = radia_mex('optuna.tpe.best_joint', handle, count, categorical, below_estimators, above_estimators)");
+        "values = optuna_mex('optuna.tpe.best_joint', handle, count, categorical, below_estimators, above_estimators)");
     OptunaRandomStateHandle& state = OptunaRandomState(Handle(prhs[1]));
     const int count = PositiveInteger(prhs[2], "count");
     const mxArray* categorical = prhs[3];
@@ -1731,7 +1731,7 @@ std::vector<OptunaJointEstimator> OptunaBuildJointEstimators(
 void OptunaTPEBestJointObservations(int nlhs, mxArray* plhs[], int nrhs,
                                     const mxArray* prhs[]) {
     CheckArity(nrhs, 16, nlhs, 1,
-        "values = radia_mex('optuna.tpe.best_joint_observations', handle, count, categorical, lows, highs, log_scale, steps, choice_counts, good, bad, prior_weight, magic_clip, endpoints, below_weights, above_weights)");
+        "values = optuna_mex('optuna.tpe.best_joint_observations', handle, count, categorical, lows, highs, log_scale, steps, choice_counts, good, bad, prior_weight, magic_clip, endpoints, below_weights, above_weights)");
     OptunaRandomStateHandle& state = OptunaRandomState(Handle(prhs[1]));
     const int count = PositiveInteger(prhs[2], "count");
     const mxArray* categorical_array = prhs[3];
@@ -1842,7 +1842,7 @@ OptunaJointEstimator OptunaBuildUnivariateNumericalEstimator(
 void OptunaTPEBestNumericalObservations(int nlhs, mxArray* plhs[], int nrhs,
                                         const mxArray* prhs[]) {
     CheckArity(nrhs, 14, nlhs, 1,
-        "value = radia_mex('optuna.tpe.best_numerical_observations', handle, count, good, bad, low, high, log_scale, step, prior_weight, magic_clip, endpoints, below_weights, above_weights)");
+        "value = optuna_mex('optuna.tpe.best_numerical_observations', handle, count, good, bad, low, high, log_scale, step, prior_weight, magic_clip, endpoints, below_weights, above_weights)");
     OptunaRandomStateHandle& state = OptunaRandomState(Handle(prhs[1]));
     const int count = PositiveInteger(prhs[2], "count");
     const auto good = RealVector(prhs[3], "good");
@@ -1873,7 +1873,7 @@ void OptunaTPEBestNumericalObservations(int nlhs, mxArray* plhs[], int nrhs,
 void OptunaTPEHistoryReset(int nlhs, mxArray*[], int nrhs,
                            const mxArray* prhs[]) {
     CheckArity(nrhs, 2, nlhs, 0,
-        "radia_mex('optuna.tpe.history.reset', handle)");
+        "optuna_mex('optuna.tpe.history.reset', handle)");
     auto& state = OptunaRandomState(Handle(prhs[1]));
     state.tpe_history.clear();
     state.tpe_history_rows.clear();
@@ -1883,7 +1883,7 @@ void OptunaTPEHistoryReset(int nlhs, mxArray*[], int nrhs,
 void OptunaTPEHistoryAppendComplete(int nlhs, mxArray*[], int nrhs,
                                     const mxArray* prhs[]) {
     CheckArity(nrhs, 6, nlhs, 0,
-        "radia_mex('optuna.tpe.history.append_complete', handle, trial_number, objective, distribution_ids, values)");
+        "optuna_mex('optuna.tpe.history.append_complete', handle, trial_number, objective, distribution_ids, values)");
     auto& state = OptunaRandomState(Handle(prhs[1]));
     const int trial_number = NonnegativeInteger(prhs[2], "trial_number");
     const double objective = Scalar(prhs[3], "objective");
@@ -1929,7 +1929,7 @@ void OptunaTPEHistoryAppendComplete(int nlhs, mxArray*[], int nrhs,
 void OptunaTPEBestGroupedHistory(int nlhs, mxArray* plhs[], int nrhs,
                                  const mxArray* prhs[]) {
     CheckArity(nrhs, 17, nlhs, 1,
-        "values = radia_mex('optuna.tpe.best_grouped_history', handle, count, group_offsets, distribution_ids, categorical, lows, highs, log_scale, steps, choice_counts, minimize, gamma, max_good, prior_weight, magic_clip, endpoints)");
+        "values = optuna_mex('optuna.tpe.best_grouped_history', handle, count, group_offsets, distribution_ids, categorical, lows, highs, log_scale, steps, choice_counts, minimize, gamma, max_good, prior_weight, magic_clip, endpoints)");
     auto& state = OptunaRandomState(Handle(prhs[1]));
     const int count = PositiveInteger(prhs[2], "count");
     const auto group_offsets = IntegerVector(prhs[3], "group_offsets");
@@ -2111,7 +2111,7 @@ void OptunaRandomStateCommand(const std::string& command, int nlhs,
                               const mxArray* prhs[]) {
     if (command == "optuna.random_state.create") {
         CheckArity(nrhs, 2, nlhs, 1,
-            "handle = radia_mex('optuna.random_state.create', seed)");
+            "handle = optuna_mex('optuna.random_state.create', seed)");
         const double raw_seed = Scalar(prhs[1], "seed");
         if (raw_seed < 0.0 || raw_seed != std::floor(raw_seed) ||
             raw_seed > static_cast<double>(std::numeric_limits<std::uint32_t>::max()))
@@ -2368,10 +2368,10 @@ void mexFunction(int nlhs, mxArray* plhs[], int nrhs, const mxArray* prhs[]) {
         EnsureExitHandler();
         Dispatch(Text(prhs[0], "command"), nlhs, plhs, nrhs, prhs);
     } catch (const std::exception& exception) {
-        mexErrMsgIdAndTxt("radia:optuna:mex:Exception", "%s",
+        mexErrMsgIdAndTxt("optuna:mex:Exception", "%s",
                          exception.what());
     } catch (...) {
-        mexErrMsgIdAndTxt("radia:optuna:mex:UnknownException",
+        mexErrMsgIdAndTxt("optuna:mex:UnknownException",
                          "unknown C++ exception");
     }
 }

@@ -8,7 +8,7 @@ classdef IntLogUniformDistribution < optuna.IntDistribution
                 high (1,1) double
                 step (1,1) double = 1
             end
-            warning("radia:optuna:FutureWarning", ...
+            warning("optuna:FutureWarning", ...
                 "IntLogUniformDistribution is deprecated; use IntDistribution(Log=true).");
             obj@optuna.IntDistribution(low,high,Log=true,Step=step);
             obj.name="IntLogUniformDistribution";

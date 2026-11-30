@@ -19,7 +19,7 @@ classdef Backoff < handle
                 options.MaxDelay (1,1) double {mustBePositive} = 30
             end
             if options.MaxDelay<=options.MinDelay
-                error("radia:optuna:ArtifactBackoff", ...
+                error("optuna:ArtifactBackoff", ...
                     "MaxDelay must be greater than MinDelay.");
             end
             obj.Backend=backend;
@@ -43,7 +43,7 @@ classdef Backoff < handle
                     obj.Backend.remove(artifact_id);
                     return
                 catch exception
-                    if string(exception.identifier)=="radia:optuna:ArtifactNotFound" || ...
+                    if string(exception.identifier)=="optuna:ArtifactNotFound" || ...
                             index==obj.MaxRetries-1
                         rethrow(exception);
                     end
@@ -65,7 +65,7 @@ classdef Backoff < handle
                     end
                     return
                 catch exception
-                    if string(exception.identifier)=="radia:optuna:ArtifactNotFound" || ...
+                    if string(exception.identifier)=="optuna:ArtifactNotFound" || ...
                             index==obj.MaxRetries-1
                         rethrow(exception);
                     end

@@ -12,7 +12,7 @@ assert(status.gateway == "optuna_mex")
 The package contains a separately compiled 21-command MEX gateway. It has no
 external solver or Python binary dependency. Missing or
 incompatible native gateways fail loudly and never redirect through
-`radia_mex`.
+`optuna_mex`.
 
 Use the package Python-first CPU kernel archive and plain MEX link described
 in NATIVE_BUILD.md. TPE density, candidate scoring and maximum selection run in
@@ -53,7 +53,7 @@ MATLAB-native orchestration is available through
 unit: it supports start, one-trial stepping, pause, resume, cancel,
 checkpoint/restore, trial selection, and application to a model workspace.
 
-Open `radia_optuna_teaching.slx`, or regenerate an exercise with:
+Open `optuna_teaching.slx`, or regenerate an exercise with:
 
 ```matlab
 optuna.simulink.buildOptunaTeachingModel(Exercise="quadratic")
@@ -66,7 +66,7 @@ See `OPTUNA_SIMULINK_validation host.md` for the student worksheet.
 The teaching model uses `buildOptunaStudyBlock`, a masked two-input/five-output
 facade over the stable advanced runtime. Four scalar outputs cover the common
 status view; the fifth is the fixed-schema `OptunaMonitorBusV1`, including the
-shared `RadiaMonitorHeaderV1` and scalar progress/failure telemetry. Change the
+shared `OptunaMonitorHeaderV1` and scalar progress/failure telemetry. Change the
 mask and HDF5 study path to compare experiments; keep the path and raise the
 total budget to resume the same experiment. Variable-length histories and
 Pareto points stay in normalized HDF5-stored tables, so `reviewOptunaStudy` and

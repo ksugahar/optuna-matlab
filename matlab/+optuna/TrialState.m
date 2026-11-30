@@ -22,7 +22,7 @@ classdef TrialState < uint8
 
         function text=char(obj)
             if ~isscalar(obj)
-                error("radia:optuna:TrialState", ...
+                error("optuna:TrialState", ...
                     "char requires a scalar TrialState.");
             end
             text=char(string(obj));
@@ -97,7 +97,7 @@ classdef TrialState < uint8
                     optuna.TrialState.WAITING];
                 match=find(double(members)==double(value),1);
                 if isempty(match)
-                    error("radia:optuna:TrialState", ...
+                    error("optuna:TrialState", ...
                         "Unknown trial state.");
                 end
                 value=members(match);
@@ -106,7 +106,7 @@ classdef TrialState < uint8
             text=upper(string(value));
             valid=["RUNNING","COMPLETE","PRUNED","FAIL","WAITING"];
             if any(~ismember(text,valid))
-                error("radia:optuna:TrialState","Unknown trial state.");
+                error("optuna:TrialState","Unknown trial state.");
             end
             value=repmat(optuna.TrialState.RUNNING,size(text));
             value(text=="COMPLETE")=optuna.TrialState.COMPLETE;

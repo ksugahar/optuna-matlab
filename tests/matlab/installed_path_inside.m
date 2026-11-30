@@ -22,7 +22,7 @@ while strlength(value) > 1 && endsWith(value, "/")
 end
 segments = split(value, "/");
 if any(segments == "." | segments == "..")
-    error("radia:optuna:InstalledPath", ...
+    error("optuna:InstalledPath", ...
         "Relative path segments are not accepted: %s", value);
 end
 if ispc
