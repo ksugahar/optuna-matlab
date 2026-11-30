@@ -98,7 +98,7 @@ jobs:
           $torch = $oracle.torch.Split('+')[0]
           & $python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==$torch"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $python -m pip install "numpy==$($oracle.numpy)" "scipy==$($oracle.scipy)" "scikit-learn==$($oracle.scikit_learn)" "cmaes==$($oracle.cmaes)" matplotlib plotly grpcio greenlet
+          & $python -m pip install "numpy==$($oracle.numpy)" "scipy==$($oracle.scipy)" "scikit-learn==$($oracle.scikit_learn)" "cmaes==$($oracle.cmaes)" matplotlib plotly grpcio protobuf greenlet
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $root = (Get-Location).Path.Replace("'", "''")
           $python = $python.Replace("'", "''")
