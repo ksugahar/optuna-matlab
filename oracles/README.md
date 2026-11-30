@@ -22,8 +22,8 @@ including their order, values and random consumption, are unchanged.
 
 | Input | SHA-256 of Git blob bytes |
 | --- | --- |
-| `generate_optuna_tpe_oracle.py` | `0115a483d21f084d8185fbe82bab0039efae3afd917392290276798aacd7cb9c` |
-| `optuna_tpe_oracle.json` | `503792ad17279c14cbba276b91a30576ed70c249c91c450074f1820c63319da0` |
+| `generate_optuna_tpe_oracle.py` | `2dd0fe41bc96965534ffe2c8a230446d3b0ea2a24e37ccf8ce0ebfe469713ee5` |
+| `optuna_tpe_oracle.json` | `b9682082731de17a55e46c85e69cc596287521253ca1aa2949781c4dfcdae6f2` |
 
 The producer hash embedded in the fixture uses LF-normalized bytes, matching
 its existing generation procedure. Git pins the fixture itself to LF. The
@@ -46,8 +46,8 @@ producer (which writes the fixture at module import).
 
 | Input | SHA-256 of Git blob bytes |
 | --- | --- |
-| `generate_optuna_density_oracle.py` | `e020f3ad577e467307abc44ed3d15ebe76ff8a162c5c30c22f34b846f3f0a2aa` |
-| `optuna_density_oracle.json` | `87a919b9dfd72c2c3799bd29f13951164c994aa59757fbe6b2e47b7f392daa9f` |
+| `generate_optuna_density_oracle.py` | `e328d43a059ce54bc7988f925b9947fb251a3d938c7a8957bb44fe4d908672e9` |
+| `optuna_density_oracle.json` | `2bd5ec61707b54f2c8ea1d614c21efe5b40a2a1993169fc0bdab61a1bd8b22a2` |
 
 This stored schema records Optuna 5.1.0 and cases, but no NumPy version or
 embedded producer hash. The companion producer is identified by its Git bytes;

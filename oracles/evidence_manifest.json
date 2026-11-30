@@ -28,13 +28,13 @@
       "path": "oracles/optuna_test_manifest.json",
       "sha256": "84a4df51caf82922ac7b3d439050d4f0ec08ba6ac255ec82cfe428a3de7b1c0c"
     },
-    "cuda_oracle": {
+    "tpe_oracle": {
       "path": "oracles/optuna_tpe_oracle.json",
-      "sha256": "503792ad17279c14cbba276b91a30576ed70c249c91c450074f1820c63319da0"
+      "sha256": "b9682082731de17a55e46c85e69cc596287521253ca1aa2949781c4dfcdae6f2"
     },
-    "cuda_density_oracle": {
+    "density_oracle": {
       "path": "oracles/optuna_density_oracle.json",
-      "sha256": "87a919b9dfd72c2c3799bd29f13951164c994aa59757fbe6b2e47b7f392daa9f"
+      "sha256": "2bd5ec61707b54f2c8ea1d614c21efe5b40a2a1993169fc0bdab61a1bd8b22a2"
     }
   }
 }

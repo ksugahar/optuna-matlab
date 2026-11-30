@@ -188,7 +188,7 @@ def regenerate(args):
         return isolated
 
     main_pins = pin["generation"]["upstream_oracle"]
-    kernel_pins = pin["generation"]["cuda_oracle"]  # key names the kept fixture file
+    kernel_pins = pin["generation"]["tpe_oracle"]  # key names the kept fixture file
     optuna = f"optuna=={args.optuna}"
     torch = f"torch=={main_pins['torch']}"
     main_python = environment("venv-main", [

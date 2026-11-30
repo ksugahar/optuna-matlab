@@ -44,7 +44,7 @@ def test_upstream_pin_matches_compatibility_metadata():
     record = json.loads((ROOT / "oracles/evidence_manifest.json").read_text(encoding="utf-8"))
     assert record["oracle_version"] == PIN["optuna"]
     for key, name in (("upstream_oracle", "optuna_oracle.json"),
-                      ("cuda_oracle", "optuna_tpe_oracle.json")):
+                      ("tpe_oracle", "optuna_tpe_oracle.json")):
         fixture = json.loads((ROOT / "oracles" / name).read_text(encoding="utf-8"))
         for dependency, version in PIN["generation"][key].items():
             assert fixture[f"{dependency}_version"] == version, (name, dependency)

@@ -10,7 +10,7 @@
       "cmaes": "0.13.1",
       "scikit_learn": "1.9.1"
     },
-    "cuda_oracle": {"numpy": "2.5.3"},
+    "tpe_oracle": {"numpy": "2.5.3"},
     "mcp_oracle": {"mcp": "1.27.0"}
   }
 }

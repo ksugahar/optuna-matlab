@@ -1,4 +1,4 @@
-"""Generate CUDA density/selection truth from the pinned upstream implementation."""
+"""Generate CPU kernel density and selection references from the pinned upstream implementation."""
 from pathlib import Path
 import hashlib
 import json
@@ -99,7 +99,7 @@ def generate():
                           above=[descriptor(d, above_weights) for d in upper.distributions],
                           samples=matlab_samples.tolist(), below_pdf=below_pdf.tolist(), above_pdf=above_pdf.tolist(),
                           best_index=best + 1, best=matlab_samples[best].tolist(), next_random=rng.rand(8).tolist()))
-    return dict(schema="optuna.cuda-oracle.v1", optuna_version=optuna.__version__,
+    return dict(schema="optuna.tpe-oracle.v1", optuna_version=optuna.__version__,
                 numpy_version=np.__version__, generator_sha256=hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                 cases=cases, model_cases=model_cases())
 

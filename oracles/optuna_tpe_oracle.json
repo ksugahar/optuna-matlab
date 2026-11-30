@@ -1,5 +1,5 @@
 {
-  "schema": "optuna.cuda-oracle.v1",
+  "schema": "optuna.tpe-oracle.v1",
   "optuna_version": "5.1.0",
   "numpy_version": "2.5.3",
   "generator_sha256": "b5e49a9bea5253c8e1a7b55222a3a2a66a3915da475797c5d1248f8ecb0dd7dc",

@@ -20,14 +20,14 @@ import pytest
     [
         pytest.param(
             "generate_optuna_tpe_oracle.py", "optuna_tpe_oracle.json",
-            "0115a483d21f084d8185fbe82bab0039efae3afd917392290276798aacd7cb9c",
-            "503792ad17279c14cbba276b91a30576ed70c249c91c450074f1820c63319da0",
+            "2dd0fe41bc96965534ffe2c8a230446d3b0ea2a24e37ccf8ce0ebfe469713ee5",
+            "b9682082731de17a55e46c85e69cc596287521253ca1aa2949781c4dfcdae6f2",
             True, id="tpe50",
         ),
         pytest.param(
             "generate_optuna_density_oracle.py", "optuna_density_oracle.json",
-            "e020f3ad577e467307abc44ed3d15ebe76ff8a162c5c30c22f34b846f3f0a2aa",
-            "87a919b9dfd72c2c3799bd29f13951164c994aa59757fbe6b2e47b7f392daa9f",
+            "e328d43a059ce54bc7988f925b9947fb251a3d938c7a8957bb44fe4d908672e9",
+            "2bd5ec61707b54f2c8ea1d614c21efe5b40a2a1993169fc0bdab61a1bd8b22a2",
             False, id="density",
         ),
         pytest.param(
