@@ -1,0 +1,60 @@
+function addon_account_snapshot(outputFile, identifier)
+%ADDON_ACCOUNT_SNAPSHOT Record this profile's add-on registry and optuna-matlab trees.
+%
+% The add-on acceptance runs in a job-owned MATLAB preferences folder, so an
+% add-on deployed in the runner account stays out of its registry. The runner
+% takes this snapshot in the account's own profile before and after that run
+% and requires the two files to be identical: the registry rows (name,
+% version, enabled state, identifier) and, for every optuna-matlab tree on the
+% account's startup path, the relative path and SHA-256 of each file.
+
+arguments
+    outputFile (1,1) string
+    identifier (1,1) string
+end
+
+addons = matlab.addons.installedAddons;
+rows = strings(height(addons), 1);
+for k = 1:height(addons)
+    rows(k) = join([string(addons.Name(k)), string(addons.Version(k)), ...
+        string(addons.Enabled(k)), string(addons.Identifier(k))], "|");
+end
+rows = sort(rows);
+
+mexFiles = string(which("optuna_mex", "-all"));
+roots = strings(0, 1);
+for file = mexFiles(:).'
+    roots(end + 1, 1) = string(fileparts(file)); %#ok<AGROW>
+end
+roots = unique(roots);
+trees = struct("root", {}, "files", {});
+for root = roots(:).'
+    entries = dir(fullfile(root, "**", "*"));
+    entries = entries(~[entries.isdir]);
+    files = strings(numel(entries), 1);
+    for k = 1:numel(entries)
+        full = fullfile(entries(k).folder, entries(k).name);
+        files(k) = extractAfter(string(full), strlength(root) + 1) + "|" + fileSha256(full);
+    end
+    trees(end + 1) = struct("root", root, "files", {sort(files)}); %#ok<AGROW>
+end
+
+registered = any(endsWith(rows, "|" + identifier));
+snapshot = struct("schema", "radia.optuna.addon-account-snapshot.v1", ...
+    "prefdir", string(prefdir), "addons", {rows}, "radia_optuna_registered", registered, ...
+    "trees", trees);
+fileId = fopen(outputFile, "w");
+assert(fileId >= 0, "radia:optuna:AddonAcceptance", "Cannot write %s", outputFile);
+closeFile = onCleanup(@()fclose(fileId));
+fprintf(fileId, "%s\n", jsonencode(snapshot, PrettyPrint=true));
+end
+
+function value = fileSha256(pathText)
+fileId = fopen(pathText, "r");
+assert(fileId >= 0, "radia:optuna:AddonAcceptance", "Cannot read %s", pathText);
+closeFile = onCleanup(@()fclose(fileId));
+bytes = fread(fileId, Inf, "*uint8");
+engine = java.security.MessageDigest.getInstance("SHA-256");
+engine.update(bytes);
+value = lower(string(reshape(dec2hex(typecast(engine.digest(), "uint8"), 2).', 1, [])));
+end

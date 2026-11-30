@@ -1,0 +1,130 @@
+name: Release optuna-matlab
+
+# Manager dispatches on the exact optuna-matlab-v<version> tag. Both jobs consume
+# the same immutable successful main-CI MATLAB add-on (.mltbx); neither builds a
+# distribution. Releases go to GitHub Release only; PyPI publication has ended.
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: "Successful main push or manual optuna-matlab CI run"
+        required: true
+        type: string
+      candidate_sha256:
+        description: "SHA256 of the reviewed CI .mltbx"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: optuna-matlab-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'ksugahar/optuna-matlab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      proof_artifact_id: ${{ steps.proof.outputs.artifact-id }}
+      artifact_id: ${{ steps.audit.outputs.artifact_id }}
+      mltbx_sha256: ${{ steps.audit.outputs.mltbx_sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify exact tag, successful main CI and immutable add-on before approval
+        id: audit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.ci_run_id }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+        run: |
+          python tools/verify_publication.py \
+            --run-id "$RUN_ID" --candidate-sha256 "$CANDIDATE_SHA256" \
+            --destination dist --receipt publication-proof.json
+      - name: Freeze the approval proof
+        id: proof
+        uses: actions/upload-artifact@v6
+        with:
+          name: optuna-matlab-publication-proof
+          path: publication-proof.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check approval proof download before requesting approval
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ steps.proof.outputs.artifact-id }}
+          run-id: ${{ github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: proof
+          merge-multiple: true
+      - name: Compare the downloaded approval proof with the original
+        run: cmp publication-proof.json proof/publication-proof.json
+
+  publish:
+    needs: verify
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref_type == 'tag' &&
+      startsWith(github.ref, 'refs/tags/optuna-matlab-v') &&
+      needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-release
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Download the immutable approval proof
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ needs.verify.outputs.proof_artifact_id }}
+          run-id: ${{ github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: proof
+          merge-multiple: true
+      - name: Recheck the same source, CI attempt, artifact ID and add-on after approval
+        id: audit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.ci_run_id }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+        run: |
+          python tools/verify_publication.py \
+            --run-id "$RUN_ID" --candidate-sha256 "$CANDIDATE_SHA256" \
+            --destination dist --receipt publication-after-approval.json \
+            --approved-receipt proof/publication-proof.json
+      - name: Publish or resume the same GitHub Release bytes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.audit.outputs.tag }}
+          VERSION: ${{ steps.audit.outputs.version }}
+          MLTBX_NAME: ${{ steps.audit.outputs.mltbx }}
+          MLTBX_SHA256: ${{ steps.audit.outputs.mltbx_sha256 }}
+          RELEASE_EXISTS: ${{ steps.audit.outputs.release_exists }}
+          ASSET_EXISTS: ${{ steps.audit.outputs.github_asset_exists }}
+        run: |
+          printf 'MATLAB/Simulink Optuna port with a native CPU MEX, checked against the pinned upstream Optuna release. Windows x64, MATLAB R2026a or later. Install: open the .mltbx in MATLAB, or run matlab.addons.install on it. See the tagged package documentation for qualification scope.\n\n.mltbx SHA256: `%s`\n' "$MLTBX_SHA256" > release-notes.txt
+          if [ "$RELEASE_EXISTS" == "false" ]; then
+            gh release create "$TAG_NAME" "dist/$MLTBX_NAME" --verify-tag \
+              --title "optuna-matlab v${VERSION}" --notes-file release-notes.txt
+          elif [ "$ASSET_EXISTS" == "false" ]; then
+            gh release upload "$TAG_NAME" "dist/$MLTBX_NAME"
+          else
+            echo "Existing release asset has the verified candidate SHA256; resuming without upload."
+          fi

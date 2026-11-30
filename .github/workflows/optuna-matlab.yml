@@ -1,0 +1,163 @@
+name: optuna-matlab
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: optuna-matlab-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  source-contracts:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - shell: pwsh
+        run: |
+          $pin = python -c "import json; print('optuna=='+json.load(open('upstream.json', encoding='utf-8'))['optuna'])"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install pytest packaging $pin
+      - run: python -m pytest tests -q
+
+  build-test:
+    needs: source-contracts
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    # The A100 runner builds the one MATLAB add-on (MATLAB tree and CPU MEX);
+    # the installed add-on job below accepts that exact artifact in a separate job.
+    runs-on: [self-hosted, Windows, X64, a100]
+    timeout-minutes: 45
+    outputs:
+      mltbx-sha256: ${{ steps.mltbx.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Create run-local Python environment
+        shell: pwsh
+        run: |
+          $venv = Join-Path $env:RUNNER_TEMP "optuna-matlab-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          py -3.12 -m venv $venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = Join-Path $venv 'Scripts\python.exe'
+          "RADIA_OPTUNA_CI_PYTHON=$py" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          (Join-Path $venv 'Scripts') | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build the CPU kernel archive and plain MEX
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path
+          $requirements = (& $env:RADIA_OPTUNA_CI_PYTHON -c "import json,tomllib; d=tomllib.load(open('pyproject.toml','rb')); print(json.dumps(d['project']['optional-dependencies']['test']+['cmake>=3.20','ninja']))") | ConvertFrom-Json
+          $pin = & $env:RADIA_OPTUNA_CI_PYTHON -c "import json; print('optuna=='+json.load(open('upstream.json', encoding='utf-8'))['optuna'])"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:RADIA_OPTUNA_CI_PYTHON -m pip install @requirements $pin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $matlabRoot = Join-Path $env:ProgramFiles 'MATLAB/R2026a'
+          $build = Join-Path $root 'build-optuna-native'
+          & pwsh -NoProfile -File "$root/tools/build_native.ps1" -Python $env:RADIA_OPTUNA_CI_PYTHON -MatlabRoot $matlabRoot -BuildDirectory $build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $escaped = $root.Replace("'", "''")
+          & matlab -batch "addpath('$escaped/matlab'); r=runtests('$escaped/tests/matlab/test_optuna_native_cpu.m'); assertSuccess(r);"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run the source tests against the built MEX
+        shell: pwsh
+        run: |
+          & $env:RADIA_OPTUNA_CI_PYTHON -m pip install pytest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The upstream-watch tests execute the workflow's bash outcome step.
+          $gitBin = Join-Path $env:ProgramFiles 'Git\bin'
+          if (-not (Test-Path -LiteralPath (Join-Path $gitBin 'bash.exe'))) {
+            throw "Git Bash not found at $gitBin; tests/test_upstream_watch.py requires bash"
+          }
+          $env:PATH = "$gitBin;$env:PATH"
+          & $env:RADIA_OPTUNA_CI_PYTHON -m pytest tests -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify upstream TPE selection parity
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path.Replace("'", "''")
+          & matlab -batch "addpath('$root/validation_test/optimization'); validate_optuna_tpe_selection('$root','$root/build-optuna-native/selection-validation.json');"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compare MATLAB with pinned upstream Optuna
+        shell: pwsh
+        run: |
+          $python = $env:RADIA_OPTUNA_CI_PYTHON
+          $oracle = (Get-Content upstream.json -Raw | ConvertFrom-Json).generation.upstream_oracle
+          $torch = $oracle.torch.Split('+')[0]
+          & $python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==$torch"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $python -m pip install "numpy==$($oracle.numpy)" "scipy==$($oracle.scipy)" "scikit-learn==$($oracle.scikit_learn)" "cmaes==$($oracle.cmaes)" matplotlib plotly grpcio greenlet
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = (Get-Location).Path.Replace("'", "''")
+          $python = $python.Replace("'", "''")
+          & matlab -batch "pyenv(Version='$python',ExecutionMode='InProcess'); addpath('$root/matlab','-begin'); expected=fullfile('$root/matlab',['optuna_mex.' mexext]); assert(strcmpi(strrep(which('optuna_mex'),char(92),'/'),strrep(expected,char(92),'/')),'The oracle must run against the freshly built MEX.'); testsDir='$root/tests/matlab'; files={'test_optuna_upstream_oracle.m','test_optuna_core_parity.m','test_optuna_pruner_parity.m','test_optuna_nsgaii_joint.m','test_optuna_mcp_oracle.m'}; r=run(testsuite(fullfile(testsDir,files))); assertSuccess(r);"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package the MATLAB add-on from the same build
+        id: mltbx
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path
+          $version = (& $env:RADIA_OPTUNA_CI_PYTHON -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])").Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $file = Join-Path $root "dist/optuna-matlab-$version.mltbx"
+          $escapedRoot = $root.Replace("'", "''")
+          $escapedFile = $file.Replace("'", "''")
+          & matlab -batch "addpath('$escapedRoot/matlab','-begin'); addpath('$escapedRoot/tools'); r=package_mltbx('$escapedRoot','$escapedFile'); assert(r.source_sha==string(getenv('GITHUB_SHA')),'Add-on receipt is not from this source.');"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The release verifier's content checks, on the fresh package: payload equals this
+          # checkout's matlab/ tree, Windows x64 CPU MEX without CUDA names, metadata and receipt.
+          & $env:RADIA_OPTUNA_CI_PYTHON -I tools/verify_publication.py --check-addon $file --source-sha $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "sha256=$sha" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload optuna-matlab MATLAB add-on
+        uses: actions/upload-artifact@v6
+        with:
+          name: optuna-matlab-mltbx
+          path: dist/*.mltbx
+          if-no-files-found: error
+          retention-days: 7
+
+  installed-addon-matlab-e2e:
+    name: optuna-matlab installed add-on MATLAB/Simulink E2E
+    needs: [build-test]
+    runs-on: [self-hosted, Windows, X64, a100]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download the verified optuna-matlab add-on
+        uses: actions/download-artifact@v7
+        with:
+          name: optuna-matlab-mltbx
+          path: dist/optuna-matlab-mltbx
+
+      - name: Install, accept and uninstall the exact add-on
+        shell: pwsh
+        env:
+          EXPECTED_MLTBX_SHA256: ${{ needs.build-test.outputs.mltbx-sha256 }}
+        run: |
+          & pwsh -NoProfile -File validation_test/run_installed_addon_acceptance.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installed add-on acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: optuna-matlab-installed-addon-acceptance
+          path: build-optuna-addon-evidence/*.json
+          if-no-files-found: warn

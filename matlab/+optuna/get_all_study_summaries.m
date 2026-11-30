@@ -1,0 +1,36 @@
+function summaries=get_all_study_summaries(storage,options)
+%GET_ALL_STUDY_SUMMARIES Summarize the zero-or-one study in HDF5 storage.
+arguments
+    storage (1,1) string
+    options.include_best_trial (1,1) logical = true
+end
+names=optuna.get_all_study_names(storage);
+if isempty(names)
+    summaries=optuna.StudySummary.empty(0,1);
+    return
+end
+study=optuna.load_study(study_name=names(1),storage=storage);
+best=[];
+if options.include_best_trial && isscalar(study.Directions) && ...
+        any(study.TrialTable.State=="COMPLETE")
+    try
+        best=study.best_trial();
+    catch exception
+        if string(exception.identifier)~="radia:optuna:NoFeasibleTrial"
+            rethrow(exception);
+        end
+    end
+end
+starts=study.TrialTable.StartTime;
+starts=starts(~isnat(starts));
+if isempty(starts), started=NaT; else, started=min(starts); end
+directions=optuna.StudyDirection.from(study.Directions);
+if isscalar(directions)
+    summaries=optuna.StudySummary(study.Name,directions,best, ...
+        study.UserAttrs,height(study.TrialTable),started,0);
+else
+    summaries=optuna.StudySummary(study.Name,[],best, ...
+        study.UserAttrs,height(study.TrialTable),started,0, ...
+        directions=directions);
+end
+end

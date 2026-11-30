@@ -1,0 +1,277 @@
+# optuna-matlab
+
+optuna-matlab is an unofficial MATLAB port of Optuna for MATLAB and Simulink. It is
+checked against the pinned upstream Optuna release. Python users run upstream
+Optuna directly.
+
+optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
+(C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and
+first-maximum selection in double precision, linked into the plain MATLAB MEX
+gateway `optuna_mex`. The release is one Windows x64 MATLAB add-on
+(`.mltbx`) on the GitHub Release; it carries the MATLAB/Simulink tree and that
+MEX and needs no Python. No CUDA runtime, GPU code path or device selection exists,
+and the package depends on no NVIDIA library. See
+[NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
+
+Compatibility criterion `OPTUNA-COMPATIBILITY-20261031-01` (user approved
+2026-10-31) uses the pinned upstream Optuna release: absolute density error at most
+1e-10, absolute candidate-value error at most 5e-11, and exact RNG consumption
+and tie selection. Fixture bytes and generation provenance remain unchanged.
+Criterion approval does not certify an artifact: final-source add-on validation,
+upstream-derived lightweight protection and numerical mutation failure followed
+by restored PASS must be recorded before an adoption claim. No new adoption
+record is asserted here.
+
+Study/Trial management, history selection/gathering, ordered mixture weights,
+seeded random consumption and candidate generation remain ordered host work.
+Native observation-built TPE models construct numerical bandwidths,
+categorical probabilities and density normalizers in the shared kernels;
+caller-supplied estimators retain their existing construction boundary.
+Ordered random consumption remains serial. MATLAB users do not need Python;
+optional upstream-backed features retain their requirements below.
+`api.info` reports the build route (`host-cxx-shared-library`) and the CPU
+call counters, so the executed path can be checked.
+
+CPU density parallelizes independent candidate rows when there are at least
+256 candidates or `candidates * mixture_components * dimensions >= 16384`,
+provided more than one OpenMP worker is available. The team is bounded by the
+candidate count. Component summation and first-maximum selection remain ordered.
+Set `OMP_NUM_THREADS` before starting MATLAB or Python; `api.info` reports
+`cpu_parallel_density_calls` and `cpu_max_density_threads` to verify actual use.
+CPU density reuses the constructor's ordered normalizers and prepares
+log-sigma once per model; `cpu_preparation_calls` and
+`cpu_cached_normalizer_values` verify this.
+
+Study history remains fully in host memory. Public tables are generated on
+demand from column stores; TPE does not materialize tables on every proposal.
+Independent sampling uses the original column scan for histories below 512
+trials. Larger histories index parameter rows by their exact names, append
+new rows to that index, and preserve chronological observation order.
+Single-parameter histories use the existing columns directly. For a single
+objective with at least 512 completed trials and multiple parameters,
+without pruning, constraints or a custom Gamma function, TPE also
+reuses the global good-trial split between parameter requests until the
+trial count or states change. Other splits retain their existing computation.
+These caches do not discard trials or change RNG consumption. They are
+rebuilt after loading saved history.
+
+An empty `StoragePath` performs no persistence. To retain explicit checkpoints
+without writing a complete HDF5 snapshot at each mutation, configure
+`StoragePath` with `AutoSave=false`, then call `study.save()` at the required
+checkpoint boundaries. Unsaved progress is lost if the process exits; the
+default automatic persistence contract is unchanged. Additional RAM retains
+more history, but does not remove serialization or synchronous storage costs.
+
+Any speed statement for the CPU kernels needs its own measurement on the exact
+add-on; timings are diagnostic and never gate.
+
+Use the same TPE from MATLAB or the included masked Simulink
+study block and `SimulinkRunner`. Simulink is optional for MATLAB-only use.
+
+Use the Python-first package build described in [NATIVE_BUILD.md](NATIVE_BUILD.md).
+The focused MATLAB acceptance covers upstream density/selection checks, exact
+random consumption and the CPU call counters. This is correctness evidence;
+formal speed comparisons use an idle validation host.
+
+`optuna-matlab` is an independent, separately distributed MATLAB optimization
+component from the standalone optuna-matlab repository. It installs the `optuna` MATLAB
+namespace, the 21-command `optuna_mex`, and checked compatibility contracts
+whose behavioral oracle is the pinned Optuna release. Its checked public inventory contains
+812 present entries: 108 are oracle-verified in the checked coverage ledger
+and 704 remain assertion-mapped. All 401 required entries are present;
+79 have recorded oracle mappings and 322 still require that evidence.
+Full API compatibility verification is therefore incomplete. Focused TPE
+oracle tests certify their exercised cases, rather than the entire API. It
+uses only its own standalone native library.
+
+The pinned Optuna release is also the algorithmic source of truth: native MATLAB and MEX
+paths preserve its equations, transforms, state updates, boundary handling,
+defaults, extension points, and seeded random-consumption order. The active
+implementation uses the 5.0 design directly; removed 4.x APIs and state shims
+are not kept. MATLAB vectorization, parallel trial
+scheduling, table/HDF5 persistence, and Simulink telemetry are performance and
+workflow extensions around that common algorithm rather than alternative
+default optimizers.
+
+Install the add-on from the GitHub Release (MATLAB R2026a or later, Windows
+x64). Open the `.mltbx` in MATLAB, or run:
+
+```matlab
+matlab.addons.install("optuna-matlab-<version>.mltbx");
+status = optuna.nativeStatus();
+```
+
+PyPI publication has ended, and CI no longer builds a wheel.
+Optional upstream Python features run through upstream Optuna:
+
+```powershell
+python -m pip install "optuna==<pinned version in upstream.json>"
+```
+
+Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) when GP,
+scrambled-QMC, importance, advanced terminators, storage transports,
+visualization, or lazy integration exports need the pinned upstream Python,
+SciPy, and PyTorch stack. Individual visualization and integration targets
+retain the same optional third-party dependencies as upstream Optuna.
+
+After installing the add-on, use the upstream-shaped API:
+
+```matlab
+study = optuna.create_study( ...
+    sampler=optuna.TPESampler(Seed=42));
+study.optimize(@(trial) (trial.suggest_float("x", -2, 2) - 0.25)^2, 100);
+```
+
+For a Global Optimization Toolbox-shaped MATLAB workflow, use parameter
+objects and a persistent session:
+
+```matlab
+p = optuna.OptimizationParameter("Kp", ...
+    Value=1, Minimum=0, Maximum=10);
+options = optuna.optimoptions("optuna", ...
+    Sampler="tpe", Pruner="median", Seed=42, MaxTrials=50);
+[x,fval,exitflag,output] = optuna.optimize(@myObjective,p,options);
+
+session = optuna.OptimizationSession(@myObjective,p,options);
+session.start(); session.runNext(); session.pause();
+session.resume(); session.run();
+```
+
+Generic Simulink optimization is part of the standalone contract.
+`optuna.SimulinkRunner` configures `Simulink.SimulationInput` objects,
+runs the model, extracts objectives and constraints, classifies failed trials,
+and records reproducible execution metadata without loading Radia. Radia-owned
+electromagnetic models and application blocks remain in the main distribution.
+
+The add-on ships two deliberately separated Simulink interfaces. The default
+`optuna.simulink.buildOptunaStudyBlock` facade exposes only `start`, `cancel`,
+`best`, `status`, `progress`, and `best trial`. Sampler, seed, pruner, bounds,
+budget, storage, study review, and trial application live in its mask, so a
+student can compare configurations, extend a saved study, and apply a result
+without rewiring the model. The complete six-input/eighteen-output
+`optuna.simulink.buildOptunaBlock` Level-2 runtime remains available as an
+advanced interface. `optuna.simulink.addOptunaMonitor` remains available where
+wired Scope/XY telemetry is genuinely useful.
+
+Both block interfaces require MATLAB/MEX sampling at step time. Their `auto`
+route uses TPE for small fixed-numeric budgets where batch routing selects GP.
+Explicit GP and scrambled QMC (the short-name `qmc` route) are rejected, including
+legacy blocks and resumed GP/QMC studies: they call Python per trial. Use those
+samplers in a batch study instead. The block does not silently substitute
+unscrambled QMC or the non-oracle MATLAB GP backend. User objective callbacks
+remain responsible for obeying the same step-time boundary.
+
+`radia_optuna_teaching.slx` and
+`optuna.simulink.buildOptunaTeachingModel` provide known-optimum, Pareto, and
+pruned/failed student exercises. See
+[`OPTUNA_SIMULINK_LAB.md`](OPTUNA_SIMULINK_LAB.md). These exercises do not
+require Global Optimization Toolbox or Simulink Design Optimization.
+
+The MATLAB distribution is Windows x64 because the native MATLAB artifact is
+`optuna_mex.mexw64`. Native Random/TPE/evolutionary/pruner workflows do not
+start Python. Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) for features intentionally
+executed through pinned upstream Python packages, including checked GP
+acquisition, scrambled QMC, and parameter importance.
+
+The native sampler surface includes unified scalar and multi-objective TPE,
+automatic multivariate selection, concurrent-RUNNING constant liar, named
+constraints, polynomial mutation, source-trial/separable/margin/learning-rate
+CMA-ES modes, and deterministic unscrambled Sobol generation through 21,201
+dimensions. The Sobol path uses a
+checked binary conversion of SciPy 1.17.1's Joe--Kuo criterion-6 direction
+numbers and does not import Python or SciPy at MATLAB runtime.
+
+HDF5/table persistence remains a MATLAB extension. `optuna.RDBStorage`
+writes a study straight into an upstream Optuna storage through the pinned
+upstream Python stack. `optuna.export_study` and
+`optuna.import_study` keep a versioned JSON handoff between MATLAB
+sessions:
+
+```matlab
+optuna.export_study(study, Path="study.json")
+restored = optuna.import_study("study.json");
+```
+
+`optuna.import_study` restores trial states, original
+parameter and attribute names, distributions, intermediate values,
+constraints, metric names, and study attributes. This is an explicit handoff,
+not a per-trial Python fallback.
+
+## Upstream attribution
+
+This is an independent, unofficial project. It is not affiliated with,
+sponsored by, or endorsed by Preferred Networks, Inc. or the Optuna project.
+It does not use the Optuna logo or present itself as an official Optuna
+distribution.
+
+Optuna, the Optuna logo and any related marks are trademarks of Preferred Networks, Inc.
+
+Optuna and the official `optuna/optuna-mcp` server are separate MIT-licensed
+upstream projects and are not bundled in this add-on. See
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for their copyright and
+license notices and for the SciPy Sobol direction-data notice. Shared MCP
+Study/Trial/visualization operations remain owned by the official server.
+
+## Release boundary
+
+CI builds and verifies a distinct `optuna-matlab-mltbx` artifact. A
+`optuna-matlab-v<version>` tag may publish only that exact CI add-on, after
+rechecking its tag, version, API inventory, MEX inventory, and dependency
+boundary, including the bundled third-party notice. The verifier requires the
+add-on payload to be exactly the tagged `matlab/` tree, byte for byte, plus the
+built MEX, its native receipt, `upstream.json`, LICENSE and NOTICE. The MEX must
+be a Windows x64 image that names no CUDA runtime, and no solver or CUDA library
+may ship. Matching version and file counts alone are not sufficient. CI runs
+the same content checks on the freshly packaged add-on.
+
+### Release qualification
+
+For a release, dispatch `optuna-matlab.yml` on `main`. Its Windows runner must
+have the build toolchain and MATLAB. The run builds the MEX once, runs the
+stored-oracle CPU kernel check and the upstream TPE selection check, and
+packages the `.mltbx` from that build. The installed add-on E2E job then
+installs that exact add-on on the validation host and runs the native CPU
+parity, TPE selection, HDF5 storage and standalone Simulink checks against the
+installed tree. Record the CI run ID and the reviewed
+`.mltbx` SHA-256 before tagging the matching commit as
+`optuna-matlab-v<version>`. Dispatch the release workflow on that tag with those
+two values. Its publication verifier checks the source and add-on again after
+approval (version, name, identifier, Windows-only declaration, the native
+receipt's `host-cxx-shared-library` route and the MEX hash) and uploads only
+the `.mltbx` to the GitHub Release. Approval runs through the protected
+`github-release` environment.
+
+## Native execution boundary
+
+The CPU kernels build into one static archive that plain `optuna_mex` links
+(see NATIVE_BUILD.md). No NGSolve, TaskManager, Radia
+solver, CUDA runtime or MATLAB GPU library is linked.
+
+Parzen numerical/categorical mixture densities and univariate/joint/grouped
+TPE candidate densities and selection execute in FP64 host kernels.
+Study/Trial management, stateful random-number consumption, candidate
+generation and Pareto/Sobol remain host operations. Selection tie-breaking
+stays ordered. RNG state is restored on failed candidate evaluation.
+`api.info` reports this boundary and the build route; MATLAB rejects a MEX
+whose build route or command list differs from the expected one.
+
+The oracle remains the pinned Optuna release. Speedup and sampler coverage
+require separate measurements.
+
+## TPE estimator contract
+
+Optuna 5 unified TPESampler owns both objective modes. Use shared weighted Parzen mixtures, hypervolume-contribution below weights, explicit prior, below-mixture sampling and log l(x)-log g(x) selection. Never restore scalar-bandwidth KDE or legacy MOTPE fallback. Joint sampling follows upstream bandwidth and RNG oracles; conditional/changed distributions outside the intersection sample independently.
+
+
+Owner-authored code is licensed under Apache-2.0 from the next releases.
+See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md. Third-party code and assets
+retain their original licenses; previously published artifacts are unchanged.
+
+
+### Compatibility evidence
+
+`oracles/evidence_manifest.json` names the stored upstream oracle inputs and
+the two MATLAB compatibility ledgers, with SHA-256 over LF-normalized bytes.
+It identifies stored source files, not a new validation run. The add-on does
+not carry the oracles or their producers; packaging and verification never
+regenerate expectations.
