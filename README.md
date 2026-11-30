@@ -1,8 +1,10 @@
 # optuna-matlab
 
-optuna-matlab is an unofficial MATLAB port of Optuna for MATLAB and Simulink. It is
-checked against the pinned upstream Optuna release. Python users run upstream
-Optuna directly.
+optuna-matlab is an unofficial MATLAB/Simulink port of [Optuna](https://optuna.org),
+developed by Preferred Networks, Inc. and the Optuna community.
+The port is tested against the pinned [upstream release](https://github.com/optuna/optuna).
+Please cite the Optuna KDD 2019 paper as listed in [CITATION.cff](CITATION.cff).
+Python users can use upstream Optuna directly.
 
 optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 (C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and

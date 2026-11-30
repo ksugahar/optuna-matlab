@@ -35,7 +35,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     # The Windows MATLAB runner builds the one MATLAB add-on (MATLAB tree and CPU MEX);
     # the installed add-on job below accepts that exact artifact in a separate job.
-    runs-on: [self-hosted, Windows, X64, a100]
+    runs-on: [self-hosted, Windows, X64, 100]
     timeout-minutes: 45
     outputs:
       mltbx-sha256: ${{ steps.mltbx.outputs.sha256 }}
@@ -135,7 +135,7 @@ jobs:
   installed-addon-matlab-e2e:
     name: optuna-matlab installed add-on MATLAB/Simulink E2E
     needs: [build-test]
-    runs-on: [self-hosted, Windows, X64, a100]
+    runs-on: [self-hosted, Windows, X64, 100]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5

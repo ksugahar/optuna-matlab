@@ -47,8 +47,8 @@ options = matlab.addons.toolbox.ToolboxOptions(stage, optuna.internal.addonIdent
 options.ToolboxName = "optuna-matlab";
 options.ToolboxVersion = version;
 options.AuthorName = "optuna-matlab contributors";
-options.Summary = "MATLAB/Simulink port of Optuna with a native CPU MEX.";
-options.Description = "Checked against the pinned upstream Optuna release. " + ...
+options.Summary = "Unofficial MATLAB/Simulink port of Optuna (developed by Preferred Networks, Inc.)";
+options.Description = options.Summary + ". Tested against the pinned upstream release. " + ...
     "CPU only; Windows x64; no Python runtime required.";
 options.MinimumMatlabRelease = "R2026a";
 options.SupportedPlatforms = struct("Win64", true, "Glnxa64", false, ...
