@@ -101,7 +101,7 @@ Set the package version and update the CHANGELOG before qualification. An
 upstream migration uses the pinned Optuna release version. A MATLAB port
 release on that pin increments the fourth release segment (`major.minor.patch.revision`).
 The release workflow binds the `pyproject.toml` version, the
-`optuna-matlab-v<version>` tag, the successful main CI run and the add-on's
+`v<version>` tag, the successful main CI run and the add-on's
 native receipt to one source SHA. A version bump after qualification would
 change that SHA and the add-on, so the qualified add-on could not be published.
 
@@ -146,7 +146,7 @@ the user's approval and two independent checks.
    candidate. When the main SHA differs from the SHA of
    the development builds in step 6, record both.
 4. Tag exactly the main SHA whose native CI passed as
-   `optuna-matlab-v<version>`, and release it through
+   `v<version>`, and release it through
    `release-optuna-matlab.yml`. The release verifier requires a successful
    main run for the tag SHA. Do not add commits between that run and the tag.
 5. The release is complete when the user approves the `github-release`

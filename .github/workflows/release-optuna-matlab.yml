@@ -1,6 +1,6 @@
 name: Release optuna-matlab
 
-# Manager dispatches on the exact optuna-matlab-v<version> tag. Both jobs consume
+# Manager dispatches on the exact v<version> tag. Both jobs consume
 # the same immutable successful main-CI MATLAB add-on (.mltbx); neither builds a
 # distribution. Releases go to GitHub Release only; PyPI publication has ended.
 on:
@@ -74,7 +74,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref_type == 'tag' &&
-      startsWith(github.ref, 'refs/tags/optuna-matlab-v') &&
+      startsWith(github.ref, 'refs/tags/v') &&
       needs.verify.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -122,7 +122,7 @@ jobs:
           printf 'Unofficial MATLAB/Simulink port of Optuna, developed by Preferred Networks, Inc. and the Optuna community. Windows x64, MATLAB R2026a or later. Native Random/TPE/CMA-ES/NSGA-II/III, unscrambled QMC and pruners run without Python. GP, scrambled QMC, importance, storage bridges and upstream visualization use Python 3.12 with pinned Optuna. Install: open the .mltbx in MATLAB, or run matlab.addons.install on it. See the tagged package documentation for qualification scope.\n\n.mltbx SHA256: `%s`\n' "$MLTBX_SHA256" > release-notes.txt
           if [ "$RELEASE_EXISTS" == "false" ]; then
             gh release create "$TAG_NAME" "dist/$MLTBX_NAME" --verify-tag \
-              --title "optuna-matlab v${VERSION}" --notes-file release-notes.txt
+              --title "$VERSION" --notes-file release-notes.txt
           elif [ "$ASSET_EXISTS" == "false" ]; then
             gh release upload "$TAG_NAME" "dist/$MLTBX_NAME"
           else

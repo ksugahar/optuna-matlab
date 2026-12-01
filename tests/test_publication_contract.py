@@ -48,7 +48,7 @@ SOURCE_FILES = {"LICENSE": b"synthetic license\n", "NOTICE": b"synthetic notice\
 
 
 def context():
-    return {"repository": "owner/repo", "ref": "refs/tags/optuna-matlab-v0.5.0",
+    return {"repository": "owner/repo", "ref": "refs/tags/v0.5.0",
             "ref_type": "tag", "sha": SOURCE}
 
 
@@ -167,7 +167,7 @@ def test_tag_ci_artifact_and_approval_are_rechecked(package, tmp_path):
 
 
 @pytest.mark.parametrize("field,value", [("ref_type", "branch"), ("ref", "refs/heads/main"),
-    ("ref", "refs/tags/optuna-matlab-v0.4.0"), ("sha", "--upload"),
+    ("ref", "refs/tags/v0.4.0"), ("sha", "--upload"),
     ("repository", "owner/repo;echo bad"), ("repository", "../repo")])
 def test_wrong_ref_and_argument_injection_stop_before_service_reads(package, tmp_path, field, value):
     service = Services(); c = context(); c[field] = value
@@ -333,7 +333,7 @@ def test_post_approval_identity_changes_cannot_resume(package, tmp_path, field):
 
 def test_same_hash_can_resume_but_existing_different_bytes_cannot(package, tmp_path):
     service = Services(); expected = gate.digest(service.addon)
-    service.release = {"tag_name": "optuna-matlab-v0.5.0", "draft": False, "prerelease": False,
+    service.release = {"tag_name": "v0.5.0", "draft": False, "prerelease": False,
                        "assets": [{"id": 55, "name": FILENAME, "state": "uploaded", "size": len(service.addon)}]}
     proof = gate.verify(service, context(), 7, expected, tmp_path/"same")
     assert proof["release_exists"] and proof["github_asset_exists"]
@@ -389,7 +389,7 @@ def test_untrusted_redirect_and_unknown_service_status_fail_closed():
     assert len(opener.requests) == 1
     failure = error.URLError("offline")
     with pytest.raises(gate.GateError, match="absence is not established"):
-        gate.Remote("token", Opener([failure])).json("/repos/owner/repo/releases/tags/optuna-matlab-v0.5.0", absent=True)
+        gate.Remote("token", Opener([failure])).json("/repos/owner/repo/releases/tags/v0.5.0", absent=True)
 
 
 def test_pypi_is_not_an_approved_service_host():
@@ -439,9 +439,9 @@ def test_valid_but_different_artifact_digest_is_rejected(package, tmp_path):
 @pytest.mark.parametrize("version,ok", [("1.2.3", True), ("1.2.3.4", True),
     ("1.2", False), ("1.2.3.4.5", False), ("1.2.3a1", False), ("1.2.3.post1", False)])
 def test_release_version_accepts_upstream_and_port_build_forms(version, ok):
-    ctx = dict(context(), ref="refs/tags/optuna-matlab-v" + version)
+    ctx = dict(context(), ref="refs/tags/v" + version)
     if ok:
-        assert gate.ref_identity(ctx, version)[1] == "optuna-matlab-v" + version
+        assert gate.ref_identity(ctx, version)[1] == "v" + version
     else:
         with pytest.raises(gate.GateError, match="Invalid release version"):
             gate.ref_identity(ctx, version)

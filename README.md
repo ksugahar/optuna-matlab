@@ -229,7 +229,7 @@ Study/Trial/visualization operations remain owned by the official server.
 ## Release boundary
 
 CI builds and verifies a distinct `optuna-matlab-mltbx` artifact. A
-`optuna-matlab-v<version>` tag may publish only that exact CI add-on, after
+`v<version>` tag may publish only that exact CI add-on, after
 rechecking its tag, version, API inventory, MEX inventory, and dependency
 boundary, including the bundled third-party notice. The verifier requires the
 add-on payload to be exactly the tagged `matlab/` tree, byte for byte, plus the
@@ -253,7 +253,7 @@ installs that exact add-on on the Windows MATLAB runner and runs the native CPU
 parity, TPE selection, HDF5 storage and standalone Simulink checks against the
 installed tree. Record the CI run ID and the reviewed
 `.mltbx` SHA-256 before tagging the matching commit as
-`optuna-matlab-v<version>`. Dispatch the release workflow on that tag with those
+`v<version>`. The GitHub Release title is the bare version number. Dispatch the release workflow on that tag with those
 two values. Its publication verifier checks the source and add-on again after
 approval (version, name, identifier, Windows-only declaration, the native
 receipt's `host-cxx-shared-library` route and the MEX hash) and uploads only
