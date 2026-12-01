@@ -2,7 +2,7 @@
 # optuna-matlab ships as a MATLAB add-on; there is no Python package to build.
 [project]
 name = "optuna-matlab"
-version = "5.1.0.7"
+version = "5.1.0"
 description = "Unofficial MATLAB/Simulink port of Optuna (developed by Preferred Networks, Inc.), with a native CPU MEX"
 readme = "README.md"
 requires-python = ">=3.10"

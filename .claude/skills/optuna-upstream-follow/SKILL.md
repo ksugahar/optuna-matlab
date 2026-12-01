@@ -97,9 +97,8 @@ package shares is implemented to match the new oracle.
 
 ## 5. Set the release version
 
-Set the package version and update the CHANGELOG before qualification. An
-upstream migration uses the pinned Optuna release version. A MATLAB port
-release on that pin increments the fourth release segment (`major.minor.patch.revision`).
+Set the package version to the pinned upstream Optuna version
+(`major.minor.patch`) and update the CHANGELOG before qualification.
 The release workflow binds the `pyproject.toml` version, the
 `v<version>` tag, the successful main CI run and the add-on's
 native receipt to one source SHA. A version bump after qualification would

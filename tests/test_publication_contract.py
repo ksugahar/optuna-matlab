@@ -436,12 +436,18 @@ def test_valid_but_different_artifact_digest_is_rejected(package, tmp_path):
     assert not (tmp_path/"out").exists()
 
 
-@pytest.mark.parametrize("version,ok", [("1.2.3", True), ("1.2.3.4", True),
+@pytest.mark.parametrize("version,ok", [("1.2.3", True), ("1.2.3.4", False),
     ("1.2", False), ("1.2.3.4.5", False), ("1.2.3a1", False), ("1.2.3.post1", False)])
-def test_release_version_accepts_upstream_and_port_build_forms(version, ok):
+def test_release_tag_requires_three_part_version(version, ok):
     ctx = dict(context(), ref="refs/tags/v" + version)
     if ok:
         assert gate.ref_identity(ctx, version)[1] == "v" + version
     else:
         with pytest.raises(gate.GateError, match="Invalid release version"):
             gate.ref_identity(ctx, version)
+
+
+def test_package_version_rejects_mismatched_upstream_pin(package):
+    (gate.PACKAGE / "upstream.json").write_text('{"optuna":"0.5.1"}', encoding="utf-8")
+    with pytest.raises(gate.GateError, match="Package version must equal the upstream Optuna pin"):
+        gate.package_version()

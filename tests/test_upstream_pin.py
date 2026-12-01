@@ -54,8 +54,8 @@ def test_upstream_pin_matches_compatibility_metadata():
 
 
 def release_pin(version):
-    assert re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2,3}", version), version
-    return ".".join(version.split(".")[:3])
+    assert re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version), version
+    return version
 
 
 def require_release_pin(version, upstream):
@@ -75,7 +75,8 @@ def test_release_version_rejects_mismatched_pin_and_noninteger_revision():
     hypothetical_wrong_pin = ".".join([*PIN["optuna"].split(".")[:2], "999"])
     with pytest.raises(AssertionError):
         require_release_pin(hypothetical_wrong_pin, PIN["optuna"])
-    require_release_pin(f'{PIN["optuna"]}.1', PIN["optuna"])
+    with pytest.raises(AssertionError):
+        require_release_pin(f'{PIN["optuna"]}.1', PIN["optuna"])
     with pytest.raises(AssertionError):
         release_pin(f'{PIN["optuna"]}.post1')
 

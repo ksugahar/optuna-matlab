@@ -259,7 +259,7 @@ def main():
     parser.add_argument("--torch-index", default="https://download.pytorch.org/whl/cu126")
     args = parser.parse_args()
     for version in (args.optuna, args.optuna_mcp):
-        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2,3}", version):
+        if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", version):
             parser.error("upstream versions must be numeric release versions")
     regenerate(args)
 

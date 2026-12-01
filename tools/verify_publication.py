@@ -143,7 +143,7 @@ def ref_identity(context, version):
     repo = context["repository"]
     require(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo)
             and not any(x in {".", ".."} for x in repo.split("/")), "Invalid repository")
-    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", version), "Invalid release version")
+    require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version), "Invalid release version")
     tag = "v" + version
     require(context["ref_type"] == "tag" and context["ref"] == "refs/tags/" + tag,
             "Dispatch must use the exact package-version tag ref")
@@ -410,7 +410,11 @@ def verify(remote, context, run_id, expected_hash, destination, frozen=None):
 
 
 def package_version():
-    return tomllib.loads((PACKAGE / "pyproject.toml").read_text(encoding="utf8"))["project"]["version"]
+    version = tomllib.loads((PACKAGE / "pyproject.toml").read_text(encoding="utf8"))["project"]["version"]
+    pin = json.loads((PACKAGE / "upstream.json").read_text(encoding="utf8"))["optuna"]
+    require(version == pin, "Package version must equal the upstream Optuna pin")
+    require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version), "Invalid release version")
+    return version
 
 
 def main():

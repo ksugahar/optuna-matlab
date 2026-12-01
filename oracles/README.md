@@ -1,6 +1,6 @@
 # Oracle source evidence
 
-The stored TPE selection and density fixtures are upstream references for the native CPU kernels. The 5.1.0.7 rename updates fixture names and metadata only.
+The stored TPE selection and density fixtures are upstream references for the native CPU kernels. The 5.1.0 rename updates fixture names and metadata only.
 
 Run oracle producers in a separate regeneration directory. The regeneration
 tool also maps historical output names when reproducing older commits.

@@ -344,7 +344,7 @@ end
 
 function version = projectVersion(checkout)
 text = fileread(fullfile(checkout, "pyproject.toml"));
-tokens = regexp(text, '(?m)^version\s*=\s*"([0-9]+(?:\.[0-9]+){2,3})"\s*$', "tokens", "once");
+tokens = regexp(text, '(?m)^version\s*=\s*"([0-9]+(?:\.[0-9]+){2})"\s*$', "tokens", "once");
 assert(~isempty(tokens), "optuna:AddonRefused", "Cannot read the project version.");
 version = string(tokens{1});
 end
