@@ -1,5 +1,6 @@
 function generate_toolbox_preview(outputFile)
 %GENERATE_TOOLBOX_PREVIEW Render seeded optimization results for the add-on.
+% Add the built matlab/ folder and tools/ to the path before running.
 arguments
     outputFile (1,1) string
 end
@@ -7,10 +8,8 @@ end
 seeds = 1:5;
 budget = 100;
 tpe = zeros(budget,numel(seeds));
-random = tpe;
 for k = 1:numel(seeds)
     tpe(:,k) = history(optuna.TPESampler(Seed=seeds(k)),budget);
-    random(:,k) = history(optuna.RandomSampler(seeds(k)),budget);
 end
 study = optuna.create_study(directions=["minimize","minimize"], ...
     sampler=optuna.NSGAIISampler(Seed=7,PopulationSize=32));
@@ -23,13 +22,12 @@ fig = figure(Visible="off",Theme="light",Color="white",Position=[100 100 960 410
 cleanup = onCleanup(@()close(fig));
 layout = tiledlayout(fig,1,2,Padding="compact",TileSpacing="compact");
 ax = nexttile(layout);
-semilogy(ax,1:budget,median(tpe,2),LineWidth=2.5,Color="#136D82");
 hold(ax,"on");
-semilogy(ax,1:budget,median(random,2),"--",LineWidth=2,Color="#A44A12");
-title(ax,"Rosenbrock minimization");
-subtitle(ax,"Median best-so-far across 5 seeds");
+ax.YScale = "log";
+plotHistory(ax,tpe);
+title(ax,"TPE on Rosenbrock");
+subtitle(ax,"Median and IQR across 5 seeds");
 xlabel(ax,"Trial"); ylabel(ax,"Objective");
-legend(ax,["TPE","Random"],Location="northeast",FontName="Arial");
 grid(ax,"on");
 
 ax2 = nexttile(layout);
@@ -38,12 +36,23 @@ plot(ax2,f1,1-sqrt(f1),"--",Color="#777777",LineWidth=1.5);
 hold(ax2,"on");
 scatter(ax2,values(:,1),values(:,2),32,"filled",MarkerFaceColor="#136D82");
 title(ax2,"Two-variable ZDT1");
-subtitle(ax2,"NSGA-II after 320 trials");
+outside = nnz(values(:,2)>1.2);
+subtitle(ax2,compose("NSGA-II, 320 trials (%d above view)",outside));
+ylim(ax2,[0 1.2]);
 xlabel(ax2,"First objective"); ylabel(ax2,"Second objective");
 legend(ax2,["Analytical front","Observed front"],Location="northeast",FontName="Arial");
 grid(ax2,"on");
 set([ax ax2],FontName="Arial",FontSize=14);
 exportgraphics(layout,outputFile,Resolution=150,BackgroundColor="white");
+end
+
+function plotHistory(ax,values)
+color = [19 109 130]/255;
+trials = 1:size(values,1);
+quartiles = prctile(values,[25 75],2);
+fill(ax,[trials fliplr(trials)],[quartiles(:,1).' flipud(quartiles(:,2)).'], ...
+    color,FaceAlpha=0.13,EdgeColor="none",HandleVisibility="off");
+plot(ax,trials,median(values,2),"-",LineWidth=2.3,Color=color);
 end
 
 function best = history(sampler,budget)

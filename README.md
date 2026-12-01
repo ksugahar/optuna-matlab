@@ -238,10 +238,11 @@ be a Windows x64 image that names no CUDA runtime, and no solver or CUDA library
 may ship. Matching version and file counts alone are not sufficient. CI runs
 the same content checks on the freshly packaged add-on.
 
-![TPE and random search on Rosenbrock and the NSGA-II front on ZDT1](matlab/doc/toolbox-preview.png)
+![TPE on Rosenbrock and the NSGA-II front on ZDT1](matlab/doc/toolbox-preview.png)
 
-The Rosenbrock curves show the median best-so-far objective over five seeds.
-The ZDT1 panel shows one NSGA-II run and the analytical front.
+The Rosenbrock panel shows the median best-so-far objective and the
+interquartile range over five seeds. The ZDT1 panel zooms in on one NSGA-II
+run and labels the number of points outside the plotted range.
 
 ### Release qualification
 
