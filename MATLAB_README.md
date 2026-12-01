@@ -21,8 +21,8 @@ incompatible native gateways raise an error.
 Use the CPU kernel archive and plain MEX link described
 in NATIVE_BUILD.md. TPE density, candidate scoring and maximum selection run in
 the shared C++/OpenMP kernels; random consumption, candidate generation and
-study management execute in ordered host code. No GPU, Parallel Computing
-Toolbox is required for the native gateway. Random, TPE, CMA-ES, NSGA-II/III,
+study management execute in ordered host code. The native gateway runs on the
+CPU and requires neither a GPU nor Parallel Computing Toolbox. Random, TPE, CMA-ES, NSGA-II/III,
 unscrambled QMC and native pruners run without Python. GP, scrambled QMC,
 importance, storage bridges and upstream visualization use Python 3.12
 with pinned Optuna and their feature dependencies.

@@ -18,8 +18,7 @@ best = study.bestSolution();
 fprintf("Best TPE objective: %.6f\n",best.value);
 history = study.trials_dataframe();
 figure(Theme="light",Color="white",Position=[100 100 900 360]);
-tiledlayout(1,2,Padding="compact",TileSpacing="compact");
-ax = nexttile;
+ax = axes;
 ax.FontName = "Arial";
 plot(history.number,cummin(history.value),"-o",LineWidth=1.6,Color="#136D82");
 xlabel("Trial"); ylabel("Best objective"); title("TPE optimization history"); grid on
@@ -37,7 +36,8 @@ pareto = optuna.create_study(directions=["minimize","minimize"], ...
 pareto.optimize(@twoObjectives,24);
 front = pareto.best_trials();
 values = reshape([front.Values],2,[]).';
-ax = nexttile;
+figure(Theme="light",Color="white",Position=[100 100 700 360]);
+ax = axes;
 ax.FontName = "Arial";
 scatter(values(:,1),values(:,2),40,"filled",MarkerFaceColor="#136D82");
 xlabel("First objective"); ylabel("Second objective"); title("NSGA-II Pareto front"); grid on
@@ -62,7 +62,8 @@ clear studyCleanup
 
 %% Run the Simulink study block
 % With Simulink installed, generate the quadratic teaching model, run the
-% masked Optuna Study block and inspect its saved history.
+% masked Optuna Study block and inspect its saved history. See the
+% <https://github.com/ksugahar/optuna-matlab/blob/main/OPTUNA_SIMULINK_LAB.md teaching lab>.
 if ~isempty(ver("simulink"))
     addonRoot = fileparts(fileparts(which("optuna.nativeStatus")));
     exampleFolder = fullfile(addonRoot,"examples");

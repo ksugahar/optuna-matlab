@@ -12,6 +12,24 @@ Python users can use upstream Optuna directly.
 
 For agent-assisted examples, use the optional [optuna-matlab skill](skills/optuna-matlab/SKILL.md) with the official MathWorks MATLAB MCP.
 
+## Install and run
+
+Download the Windows x64 `.mltbx` from [GitHub Releases](https://github.com/ksugahar/optuna-matlab/releases) and open it in MATLAB R2026a or later.
+
+```matlab
+study = optuna_tune_function(); disp(study.bestSolution())
+```
+
+Open **Getting Started** from the installed add-on in MATLAB, or run:
+
+```matlab
+open(fullfile(fileparts(fileparts(which("optuna.nativeStatus"))), "doc", "GettingStarted.mlx"))
+```
+
+With Simulink installed, try the bundled study block with `optuna_tune_simulink()`.
+For a multi-objective example, run `optuna_pareto_example()`.
+Linux, macOS and MATLAB Online are outside the supported platform scope.
+
 optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 (C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and
 first-maximum selection in double precision, linked into the plain MATLAB MEX
@@ -98,14 +116,6 @@ are not kept. MATLAB vectorization, parallel trial
 scheduling, table/HDF5 persistence, and Simulink telemetry are performance and
 workflow extensions around that common algorithm rather than alternative
 default optimizers.
-
-Install the add-on from the GitHub Release (MATLAB R2026a or later, Windows
-x64). Open the `.mltbx` in MATLAB, or run:
-
-```matlab
-matlab.addons.install("optuna-matlab-<version>.mltbx");
-status = optuna.nativeStatus();
-```
 
 Optional upstream Python features run through upstream Optuna:
 
@@ -227,21 +237,6 @@ built MEX, its native receipt, `upstream.json`, LICENSE, NOTICE and THIRD_PARTY_
 be a Windows x64 image that names no CUDA runtime, and no solver or CUDA library
 may ship. Matching version and file counts alone are not sufficient. CI runs
 the same content checks on the freshly packaged add-on.
-
-### Getting started
-
-Open the [Getting Started live script](matlab/doc/GettingStarted.mlx) from the
-installed add-on. MATLAB runs the function tuning and Pareto examples directly.
-The block example additionally uses Simulink.
-
-```matlab
-study = optuna_tune_function();
-front = optuna_pareto_example();
-trialCount = optuna_tune_simulink();
-```
-
-The add-on supports Windows x64 with MATLAB R2026a or later. Linux, macOS and
-MATLAB Online are outside the supported platform scope.
 
 ![TPE and random search on Rosenbrock and the NSGA-II front on ZDT1](matlab/doc/toolbox-preview.png)
 
