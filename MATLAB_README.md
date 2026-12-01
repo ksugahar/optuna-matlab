@@ -1,6 +1,11 @@
 # MATLAB Optuna component
 
-Install the `optuna-matlab` add-on to make the MATLAB API available.
+This project builds on the work of Preferred Networks, Inc. (PFN) and the
+Optuna community. We are grateful to them for creating, maintaining, and
+openly sharing [Optuna](https://optuna.org). Its define-by-run search spaces,
+sampling algorithms, and trial-pruning methods form the basis of this work.
+
+Install the Windows x64 `optuna-matlab` add-on from [GitHub Releases](https://github.com/ksugahar/optuna-matlab/releases) in MATLAB R2026a or later. Simulink is required for Simulink workflows. For MEX source builds, see [NATIVE_BUILD.md](NATIVE_BUILD.md).
 For a source checkout, add its `matlab/` directory to the path.
 
 ```matlab

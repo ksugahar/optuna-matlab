@@ -1,10 +1,16 @@
 # optuna-matlab
 
-optuna-matlab is an unofficial MATLAB/Simulink port of [Optuna](https://optuna.org),
-developed by Preferred Networks, Inc. and the Optuna community.
+This project builds on the work of Preferred Networks, Inc. (PFN) and the
+Optuna community. We are grateful to them for creating, maintaining, and
+openly sharing [Optuna](https://optuna.org). Its define-by-run search spaces,
+sampling algorithms, and trial-pruning methods form the basis of this work.
+
+`optuna-matlab` is an independent, unofficial implementation of selected Optuna algorithms and study workflows for MATLAB and Simulink.
 The port is tested against the pinned [upstream release](https://github.com/optuna/optuna).
 Please cite the Optuna KDD 2019 paper as listed in [CITATION.cff](CITATION.cff).
 Python users can use upstream Optuna directly.
+
+For agent-assisted examples, use the optional [optuna-matlab skill](skills/optuna-matlab/SKILL.md) with the official MathWorks MATLAB MCP.
 
 optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 (C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and
