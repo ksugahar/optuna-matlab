@@ -189,7 +189,10 @@ cd(matlabPath);
 guide = fullfile(matlabPath, "doc", "GettingStarted.mlx");
 assert(isfile(guide), "optuna:AddonAcceptance", "Getting Started guide is missing.");
 run(guide);
-examples = dir(fullfile(matlabPath, "examples", "optuna_*.m"));
+% The guide uses its own temporary path scope for the Simulink example.
+exampleFolder = fullfile(matlabPath, "examples");
+addpath(exampleFolder, "-begin");
+examples = dir(fullfile(exampleFolder, "optuna_*.m"));
 assert(numel(examples) == 3, "optuna:AddonAcceptance", "Expected three installed examples.");
 seconds = zeros(1,numel(examples));
 for index = 1:numel(examples)
