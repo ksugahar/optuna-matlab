@@ -41,7 +41,8 @@ MATLAB_FILES = {"+optuna/+internal/addonIdentifier.m":
                 f'function value = addonIdentifier()\nvalue = "{IDENTIFIER}";\nend\n'.encode(),
                 "+optuna/Study.m": b"classdef Study\nend\n",
                 "doc/GettingStarted.mlx": b"synthetic live script",
-                "doc/toolbox-preview.png": b"synthetic preview"}
+                "doc/toolbox-preview.png": b"synthetic preview",
+                "doc/simulink-block-results.png": b"synthetic Simulink results"}
 SOURCE_FILES = {"LICENSE": b"synthetic license\n", "NOTICE": b"synthetic notice\n",
                 "THIRD_PARTY_NOTICES.md": b"synthetic third-party notices\n",
                 "upstream.json": b'{"optuna": "0.5.0"}\n'}
