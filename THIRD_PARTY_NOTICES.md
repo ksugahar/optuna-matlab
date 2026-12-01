@@ -6,10 +6,10 @@ Optuna, the Optuna logo and any related marks are trademarks of Preferred Networ
 
 The `optuna-matlab` add-on does not bundle the upstream Python `optuna` package
 or the official `optuna/optuna-mcp` server. Those projects may be installed
-separately. Compatibility fixtures are generated from pinned upstream releases
-and public behavior. If upstream source or another substantial portion is ever
-copied or adapted, its provenance and applicable notice must be preserved at
-the file and distribution level.
+separately. Compatibility fixtures are generated from pinned upstream releases and public
+behavior. The MATLAB/C++ implementation adapts MIT-licensed upstream Optuna
+(Copyright (c) 2018 Preferred Networks, Inc.). The notice below applies to
+those adaptations.
 
 ## Optuna
 

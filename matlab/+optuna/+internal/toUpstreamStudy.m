@@ -1,6 +1,6 @@
 function [pythonStudy,pythonTrials,optunaModule]=toUpstreamStudy( ...
         trials,studyDirection)
-%TOUPSTREAMSTUDY Convert MATLAB FrozenTrial snapshots to Optuna 5.0.
+%TOUPSTREAMSTUDY Convert MATLAB FrozenTrial snapshots to the pinned Optuna release.
 arguments
     trials
     studyDirection = []

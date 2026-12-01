@@ -57,7 +57,7 @@ classdef ParzenEstimator
             end
 
             n = numel(mus);
-            % Optuna 5.0 uses the neighbor-distance bandwidth for both
+            % the pinned Optuna release uses the neighbor-distance bandwidth for both
             % independent and multivariate TPE.
             sigmas = optuna.internal.ParzenEstimator.sigmas( ...
                 mus, internalLow, internalHigh, ...

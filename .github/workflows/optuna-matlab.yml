@@ -66,7 +66,7 @@ jobs:
           & pwsh -NoProfile -File "$root/tools/build_native.ps1" -Python $env:OPTUNA_CI_PYTHON -MatlabRoot $matlabRoot -BuildDirectory $build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $escaped = $root.Replace("'", "''")
-          & matlab -batch "addpath('$escaped/matlab'); r=runtests('$escaped/tests/matlab/test_optuna_native_cpu.m'); assertSuccess(r);"
+          & matlab -batch "addpath('$escaped/matlab'); r=runtests('$escaped/tests/matlab/test_optuna_native_cpu.m'); assertSuccess(r); assert(~any([r.Incomplete]));"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the source tests against the built MEX
@@ -102,7 +102,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $root = (Get-Location).Path.Replace("'", "''")
           $python = $python.Replace("'", "''")
-          & matlab -batch "pyenv(Version='$python',ExecutionMode='InProcess'); addpath('$root/matlab','-begin'); expected=fullfile('$root/matlab',['optuna_mex.' mexext]); assert(strcmpi(strrep(which('optuna_mex'),char(92),'/'),strrep(expected,char(92),'/')),'The oracle must run against the freshly built MEX.'); testsDir='$root/tests/matlab'; files={'test_optuna_upstream_oracle.m','test_optuna_core_parity.m','test_optuna_pruner_parity.m','test_optuna_nsgaii_joint.m','test_optuna_mcp_oracle.m'}; r=run(testsuite(fullfile(testsDir,files))); assertSuccess(r);"
+          & matlab -batch "pyenv(Version='$python',ExecutionMode='InProcess'); addpath('$root/matlab','-begin'); expected=fullfile('$root/matlab',['optuna_mex.' mexext]); assert(strcmpi(strrep(which('optuna_mex'),char(92),'/'),strrep(expected,char(92),'/')),'The oracle must run against the freshly built MEX.'); testsDir='$root/tests/matlab'; files=string({dir(fullfile(testsDir,'test_optuna_*.m')).name}); files(files=='test_optuna_native_cpu.m')=[]; assert(~isempty(files)); suite=testsuite(fullfile(testsDir,files)); assert(numel(unique(extractBefore(string({suite.Name}),'/')))==numel(files),'A MATLAB test file was not discovered.'); r=run(suite); assertSuccess(r); assert(~any([r.Incomplete]),'Incomplete MATLAB tests are not accepted.');"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package the MATLAB add-on from the same build

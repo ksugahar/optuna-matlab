@@ -1,5 +1,5 @@
 classdef (Abstract) BaseTrial < handle
-    %BASETRIAL Common Optuna 5.0 trial interface.
+    %BASETRIAL Common the pinned Optuna release trial interface.
 
     methods
         function value=datetime_start(obj)

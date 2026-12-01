@@ -1,5 +1,5 @@
 function value=upstreamIntegration(symbolName,varargin)
-%UPSTREAMINTEGRATION Resolve or invoke an Optuna 5.0 integration export.
+%UPSTREAMINTEGRATION Resolve or invoke an the pinned Optuna release integration export.
 arguments
     symbolName (1,1) string
 end

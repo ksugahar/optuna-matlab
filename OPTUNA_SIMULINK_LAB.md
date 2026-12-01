@@ -54,7 +54,7 @@ A different sampler, seed, pruner, or search space is a different experiment.
 Give it a new **Study HDF5 file** so its history is not mixed with the first
 experiment. Change exactly one factor, run again, and compare the two tables.
 
-For example, change sampler from `tpe` to `qmc`, seed from `20260829` to `17`,
+For example, change sampler from `tpe` to `random`, seed from `20260829` to `17`,
 and use a new file only if that combination is the experiment being tested.
 For a one-factor comparison, keep every other field unchanged.
 

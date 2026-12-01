@@ -101,7 +101,7 @@ classdef NativeKernels
                     if ~isfield(info,"build_route") || string(info.build_route)~="host-cxx-shared-library" || ...
                             ~isfield(info,"taskmanager") || info.taskmanager
                         error("optuna:IncompatibleNativeKernel", ...
-                            "optuna_mex does not use the shared host C++ library. Rebuild Optuna using the shared CPU library and plain MEX without TaskManager.");
+                            "optuna_mex does not use the shared host C++ library. Rebuild optuna-matlab using the shared CPU library and plain MEX without TaskManager.");
                     end
                     cache="optuna_mex";
                 else

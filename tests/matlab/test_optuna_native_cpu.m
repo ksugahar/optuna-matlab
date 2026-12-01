@@ -2,6 +2,16 @@ function tests = test_optuna_native_cpu
 tests = functiontests(localfunctions);
 end
 
+function testJointTpeRejectsUnsetEstimatorCells(testCase)
+state=optuna_mex('optuna.random_state.create',1);
+cleanup=onCleanup(@()optuna_mex('optuna.random_state.destroy',state));
+verifyError(testCase,@()bestJointWithUnsetCells(state),'optuna:mex:Exception');
+end
+
+function result=bestJointWithUnsetCells(state)
+result=optuna_mex('optuna.tpe.best_joint',state,1,[false false],cell(1,2),cell(1,2));
+end
+
 function testDensityMatchesUpstream(testCase)
 root=fileparts(mfilename('fullpath'));
 oracle=jsondecode(fileread(fullfile(root,'..','..','oracles','optuna_density_oracle.json')));
@@ -93,7 +103,6 @@ function testNativeBuildBoundary(testCase)
 info=optuna_mex('api.info');
 verifyEqual(testCase,string(info.build_route),"host-cxx-shared-library");
 verifyEqual(testCase,string(info.execution),"matlab-mex-shared-cpu");
-verifyFalse(testCase,info.taskmanager);
 commands=string(optuna_mex('api.commands'));
 verifyFalse(testCase,any(commands=="api.execution"));
 verifyEqual(testCase,double(info.command_count),numel(commands));

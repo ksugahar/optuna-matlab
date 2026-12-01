@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: Please cite upstream Optuna when using this unofficial MATLAB port.
 authors:
-  - name: Preferred Networks, Inc.
-title: "Optuna: A hyperparameter optimization framework"
-url: "https://github.com/optuna/optuna"
+  - name: optuna-matlab contributors
+title: "optuna-matlab: Unofficial MATLAB and Simulink port"
+url: "https://github.com/ksugahar/optuna-matlab"
 preferred-citation:
   type: conference-paper
   authors:

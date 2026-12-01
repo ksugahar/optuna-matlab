@@ -2,4 +2,4 @@
 
 ## 5.1.0.7
 
-- Install the standalone optuna-matlab add-on after uninstalling the previous add-on. The MATLAB API uses the `optuna.*` namespace.
+- Install the standalone optuna-matlab add-on after uninstalling the previous add-on. The independent Windows add-on uses the `optuna.*` namespace and includes a CPU-only MEX.

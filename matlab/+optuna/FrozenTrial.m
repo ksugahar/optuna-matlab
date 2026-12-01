@@ -1,5 +1,5 @@
 classdef FrozenTrial < optuna.BaseTrial
-    %FROZENTRIAL Finished-trial snapshot matching the Optuna 5.0 subset.
+    %FROZENTRIAL Finished-trial snapshot matching the the pinned Optuna release subset.
 
     properties (SetAccess=private)
         Number (1,1) double = -1

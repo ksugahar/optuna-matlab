@@ -1221,6 +1221,8 @@ OptunaJointEstimator OptunaParseJointEstimator(const mxArray* value,
                                                 bool categorical) {
     OptunaJointEstimator result;
     result.categorical = categorical;
+    if (value == nullptr)
+        BadArgument("joint TPE estimator cell is unset");
     result.weights = RealVector(OptunaRequiredField(value, "weights"), "weights");
     if (result.weights.empty())
         BadArgument("joint TPE estimator weights must not be empty");
@@ -2208,14 +2210,13 @@ void OptunaRandomStateCommand(const std::string& command, int nlhs,
 void ApiInfo(int nlhs, mxArray* plhs[], int nrhs) {
     CheckArity(nrhs, 1, nlhs, 1, "info = optuna_mex('api.info')");
     const char* fields[] = {
-        "api_version", "backend", "command_count", "handle_count", "build_route", "taskmanager",
+        "api_version", "backend", "command_count", "handle_count", "build_route",
         "host_operations", "execution", "host_parallel_runtime", "cpu_density_calls",
         "cpu_selection_calls", "cpu_parallel_density_calls", "cpu_max_density_threads",
         "cpu_preparation_calls", "cpu_cached_normalizer_values"
     };
     plhs[0] = mxCreateStructMatrix(1, 1, sizeof(fields) / sizeof(fields[0]), fields);
     mxSetField(plhs[0], 0, "build_route", mxCreateString("host-cxx-shared-library"));
-    mxSetField(plhs[0], 0, "taskmanager", mxCreateLogicalScalar(false));
     mxSetField(plhs[0], 0, "host_operations", mxCreateString("Management, ordered RNG, candidate generation, density evaluation/selection, Pareto and Sobol"));
     mxSetField(plhs[0], 0, "api_version", mxCreateDoubleScalar(1.0));
     mxSetField(plhs[0], 0, "backend", mxCreateString("optuna_mex"));

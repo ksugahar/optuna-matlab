@@ -1,7 +1,7 @@
 # MATLAB Optuna component
 
-This directory is installed by the `optuna-matlab` distribution and is the path
-to add in MATLAB.
+Install the `optuna-matlab` add-on to make the MATLAB API available.
+For a source checkout, add its `matlab/` directory to the path.
 
 ```matlab
 addpath("<this-directory>")
@@ -11,15 +11,16 @@ assert(status.gateway == "optuna_mex")
 
 The package contains a separately compiled 21-command MEX gateway. It has no
 external solver or Python binary dependency. Missing or
-incompatible native gateways fail loudly and never redirect through
-`optuna_mex`.
+incompatible native gateways raise an error.
 
-Use the package Python-first CPU kernel archive and plain MEX link described
+Use the CPU kernel archive and plain MEX link described
 in NATIVE_BUILD.md. TPE density, candidate scoring and maximum selection run in
 the shared C++/OpenMP kernels; random consumption, candidate generation and
 study management execute in ordered host code. No GPU, Parallel Computing
-Toolbox or Python runtime is required, and the gateway rejects a MEX whose
-build route is not `host-cxx-shared-library`.
+Toolbox is required for the native gateway. Random, TPE, CMA-ES, NSGA-II/III,
+unscrambled QMC and native pruners run without Python. GP, scrambled QMC,
+importance, storage bridges and upstream visualization use Python 3.12
+with pinned Optuna and their feature dependencies.
 
 `optuna.SimulinkRunner` is part of this standalone distribution. It uses
 `Simulink.SimulationInput` and the public `sim`/`parsim` APIs without loading
@@ -32,14 +33,10 @@ QMC are rejected, also when restored from a saved study; their batch APIs remain
 available. Neither an unscrambled sequence nor a different GP algorithm is
 silently substituted. Objective callbacks must also respect the step-time rule.
 
-The checked upstream Optuna public inventory contains all 812 inventoried symbols
-and public class members. Of these, 749 are mapped from executable upstream
-oracle evidence and 63 wider Python-language/replaced/bridged entries are
-explicit assertions. The required shared MATLAB scope is 401/401
-evidence-mapped with no asserted required entry.
-See `optuna_upstream_compatibility.json` and `optuna_api_coverage.json` for
-the exact machine-readable boundary. The pinned Optuna release is the common algorithmic
-source of truth, while native MATLAB/MEX vectorization may execute that
+See the [compatibility coverage in the README](README.md) and the machine-readable
+`optuna_api_coverage.json` ledger. Comparisons use stored fixtures generated
+from pinned Optuna and live same-process Python for selected GP, constraint
+and termination cases. The pinned Optuna release is the algorithmic reference, while native MATLAB/MEX vectorization may execute that
 algorithm without Python. Unified `TPESampler` owns both scalar and
 multi-objective TPE, and removed 4.x public APIs are not exposed. This is a
 MATLAB API, not a Python binary drop-in.
@@ -61,7 +58,7 @@ optuna.simulink.buildOptunaTeachingModel(Exercise="pareto")
 optuna.simulink.buildOptunaTeachingModel(Exercise="reliability")
 ```
 
-See `OPTUNA_SIMULINK_validation host.md` for the student worksheet.
+See the [student worksheet](OPTUNA_SIMULINK_LAB.md).
 
 The teaching model uses `buildOptunaStudyBlock`, a masked two-input/five-output
 facade over the stable advanced runtime. Four scalar outputs cover the common
@@ -72,10 +69,7 @@ total budget to resume the same experiment. Variable-length histories and
 Pareto points stay in normalized HDF5-stored tables, so `reviewOptunaStudy` and
 `applyOptunaTrial` expose full saved results without adding signal lines.
 
-Release performance is measured on development/build host from raw JSON under
-`validation_test/optimization`, not inferred from unit-test timing. The 5.0
-release gate requires the paired `optuna50` benchmark outputs; older results
-remain historical evidence only.
+Performance measurements are recorded separately under `validation_test/optimization`.
 
 Native execution covers unified scalar/multi-objective TPE, automatic
 multivariate selection, concurrent-RUNNING constant liar, named constraints,

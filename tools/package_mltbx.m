@@ -49,7 +49,8 @@ options.ToolboxVersion = version;
 options.AuthorName = "optuna-matlab contributors";
 options.Summary = "Unofficial MATLAB/Simulink port of Optuna (developed by Preferred Networks, Inc.)";
 options.Description = options.Summary + ". Tested against the pinned upstream release. " + ...
-    "CPU only; Windows x64; no Python runtime required.";
+    "Windows x64; native Random/TPE/CMA-ES/NSGA-II/III, unscrambled QMC and pruners run without Python. " + ...
+    "GP, scrambled QMC, importance, storage bridges and upstream visualization use Python 3.12 with pinned Optuna.";
 options.MinimumMatlabRelease = "R2026a";
 options.SupportedPlatforms = struct("Win64", true, "Glnxa64", false, ...
     "Mac", false, "MatlabOnline", false);

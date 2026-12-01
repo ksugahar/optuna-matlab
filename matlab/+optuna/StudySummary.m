@@ -1,5 +1,5 @@
 classdef StudySummary
-    %STUDYSUMMARY Optuna 5.0 study metadata and aggregate results.
+    %STUDYSUMMARY the pinned Optuna release study metadata and aggregate results.
 
     properties (SetAccess=private)
         study_name (1,1) string = ""

@@ -40,8 +40,7 @@ assignin(workspace, "optuna_teaching_exercise", options.Exercise);
 assignin(workspace, "x", initialValue);
 storagePath = options.StoragePath;
 if strlength(storagePath) == 0
-    storagePath = "C:\temp\" + modelName + "_" + ...
-        options.Exercise + ".h5";
+    storagePath = fullfile(tempdir, modelName + "_" + options.Exercise + ".h5");
 end
 
 blockPath = optuna.simulink.buildOptunaStudyBlock(modelName, ...
@@ -53,6 +52,11 @@ blockPath = optuna.simulink.buildOptunaStudyBlock(modelName, ...
     ParameterSpec=parameterExpression, ...
     ModelName=modelName, LiveVisualization=false, Save=false);
 set_param(blockPath, "Position", [300 120 560 300]);
+if strlength(options.StoragePath) == 0
+    % Evaluate on the machine that opens the model.
+    expression = "fullfile(tempdir, '" + modelName + "_" + options.Exercise + ".h5')";
+    set_param(blockPath, "storage_path", expression);
+end
 
 inputNames = ["Start","Cancel"];
 inputValues = ["1","0"];

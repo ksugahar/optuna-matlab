@@ -1,5 +1,5 @@
 function trial = create_trial(options)
-%CREATE_TRIAL Snake-case Optuna 5.0 alias for optuna.createTrial.
+%CREATE_TRIAL Snake-case the pinned Optuna release alias for optuna.createTrial.
 arguments
     options.state = "COMPLETE"
     options.value double = NaN

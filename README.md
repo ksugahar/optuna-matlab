@@ -11,7 +11,9 @@ optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 first-maximum selection in double precision, linked into the plain MATLAB MEX
 gateway `optuna_mex`. The release is one Windows x64 MATLAB add-on
 (`.mltbx`) on the GitHub Release; it carries the MATLAB/Simulink tree and that
-MEX and needs no Python. No CUDA runtime, GPU code path or device selection exists,
+MEX. Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native
+pruners run without Python. GP, scrambled QMC, importance, storage bridges
+and upstream visualization use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
 
@@ -65,15 +67,16 @@ add-on; timings are diagnostic and never gate.
 Use the same TPE from MATLAB or the included masked Simulink
 study block and `SimulinkRunner`. Simulink is optional for MATLAB-only use.
 
-Use the Python-first package build described in [NATIVE_BUILD.md](NATIVE_BUILD.md).
+Use the CPU kernel build described in [NATIVE_BUILD.md](NATIVE_BUILD.md).
 The focused MATLAB acceptance covers upstream density/selection checks, exact
 random consumption and the CPU call counters. This is correctness evidence;
-formal speed comparisons use an idle validation host.
+formal speed comparisons use an idle machine.
 
 `optuna-matlab` is an independent, separately distributed MATLAB optimization
 component from the standalone optuna-matlab repository. It installs the `optuna` MATLAB
 namespace, the 21-command `optuna_mex`, and checked compatibility contracts
-whose behavioral oracle is the pinned Optuna release. Its checked public inventory contains
+that use stored fixtures generated from pinned Optuna and live same-process
+comparisons for selected GP, constraint and termination cases. Its checked public inventory contains
 812 present entries: 108 are oracle-verified in the checked coverage ledger
 and 704 remain assertion-mapped. All 401 required entries are present;
 79 have recorded oracle mappings and 322 still require that evidence.
@@ -84,7 +87,7 @@ uses only its own standalone native library.
 The pinned Optuna release is also the algorithmic source of truth: native MATLAB and MEX
 paths preserve its equations, transforms, state updates, boundary handling,
 defaults, extension points, and seeded random-consumption order. The active
-implementation uses the 5.0 design directly; removed 4.x APIs and state shims
+implementation follows the pinned upstream design; removed 4.x APIs and state shims
 are not kept. MATLAB vectorization, parallel trial
 scheduling, table/HDF5 persistence, and Simulink telemetry are performance and
 workflow extensions around that common algorithm rather than alternative
@@ -98,7 +101,6 @@ matlab.addons.install("optuna-matlab-<version>.mltbx");
 status = optuna.nativeStatus();
 ```
 
-PyPI publication has ended, and CI no longer builds a wheel.
 Optional upstream Python features run through upstream Optuna:
 
 ```powershell
@@ -215,7 +217,7 @@ CI builds and verifies a distinct `optuna-matlab-mltbx` artifact. A
 rechecking its tag, version, API inventory, MEX inventory, and dependency
 boundary, including the bundled third-party notice. The verifier requires the
 add-on payload to be exactly the tagged `matlab/` tree, byte for byte, plus the
-built MEX, its native receipt, `upstream.json`, LICENSE and NOTICE. The MEX must
+built MEX, its native receipt, `upstream.json`, LICENSE, NOTICE and THIRD_PARTY_NOTICES.md. The MEX must
 be a Windows x64 image that names no CUDA runtime, and no solver or CUDA library
 may ship. Matching version and file counts alone are not sufficient. CI runs
 the same content checks on the freshly packaged add-on.
@@ -226,7 +228,7 @@ For a release, dispatch `optuna-matlab.yml` on `main`. Its Windows runner must
 have the build toolchain and MATLAB. The run builds the MEX once, runs the
 stored-oracle CPU kernel check and the upstream TPE selection check, and
 packages the `.mltbx` from that build. The installed add-on E2E job then
-installs that exact add-on on the validation host and runs the native CPU
+installs that exact add-on on the Windows MATLAB runner and runs the native CPU
 parity, TPE selection, HDF5 storage and standalone Simulink checks against the
 installed tree. Record the CI run ID and the reviewed
 `.mltbx` SHA-256 before tagging the matching commit as
@@ -255,10 +257,10 @@ require separate measurements.
 
 ## TPE estimator contract
 
-Optuna 5 unified TPESampler owns both objective modes. Use shared weighted Parzen mixtures, hypervolume-contribution below weights, explicit prior, below-mixture sampling and log l(x)-log g(x) selection. Never restore scalar-bandwidth KDE or legacy MOTPE fallback. Joint sampling follows upstream bandwidth and RNG oracles; conditional/changed distributions outside the intersection sample independently.
+Optuna 5 unified TPESampler owns both objective modes. Use shared weighted Parzen mixtures, hypervolume-contribution below weights, explicit prior, below-mixture sampling and log l(x)-log g(x) selection.  Joint sampling follows upstream bandwidth and RNG oracles; conditional/changed distributions outside the intersection sample independently.
 
 
-Owner-authored code is licensed under Apache-2.0 from the next releases.
+Owner-authored code is licensed under Apache-2.0 for this release.
 See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md. Third-party code and assets
 retain their original licenses; previously published artifacts are unchanged.
 

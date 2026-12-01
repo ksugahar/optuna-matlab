@@ -1,5 +1,5 @@
 classdef Study < handle
-    %STUDY Table-backed implementation of the verified Optuna 5.0 surface.
+    %STUDY Table-backed implementation of the verified the pinned Optuna release surface.
 
     properties (SetAccess=private)
         Name (1,1) string
@@ -139,7 +139,7 @@ classdef Study < handle
             obj.Sampler = options.Sampler;
             obj.Pruner = options.Pruner;
             if isempty(obj.Sampler)
-                % Optuna 5.0 selects TPESampler for both single- and
+                % the pinned Optuna release selects TPESampler for both single- and
                 % multi-objective studies. TPESampler resolves its automatic
                 % multivariate mode from the number of objectives.
                 obj.Sampler = optuna.TPESampler(NStartupTrials=10);
@@ -1335,8 +1335,7 @@ classdef Study < handle
             try
                 identifier = string(java.util.UUID.randomUUID());
             catch
-                temporary = string(tempname("C:\temp"));
-                identifier = extractAfter(temporary, "C:\temp\");
+                [~, identifier] = fileparts(string(tempname(tempdir)));
             end
             name = "no-name-" + identifier;
         end

@@ -1,5 +1,5 @@
 classdef PedAnovaImportanceEvaluator < optuna.BaseImportanceEvaluator
-    %PEDANOVAIMPORTANCEEVALUATOR Optuna 5.0 PED-ANOVA evaluator.
+    %PEDANOVAIMPORTANCEEVALUATOR the pinned Optuna release PED-ANOVA evaluator.
 
     properties (SetAccess=private)
         TargetQuantile (1,1) double = 0.1

@@ -1,6 +1,6 @@
 classdef NSGAIISampler < optuna.BaseGASampler
     %NSGAIISAMPLER Optuna-compatible generational constrained NSGA-II.
-    %   The default is UniformCrossover. All Optuna 5.0 built-in numerical
+    %   The default is UniformCrossover. All the pinned Optuna release built-in numerical
     %   crossovers are available under optuna.nsgaii. Categorical
     %   parameters always use uniform crossover. By default mutated/dynamic
     %   parameters use the seeded independent random fallback; an Optuna 5

@@ -1,5 +1,5 @@
 classdef RDBStorage < optuna.BaseStorage
-    %RDBSTORAGE Optuna 5.0 relational storage through its Python backend.
+    %RDBSTORAGE the pinned Optuna release relational storage through its Python backend.
     %   SQLAlchemy schema ownership remains with pinned Optuna. The
     %   MATLAB class converts only documented storage values and snapshots;
     %   it never substitutes HDF5 file storage for a relational database.

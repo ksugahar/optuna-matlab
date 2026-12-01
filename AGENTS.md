@@ -7,8 +7,7 @@ using matlab_add_mex. Do not add a Python extension, CUDA sources, GPU entry
 points, execution-mode switches or a CUDA runtime dependency, and do not keep
 a retired build route as a fallback.
 
-The MEX adapter must not include or link NGSolve TaskManager. Verify that the
-MEX names no CUDA library and passes the stored upstream oracles in MATLAB
+Verify that the MEX names no CUDA library and passes the stored upstream oracles in MATLAB
 before qualification.
 
 Preserve pinned upstream Optuna equations, ordered RNG consumption,

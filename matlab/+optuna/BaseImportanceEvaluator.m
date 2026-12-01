@@ -1,5 +1,5 @@
 classdef (Abstract) BaseImportanceEvaluator
-    %BASEIMPORTANCEEVALUATOR Public Optuna 5.0 importance interface.
+    %BASEIMPORTANCEEVALUATOR Public the pinned Optuna release importance interface.
 
     methods (Abstract)
         result=evaluate(obj,study,params,options)

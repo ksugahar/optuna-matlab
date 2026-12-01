@@ -1,7 +1,7 @@
 classdef TPESampler < optuna.BaseSampler
     %TPESAMPLER Optuna-style tree-structured Parzen estimator sampler.
     %   The default settings and univariate Parzen construction follow the
-    %   Optuna 5.0 TPESampler: ten random startup trials, a ten-percent good
+    %   the pinned Optuna release TPESampler: ten random startup trials, a ten-percent good
     %   set capped at 25 trials, 24 expected-improvement candidates,
     %   observation-specific truncated-normal kernels, history weights,
     %   an explicit prior, and magic clipping.
@@ -512,7 +512,7 @@ classdef TPESampler < optuna.BaseSampler
             elseif obj.Group
                 result=true;
             else
-                % Optuna 5.0's automatic default is multivariate for a
+                % the pinned Optuna release's automatic default is multivariate for a
                 % single objective and independent for multiple objectives.
                 result=isscalar(study.Directions);
             end
