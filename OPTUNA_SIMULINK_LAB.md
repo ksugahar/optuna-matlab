@@ -25,8 +25,14 @@ size never changes model topology.
 ## 1. Open the known-optimum exercise
 
 ```matlab
-addpath("matlab")
-optuna.simulink.buildOptunaTeachingModel(Exercise="quadratic")
+% For a source checkout, first add the absolute path to its matlab folder.
+workFolder = tempname;
+mkdir(workFolder)
+cd(workFolder)
+studyFile = fullfile(workFolder,"quadratic.h5");
+optuna.simulink.buildOptunaTeachingModel(Exercise="quadratic", ...
+    OutputPath=fullfile(workFolder,"optuna_teaching.slx"), ...
+    StoragePath=studyFile)
 open_system("optuna_teaching")
 ```
 
@@ -59,9 +65,20 @@ and use a new file only if that combination is the experiment being tested.
 For a one-factor comparison, keep every other field unchanged.
 
 To add trials to the same experiment, keep its HDF5 file and configuration,
-increase **Total trial budget**, and run again. The completed history is
-preserved and only the additional trials execute. Neither operation changes a
-signal line.
+increase **Total trial budget**, and allow enough simulation time for the
+additional trials. The quadratic exercise runs one trial per 0.1-second step.
+For example, after completing the initial 12 trials, extend the same study to
+30 trials and allow 2.0 seconds for the 18 additional trials plus two steps.
+
+```matlab
+set_param("optuna_teaching/Optuna Study", "num_trials", "30")
+set_param("optuna_teaching", "StopTime", "2.0")
+sim("optuna_teaching")
+review = optuna.simulink.reviewOptunaStudy("optuna_teaching/Optuna Study");
+assert(height(review.trials) == 30)
+```
+
+The completed history is preserved and only the additional trials execute.
 
 An empty seed draws fresh private entropy for a new study, matching upstream
 `seed=None`. The resolved seed and sampler state are stored in the HDF5 study;

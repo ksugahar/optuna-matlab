@@ -228,6 +228,23 @@ be a Windows x64 image that names no CUDA runtime, and no solver or CUDA library
 may ship. Matching version and file counts alone are not sufficient. CI runs
 the same content checks on the freshly packaged add-on.
 
+### Getting started
+
+Open the [Getting Started live script](matlab/doc/GettingStarted.mlx) from the
+installed add-on. MATLAB runs the function tuning and Pareto examples directly.
+The block example additionally uses Simulink.
+
+```matlab
+study = optuna_tune_function();
+front = optuna_pareto_example();
+trialCount = optuna_tune_simulink();
+```
+
+The add-on supports Windows x64 with MATLAB R2026a or later. Linux, macOS and
+MATLAB Online are outside the supported platform scope.
+
+![TPE optimization history and NSGA-II Pareto front](matlab/doc/toolbox-preview.png)
+
 ### Release qualification
 
 For a release, dispatch `optuna-matlab.yml` on `main`. Its Windows runner must
