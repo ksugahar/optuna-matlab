@@ -243,7 +243,10 @@ trialCount = optuna_tune_simulink();
 The add-on supports Windows x64 with MATLAB R2026a or later. Linux, macOS and
 MATLAB Online are outside the supported platform scope.
 
-![TPE optimization history and NSGA-II Pareto front](matlab/doc/toolbox-preview.png)
+![TPE and random search on Rosenbrock and the NSGA-II front on ZDT1](matlab/doc/toolbox-preview.png)
+
+The Rosenbrock curves show the median best-so-far objective over five seeds.
+The ZDT1 panel shows one NSGA-II run and the analytical front.
 
 ### Release qualification
 

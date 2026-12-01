@@ -19,7 +19,8 @@ fprintf("Best TPE objective: %.6f\n",best.value);
 history = study.trials_dataframe();
 figure(Theme="light",Color="white",Position=[100 100 900 360]);
 tiledlayout(1,2,Padding="compact",TileSpacing="compact");
-nexttile
+ax = nexttile;
+ax.FontName = "Arial";
 plot(history.number,cummin(history.value),"-o",LineWidth=1.6,Color="#136D82");
 xlabel("Trial"); ylabel("Best objective"); title("TPE optimization history"); grid on
 
@@ -36,7 +37,8 @@ pareto = optuna.create_study(directions=["minimize","minimize"], ...
 pareto.optimize(@twoObjectives,24);
 front = pareto.best_trials();
 values = reshape([front.Values],2,[]).';
-nexttile
+ax = nexttile;
+ax.FontName = "Arial";
 scatter(values(:,1),values(:,2),40,"filled",MarkerFaceColor="#136D82");
 xlabel("First objective"); ylabel("Second objective"); title("NSGA-II Pareto front"); grid on
 
