@@ -76,6 +76,11 @@ else
     disp("Install Simulink to run the block example.")
 end
 
+%% See the Simulink study results
+% Seeded TPE example run with seed 20260829 and 12 trials.
+%
+% <<simulink-block-results.png>>
+
 %% Python-backed features
 % Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native pruners
 % run without Python. GP, scrambled QMC, upstream importance, storage

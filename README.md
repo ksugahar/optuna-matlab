@@ -12,6 +12,10 @@ Python users can use upstream Optuna directly.
 
 For agent-assisted examples, use the optional [optuna-matlab skill](skills/optuna-matlab/SKILL.md) with the official MathWorks MATLAB MCP.
 
+![Optuna Study block and Study Dashboard showing the optimization results](matlab/doc/simulink-block-results.png)
+
+Seeded TPE example run with seed 20260829 and 12 trials.
+
 ## Install and run
 
 Download the Windows x64 `.mltbx` from [GitHub Releases](https://github.com/ksugahar/optuna-matlab/releases) and open it in MATLAB R2026a or later.
