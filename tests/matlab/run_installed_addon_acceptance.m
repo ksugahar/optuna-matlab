@@ -145,6 +145,8 @@ assert(simulink.ok && string(simulink.native.execution) == "matlab-mex-shared-cp
     string(simulink.native.build_route) == "host-cxx-shared-library", ...
     fail, "The installed add-on Simulink test did not pass.");
 
+docs = runInstalledDocs(matlabPath, checkout);
+
 uninstallOwn(state, target, expectedIdentifier);
 remaining = installedCores(root);
 assert(isequal(sort(remaining.identifier), sort(existing.identifier)), fail, ...
@@ -163,7 +165,7 @@ result = struct("schema", "optuna.installed-addon-acceptance.v2", ...
     "identifier", expectedIdentifier, "version", expectedVersion, ...
     "source_sha", expectedSourceSha, "mex_sha256", mexSha256, ...
     "native_passed", native.passed, "native_failed", native.failed, ...
-    "simulink", simulink, "removed_paths", removed, "isolated_scope", true, ...
+    "simulink", simulink, "documentation", docs, "removed_paths", removed, "isolated_scope", true, ...
     "account_registry_unchanged", true, "uninstalled", true, ...
     "account_folder", accountFolder, "account_folder_setting_empty", strlength(accountSetting) == 0, ...
     "account_folder_exists", accountExists, "isolated_profile", options.IsolatedProfile);
@@ -172,6 +174,42 @@ assert(fileId >= 0, fail, "Cannot write the evidence file.");
 closeFile = onCleanup(@()fclose(fileId));
 fprintf(fileId, "%s\n", jsonencode(result, PrettyPrint=true));
 
+end
+
+function result = runInstalledDocs(matlabPath, checkout)
+originalPath = path;
+originalFolder = pwd;
+cleanup = onCleanup(@()restoreDocumentationScope(originalPath, originalFolder));
+for entry = split(string(originalPath), pathsep).'
+    if strlength(entry) > 0 && (canonical(entry) == canonical(checkout) || isInside(entry, checkout))
+        rmpath(entry);
+    end
+end
+cd(matlabPath);
+guide = fullfile(matlabPath, "doc", "GettingStarted.mlx");
+assert(isfile(guide), "optuna:AddonAcceptance", "Getting Started guide is missing.");
+run(guide);
+examples = dir(fullfile(matlabPath, "examples", "optuna_*.m"));
+assert(numel(examples) == 3, "optuna:AddonAcceptance", "Expected three installed examples.");
+seconds = zeros(1,numel(examples));
+for index = 1:numel(examples)
+    [~, name] = fileparts(examples(index).name);
+    file = fullfile(examples(index).folder, examples(index).name);
+    assert(canonical(which(name)) == canonical(file), "optuna:AddonAcceptance", ...
+        "Example %s is not loaded from the installed add-on.", name);
+    start = tic;
+    feval(name);
+    seconds(index) = toc(start);
+    assert(seconds(index) < 60, "optuna:AddonAcceptance", "Example %s took %.1f seconds.", ...
+        name, seconds(index));
+end
+result = struct("getting_started", true, "examples", {string({examples.name})}, ...
+    "example_seconds", seconds);
+end
+
+function restoreDocumentationScope(originalPath, originalFolder)
+cd(originalFolder);
+path(originalPath);
 end
 
 function uninstallOwn(state, target, identifier)

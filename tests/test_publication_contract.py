@@ -39,7 +39,9 @@ def pe_x64(body=b"synthetic mex", machine=0x8664):
 MEX = pe_x64()
 MATLAB_FILES = {"+optuna/+internal/addonIdentifier.m":
                 f'function value = addonIdentifier()\nvalue = "{IDENTIFIER}";\nend\n'.encode(),
-                "+optuna/Study.m": b"classdef Study\nend\n"}
+                "+optuna/Study.m": b"classdef Study\nend\n",
+                "doc/GettingStarted.mlx": b"synthetic live script",
+                "doc/toolbox-preview.png": b"synthetic preview"}
 SOURCE_FILES = {"LICENSE": b"synthetic license\n", "NOTICE": b"synthetic notice\n",
                 "THIRD_PARTY_NOTICES.md": b"synthetic third-party notices\n",
                 "upstream.json": b'{"optuna": "0.5.0"}\n'}

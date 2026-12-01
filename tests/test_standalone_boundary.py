@@ -15,7 +15,7 @@ def test_tracked_addon_and_workflows_are_consumer_independent():
     for relative in filter(None, files):
         path = repo / relative
         payloads = [(relative, path.read_bytes())]
-        if path.suffix == ".slx":
+        if path.suffix in {".slx", ".mlx"}:
             with ZipFile(path) as archive:
                 payloads.extend((f"{relative}:{name}", archive.read(name))
                                 for name in archive.namelist() if name.endswith(".xml"))

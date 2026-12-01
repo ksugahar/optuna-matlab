@@ -54,7 +54,11 @@ options.Description = options.Summary + ". Tested against the pinned upstream re
 options.MinimumMatlabRelease = "R2026a";
 options.SupportedPlatforms = struct("Win64", true, "Glnxa64", false, ...
     "Mac", false, "MatlabOnline", false);
-options.ToolboxMatlabPath = stage;
+options.ToolboxGettingStartedGuide = fullfile(stage, "doc", "GettingStarted.mlx");
+options.ToolboxImageFile = fullfile(stage, "doc", "toolbox-preview.png");
+assert(isfile(options.ToolboxGettingStartedGuide) && isfile(options.ToolboxImageFile), ...
+    "optuna:PackageDocumentation", "The Getting Started guide and toolbox image are required.");
+options.ToolboxMatlabPath = [stage, fullfile(stage, "examples")];
 options.OutputFile = outputFile;
 matlab.addons.toolbox.packageToolbox(options);
 assert(isfile(outputFile), "optuna:PackageOutput", "Packaging produced no file.");

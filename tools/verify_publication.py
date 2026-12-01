@@ -266,7 +266,8 @@ def xml_text(root, tag):
 
 REQUIRED_MEMBERS = ("metadata/coreProperties.xml", "metadata/addonProperties.xml",
                     "metadata/systemRequirements.xml", "fsroot/optuna_native_build.json",
-                    "fsroot/optuna_mex.mexw64", *SOURCE_MEMBERS)
+                    "fsroot/optuna_mex.mexw64", "fsroot/doc/GettingStarted.mlx",
+                    "fsroot/doc/toolbox-preview.png", *SOURCE_MEMBERS)
 WINDOWS_ONLY = (("win", "true"), ("linux", "false"), ("mac", "false"), ("MATLABOnline", "false"))
 
 
