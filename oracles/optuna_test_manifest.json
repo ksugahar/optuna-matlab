@@ -162,6 +162,13 @@
       "test": "testMultiObjectiveMetricAndParetoContract"
     },
     {
+      "classification": "matlab-integration",
+      "file": "test_optuna_native_cpu.m",
+      "oracle": null,
+      "scope": "plain MEX shared CPU kernel boundary, validation and repeated use",
+      "test": "testJointTpeRejectsUnsetEstimatorCells"
+    },
+    {
       "classification": "upstream-python",
       "file": "test_optuna_native_cpu.m",
       "oracle": "optuna_density_oracle.json",

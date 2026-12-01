@@ -101,6 +101,8 @@ end
 
 function testNativeBuildBoundary(testCase)
 info=optuna_mex('api.info');
+nativeStatus=optuna.nativeStatus();
+verifyEqual(testCase,nativeStatus.gateway,"optuna_mex");
 verifyEqual(testCase,string(info.build_route),"host-cxx-shared-library");
 verifyEqual(testCase,string(info.execution),"matlab-mex-shared-cpu");
 commands=string(optuna_mex('api.commands'));

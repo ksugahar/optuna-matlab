@@ -26,7 +26,7 @@
     },
     "test_manifest": {
       "path": "oracles/optuna_test_manifest.json",
-      "sha256": "84a4df51caf82922ac7b3d439050d4f0ec08ba6ac255ec82cfe428a3de7b1c0c"
+      "sha256": "c17188eac2568a16211054f8bcf6a4acab8240e64eddc2576a5ee0c283d6e62f"
     },
     "tpe_oracle": {
       "path": "oracles/optuna_tpe_oracle.json",
