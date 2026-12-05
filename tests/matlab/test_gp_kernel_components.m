@@ -1,4 +1,4 @@
-function tests = test_optuna_gp_kernel_components
+function tests = test_gp_kernel_components
 tests = functiontests(localfunctions);
 end
 
@@ -9,7 +9,7 @@ kernels = {optuna.gp.Matern52Kernel(),optuna.gp.Matern32Kernel(), ...
 theta = [0.2; -0.2; 0.3];
 for index = 1:numel(kernels)
     kernel = kernels{index}.configure([false true]);
-    actual = kernel.gradient(x,x,theta);
+    actual = kernel.gradient(x,theta);
     for parameter = 1:numel(theta)
         delta = zeros(size(theta));
         delta(parameter) = 1e-5;

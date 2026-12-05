@@ -45,6 +45,8 @@ assert(height(singleTrials)==6 && height(multiTrials)==6);
 pythonAfter = pyenv;
 assert(string(pythonAfter.Status)=="NotLoaded" && ...
     isequal(pythonBefore.Executable,pythonAfter.Executable));
+delete(gpSingle);
+delete(gpMulti);
 clear gpSingle singleTrials gpMulti multiTrials
 clear study trials
 clear optuna_mex

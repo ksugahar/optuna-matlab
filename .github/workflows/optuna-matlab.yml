@@ -121,6 +121,10 @@ jobs:
           command: >-
             addpath(fullfile(pwd,'validation_test'));
             run_linux_mex_oracles(pwd,fullfile(pwd,'build-optuna-native'),getenv('OPTUNA_CI_PYTHON'));
+            gpTests=fullfile(pwd,'tests','matlab');
+            gpResults=runtests(fullfile(gpTests,{'test_gp_kernel_components.m','test_gp_live_upstream.m'}));
+            assertSuccess(gpResults);
+            assert(~any([gpResults.Incomplete]));
 
       - name: Record the qualified MEX hash
         id: mex
@@ -222,6 +226,10 @@ jobs:
           command: >-
             addpath(fullfile(pwd,'validation_test'));
             run_linux_mex_oracles(pwd,fullfile(pwd,'build-optuna-linux'),getenv('OPTUNA_CI_PYTHON'));
+            gpTests=fullfile(pwd,'tests','matlab');
+            gpResults=runtests(fullfile(gpTests,{'test_gp_kernel_components.m','test_gp_live_upstream.m'}));
+            assertSuccess(gpResults);
+            assert(~any([gpResults.Incomplete]));
 
       - name: Diagnose PED-ANOVA in pinned upstream Python
         if: failure() && steps.matlab-validation.outcome == 'failure'

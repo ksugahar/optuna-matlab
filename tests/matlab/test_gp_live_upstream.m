@@ -1,4 +1,4 @@
-function tests = test_optuna_gp_live_upstream
+function tests = test_gp_live_upstream
 tests = functiontests(localfunctions);
 end
 
