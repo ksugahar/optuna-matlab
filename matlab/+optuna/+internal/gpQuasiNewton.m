@@ -12,23 +12,24 @@ for iteration = 1:maxIterations
         success = true;
         return
     end
-    free = ~((x==lo & gradient>0) | (x==hi & gradient<0));
-    direction = gradient;
-    direction(~free) = 0;
-    coefficients = zeros(1,size(steps,2));
-    for k = size(steps,2):-1:1
-        coefficients(k) = (steps(:,k)'*direction)/(changes(:,k)'*steps(:,k));
-        direction = direction-coefficients(k)*changes(:,k);
+    if any(isfinite(lo) | isfinite(hi))
+        direction=optuna.internal.gpBoundedDirection(x,gradient,lo,hi,steps,changes);
+    else
+        direction = gradient;
+        coefficients = zeros(1,size(steps,2));
+        for k = size(steps,2):-1:1
+            coefficients(k) = (steps(:,k)'*direction)/(changes(:,k)'*steps(:,k));
+            direction = direction-coefficients(k)*changes(:,k);
+        end
+        if ~isempty(steps)
+            direction = direction*(steps(:,end)'*changes(:,end))/(changes(:,end)'*changes(:,end));
+        end
+        for k = 1:size(steps,2)
+            beta = (changes(:,k)'*direction)/(changes(:,k)'*steps(:,k));
+            direction = direction+steps(:,k)*(coefficients(k)-beta);
+        end
+        direction = -direction;
     end
-    if ~isempty(steps)
-        direction = direction*(steps(:,end)'*changes(:,end))/(changes(:,end)'*changes(:,end));
-    end
-    for k = 1:size(steps,2)
-        beta = (changes(:,k)'*direction)/(changes(:,k)'*steps(:,k));
-        direction = direction+steps(:,k)*(coefficients(k)-beta);
-    end
-    direction = -direction;
-    direction(~free | (x==lo & direction<0) | (x==hi & direction>0)) = 0;
     if gradient'*direction >= 0
         direction = -projected;
     end

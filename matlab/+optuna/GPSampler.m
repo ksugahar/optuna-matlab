@@ -839,8 +839,8 @@ classdef GPSampler < optuna.BaseSampler
             for start=1:size(starts,1)
                 anchor=starts(start,:);
                 score=acquisition(anchor);
+                lastChanged=0;
                 for sweep=1:100
-                    discreteChanged=false;
                     if any(continuous)
                         loss=@(u)obj.acquisitionLoss(u,scales,anchor,continuous,acquisition);
                         u=anchor(continuous)'./scales;
@@ -848,20 +848,31 @@ classdef GPSampler < optuna.BaseSampler
                         proposal=anchor;
                         proposal(continuous)=(u.*scales)';
                         value=acquisition(proposal);
-                        if value>score, anchor=proposal; score=value; end
+                        if value>score
+                            anchor=proposal;
+                            score=value;
+                            lastChanged=0;
+                        end
                     end
+                    converged=false;
                     for axis=find(~continuous)
+                        if lastChanged==axis
+                            converged=true;
+                            break
+                        end
                         grid=grids{axis};
+                        grid=grid(grid~=anchor(axis));
+                        if isempty(grid), continue, end
                         proposals=repmat(anchor,numel(grid),1);
                         proposals(:,axis)=grid';
                         [value,row]=max(acquisition(proposals));
                         if value>score
                             anchor=proposals(row,:);
                             score=value;
-                            discreteChanged=true;
+                            lastChanged=axis;
                         end
                     end
-                    if ~discreteChanged, break, end
+                    if lastChanged==0 || converged, break, end
                 end
                 if score>best, point=anchor; best=score; end
             end
