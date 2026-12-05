@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: optuna-matlab-${{ github.ref }}
+  group: optuna-matlab-${{ github.ref }}${{ github.event_name == 'workflow_dispatch' && inputs.gp_validation && format('-gp-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
