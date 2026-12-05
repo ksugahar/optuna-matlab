@@ -1233,35 +1233,21 @@ verifyEqualWithPrecision(testCase,height(terminated.TrialTable), ...
 verifyEqualWithPrecision(testCase,terminated.TrialTable.Value,values');
 
 advanced=expected.advanced;
-% EMMR and the regret bound run on the upstream GP, whose last digits depend
-% on the host. Compare them with upstream computed live in this process.
-liveTerminator=liveUpstream("_terminator_contract");
-liveAdvanced=liveTerminator.advanced;
-advancedTrials=optuna.FrozenTrial.empty(0,1);
-for index=1:numel(advanced.x)
-    advancedTrials(index,1)=optuna.create_trial( ...
-        value=double(advanced.values(index)), ...
-        params=struct("x",double(advanced.x(index))), ...
-        distributions=struct( ...
-        "x",optuna.FloatDistribution(0,1)));
-end
+% The live T1 component suite evaluates these same fixture trials with
+% common GP hyperparameters and Sobol draws.
 lastwarn("");
-emmr=optuna.EMMREvaluator(min_n_trials=2,seed=101);
+optuna.EMMREvaluator(min_n_trials=2,seed=101);
 [~,warningId]=lastwarn;
 verifyEqualWithPrecision(testCase,string(warningId),"optuna:ExperimentalWarning");
 verifyEqualWithPrecision(testCase,string(advanced.results.emmr.warning), ...
     "ExperimentalWarning");
-verifyEqualWithPrecision(testCase,emmr.evaluate(advancedTrials,"minimize"), ...
-    double(liveAdvanced.results.emmr.value),AbsTol=0);
 lastwarn("");
-regret=optuna.RegretBoundEvaluator( ...
+optuna.RegretBoundEvaluator( ...
     min_n_trials=5,top_trials_ratio=0.8,seed=101);
 [~,warningId]=lastwarn;
 verifyEqualWithPrecision(testCase,string(warningId),"optuna:ExperimentalWarning");
 verifyEqualWithPrecision(testCase,string(advanced.results.regret_bound.warning), ...
     "ExperimentalWarning");
-verifyEqualWithPrecision(testCase,regret.evaluate(advancedTrials,"minimize"), ...
-    double(liveAdvanced.results.regret_bound.value),AbsTol=0);
 end
 
 function testArtifactPublicContractMatchesUpstream(testCase)

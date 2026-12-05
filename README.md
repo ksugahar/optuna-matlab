@@ -225,7 +225,7 @@ python -m pip install "optuna==<pinned version in upstream.json>"
 ```
 
 Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) when the optional upstream-python GP backend,
-scrambled-QMC, importance, advanced terminators, storage transports,
+storage transports,
 visualization, or lazy integration exports need the pinned upstream Python,
 SciPy, and PyTorch stack. Individual visualization and integration targets
 retain the same optional third-party dependencies as upstream Optuna.

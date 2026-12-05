@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      terminator_validation:
+        description: Run native terminator stop-index validation on Windows and Linux
+        type: boolean
+        default: false
       gp_validation:
         description: Run the native GP differential and benchmark suite
         type: boolean
@@ -122,6 +126,14 @@ jobs:
         uses: matlab-actions/run-command@v3
         with:
           command: addpath(fullfile(pwd,'validation_test')); run_importance_checks(fullfile(pwd,'build-optuna-native'));
+
+      - name: Generate live terminator component references
+        run: python validation_test/terminator_upstream.py components build-optuna-native/terminator-upstream.json
+
+      - name: Verify native terminator components
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath('validation_test'); run_terminator_checks("components","build-optuna-native/terminator-upstream.json","build-optuna-native/terminator-components.json");
 
       - name: Run the native and upstream-oracle MATLAB suites
         uses: matlab-actions/run-command@v3
@@ -242,6 +254,14 @@ jobs:
         uses: matlab-actions/run-command@v3
         with:
           command: addpath(fullfile(pwd,'validation_test')); run_importance_checks(fullfile(pwd,'build-optuna-linux'));
+
+      - name: Generate live terminator component references
+        run: python validation_test/terminator_upstream.py components build-optuna-linux/terminator-upstream.json
+
+      - name: Verify native terminator components
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath('validation_test'); run_terminator_checks("components","build-optuna-linux/terminator-upstream.json","build-optuna-linux/terminator-components.json");
 
       - name: Run the native and upstream-oracle MATLAB suites
         id: matlab-validation
@@ -564,3 +584,61 @@ jobs:
           path: |
             gp-upstream.json
             gp-benchmark.json
+
+  terminator-validation:
+    needs: [build-test-windows, build-test-linux]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.terminator_validation && github.ref == 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12.10'
+      - name: Install pinned terminator reference dependencies
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          import sys
+          pins = json.load(open("upstream.json", encoding="utf-8"))
+          oracle = pins["generation"]["upstream_oracle"]
+          pip = [sys.executable, "-m", "pip", "install"]
+          subprocess.run(pip + ["--index-url", "https://download.pytorch.org/whl/cpu",
+                                "torch==" + oracle["torch"].split("+")[0]], check=True)
+          subprocess.run(pip + ["optuna==" + pins["optuna"], "numpy==" + oracle["numpy"],
+                                "scipy==" + oracle["scipy"],
+                                "scikit-learn==" + oracle["scikit_learn"]], check=True)
+          PY
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2026a
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ matrix.os == 'windows-2022' && 'optuna-mex-windows-x64' || 'optuna-mex-linux-x64' }}
+          path: gp-native
+      - name: Stage the source-bound MEX
+        shell: pwsh
+        run: Copy-Item -Path gp-native/matlab/optuna_mex.mex* -Destination matlab
+      - name: Generate live stop-index references
+        run: python validation_test/terminator_upstream.py trajectories terminator-upstream.json
+      - name: Verify native stop indices
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath('validation_test'); run_terminator_checks("trajectories","terminator-upstream.json","terminator-trajectories.json");
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: terminator-validation-${{ matrix.os }}
+          path: |
+            terminator-upstream.json
+            terminator-trajectories.json

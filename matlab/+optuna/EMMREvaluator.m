@@ -2,7 +2,10 @@ classdef EMMREvaluator < optuna.BaseImprovementEvaluator
     %EMMREVALUATOR Expected minimum model regret from Optuna 5.
 
     properties (Access=private)
-        PythonEvaluator
+        Deterministic
+        Delta
+        MinNTrials
+        Stream
     end
 
     methods
@@ -16,32 +19,43 @@ classdef EMMREvaluator < optuna.BaseImprovementEvaluator
             end
             warning("optuna:ExperimentalWarning", ...
                 "EMMREvaluator is experimental (supported from Optuna 4.0.0).");
-            module=py.importlib.import_module("optuna.terminator");
-            evaluatorClass=py.builtins.getattr(module,"EMMREvaluator");
-            keyword={"deterministic_objective", ...
-                options.deterministic_objective,"delta",options.delta, ...
-                "min_n_trials",int64(options.min_n_trials)};
-            if ~isnan(options.seed)
-                keyword(end+1:end+2)={"seed",int64(options.seed)};
+            if options.min_n_trials<2 || ~isfinite(options.min_n_trials)
+                error("optuna:TerminatorTrials","min_n_trials must be a finite integer greater than one.");
             end
-            obj.PythonEvaluator=evaluatorClass(pyargs(keyword{:}));
+            obj.Deterministic=options.deterministic_objective;
+            obj.Delta=options.delta;
+            obj.MinNTrials=options.min_n_trials;
+            obj.Stream=optuna.internal.TerminatorGP.stream(options.seed);
         end
 
         function value=evaluate(obj,trials,study_direction)
-            [~,pythonTrials]=optuna.internal.toUpstreamStudy( ...
+            [x,y,distributions,categorical]=optuna.internal.TerminatorGP.observations( ...
                 trials,study_direction);
-            direction=obj.pythonDirection(study_direction);
-            value=double(obj.PythonEvaluator.evaluate( ...
-                pythonTrials,direction));
-        end
-    end
-
-    methods (Static, Access=private)
-        function direction=pythonDirection(value)
-            module=py.importlib.import_module("optuna.study");
-            directionClass=py.builtins.getattr(module,"StudyDirection");
-            name=upper(string(optuna.StudyDirection.from(value)));
-            direction=py.builtins.getattr(directionClass,char(name));
+            if numel(y)<obj.MinNTrials
+                value=realmax*0.1;
+                return
+            end
+            if isempty(distributions)
+                warning("optuna:TerminatorSearchSpace", ...
+                    "EMMREvaluator requires a nonempty intersection search space.");
+                value=realmax*0.1;
+                return
+            end
+            finite=y(isfinite(y));
+            if numel(finite)~=numel(y)
+                warning("optuna:TerminatorNonfinite","Clipping nonfinite values for GP fitting.");
+                if isempty(finite)
+                    y(:)=0;
+                else
+                    y=min(max(y,min(finite)),max(finite));
+                end
+            end
+            y=(y-mean(y))/max(realmin,std(y,1));
+            previous=optuna.internal.TerminatorGP.fit( ...
+                x(1:end-1,:),y(1:end-1),categorical,obj.Deterministic);
+            current=optuna.internal.TerminatorGP.fit(x,y,categorical,obj.Deterministic,previous);
+            samples=optuna.internal.TerminatorGP.samples(distributions,obj.Stream);
+            value=optuna.internal.TerminatorGP.emmr(x,y,previous,current,samples,obj.Delta);
         end
     end
 end

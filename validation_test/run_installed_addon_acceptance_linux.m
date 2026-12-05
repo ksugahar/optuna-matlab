@@ -59,6 +59,16 @@ for method = ["ped_anova","mdi","fanova"]
     assert(height(scores)==1 && scores.Importance==1);
 end
 delete(importanceStudy);
+terminatorStudy = optuna.Study(Sampler=optuna.RandomSampler(23),AutoSave=false);
+terminator = optuna.Terminator(ImprovementEvaluator=optuna.RegretBoundEvaluator( ...
+    min_n_trials=3,seed=23),ErrorEvaluator=optuna.StaticErrorEvaluator(10),MinNTrials=3);
+callback = optuna.TerminatorCallback(terminator);
+terminatorTrials = terminatorStudy.optimize(@(trial)trial.suggest_float("x",-1,1)^2, ...
+    6,Callbacks=callback.callback());
+assert(height(terminatorTrials)==3);
+emmr = optuna.EMMREvaluator(seed=23);
+assert(isfinite(emmr.evaluate(terminatorStudy.get_trials(),"minimize")));
+delete(terminatorStudy);
 pythonAfter = pyenv;
 assert(string(pythonAfter.Status)=="NotLoaded" && ...
     isequal(pythonBefore.Executable,pythonAfter.Executable));
@@ -74,7 +84,7 @@ assert(~any(string(after.Identifier) == id), 'The add-on is still installed.');
 receipt = struct(source_sha=string(build.source_sha), matlab=string(version), ...
     mltbx_sha256=string(getenv('EXPECTED_MLTBX_SHA256')), mex_sha256=string(build.mex_sha256), ...
     trials=4, gp_single_trials=6, gp_multi_trials=6, qmc_trials=qmcTrials, importance_evaluators=3, python_loaded=false, ...
-    oracle_tests=numel(results), uninstalled=true);
+    terminator_trials=height(terminatorTrials), oracle_tests=numel(results), uninstalled=true);
 writelines(string(jsonencode(receipt, PrettyPrint=true)), evidence);
 end
 
