@@ -94,3 +94,25 @@ end
 function deleteIfPresent(path)
 if isfile(path), delete(path); end
 end
+function testMixedTrace(testCase)
+% Diagnose the first relative proposal without imposing an exact-sequence gate.
+sampler=optuna.GPSampler(Seed=0,NStartupTrials=10);
+study=optuna.Study(Sampler=sampler,AutoSave=false);
+trace=zeros(12,4);
+fits=cell(12,1);
+choices=["a","b","c"];
+for row=1:12
+    trial=study.ask();
+    x=trial.suggest_float("x1",0,1);
+    mesh=trial.suggest_int("x2",0,4);
+    mode=trial.suggest_categorical("x3",choices);
+    state=sampler.Stream.State;
+    trace(row,:)=[x,mesh,find(choices==mode)-1,state.index];
+    saved=study.samplerState("gp","optuna.gp-sampler-state.v2");
+    fits{row}=saved.objective_theta;
+    study.tell(trial,(x-.3)^2+.15*(mesh-2)^2+.2*(mode~="b"));
+end
+compare(testCase,trace(1:10,:),testCase.TestData.reference.mixed_trace.points(1:10,:));
+fprintf("Mixed trace MATLAB %s\n",jsonencode(struct("points",trace,"fits",{fits})));
+fprintf("Mixed trace upstream %s\n",jsonencode(testCase.TestData.reference.mixed_trace));
+end

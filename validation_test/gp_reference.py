@@ -74,6 +74,27 @@ out["pending"] = {
 }
 out["sobol"] = qmc.Sobol(3, seed=173).random_base2(3).tolist()
 out["torch_sobol"] = torch.quasirandom.SobolEngine(3, scramble=True, seed=173).draw(8, dtype=torch.float64).tolist()
+def mixed_trace():
+    sampler = optuna.samplers.GPSampler(seed=0, n_startup_trials=10)
+    study = optuna.create_study(sampler=sampler)
+    points, fits = [], []
+    for _ in range(12):
+        t = study.ask()
+        x = t.suggest_float("x1", 0, 1)
+        mesh = t.suggest_int("x2", 0, 4)
+        mode = t.suggest_categorical("x3", ["a", "b", "c"])
+        points.append([x, mesh, ["a", "b", "c"].index(mode), sampler._rng.rng.get_state()[2]])
+        if sampler._gprs_cache_list:
+            model = sampler._gprs_cache_list[0]
+            fits.append(np.log([*model.inverse_squared_lengthscales.tolist(), model.kernel_scale.item(),
+                                max(np.finfo(float).tiny, model.noise_var.item()-prior.DEFAULT_MINIMUM_NOISE_VAR)]).tolist())
+        else:
+            fits.append([])
+        study.tell(t, (x-.3)**2+.15*(mesh-2)**2+.2*(mode!="b"))
+    return {"points": points, "fits": fits}
+
+out["mixed_trace"] = mixed_trace()
+
 rng = np.random.default_rng(1064)
 fits = []
 for case in range(20):
