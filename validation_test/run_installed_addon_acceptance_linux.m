@@ -42,6 +42,16 @@ gpMulti = optuna.Study(Sampler=optuna.GPSampler(Seed=17,NStartupTrials=3, ...
     Backend="matlab-native"),Directions=["minimize","minimize"],AutoSave=false);
 multiTrials = gpMulti.optimize(@gpPair,6);
 assert(height(singleTrials)==6 && height(multiTrials)==6);
+qmcTrials = struct(sobol=0,halton=0);
+for type = ["sobol","halton"]
+    qmc = optuna.Study(Sampler=optuna.QMCSampler( ...
+        QMCType=type,Scramble=true,Seed=47),AutoSave=false);
+    trials = qmc.optimize(@(trial) sum(gpPair(trial)),6);
+    assert(height(trials)==6 && all(trials.State=="COMPLETE") && isfinite(qmc.bestValue()));
+    qmcTrials.(type) = height(trials);
+    delete(qmc);
+end
+clear qmc trials
 pythonAfter = pyenv;
 assert(string(pythonAfter.Status)=="NotLoaded" && ...
     isequal(pythonBefore.Executable,pythonAfter.Executable));
@@ -56,7 +66,7 @@ after = matlab.addons.installedAddons;
 assert(~any(string(after.Identifier) == id), 'The add-on is still installed.');
 receipt = struct(source_sha=string(build.source_sha), matlab=string(version), ...
     mltbx_sha256=string(getenv('EXPECTED_MLTBX_SHA256')), mex_sha256=string(build.mex_sha256), ...
-    trials=4, gp_single_trials=6, gp_multi_trials=6, python_loaded=false, ...
+    trials=4, gp_single_trials=6, gp_multi_trials=6, qmc_trials=qmcTrials, python_loaded=false, ...
     oracle_tests=numel(results), uninstalled=true);
 writelines(string(jsonencode(receipt, PrettyPrint=true)), evidence);
 end

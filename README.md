@@ -116,7 +116,7 @@ budget) and the Study Dashboard after the run all worked. Running from the
 toolbar, live updates during a run and multi-objective TPE were not checked
 online.
 
-the optional Python GP backend, scrambled QMC, importance and other Python-backed features need their
+The optional Python GP backend, importance and other Python-backed features need their
 separate Python dependencies and were not included in these checks; the
 Simulink blocks reject GP and scrambled QMC by design.
 
@@ -137,7 +137,7 @@ optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 first-maximum selection in double precision, linked into the plain MATLAB MEX
 gateway `optuna_mex`. The release is one MATLAB add-on (`.mltbx`) on GitHub Releases. It carries the
 MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III,
-GP (Matérn-5/2 ARD), unscrambled QMC and pruners run without Python. The optional upstream-python GP backend, scrambled QMC, importance, storage bridges
+GP (Matérn-5/2 ARD), Sobol and Halton QMC and pruners run without Python. The optional upstream-python GP backend, importance, storage bridges
 and upstream visualization use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
@@ -283,13 +283,13 @@ require Global Optimization Toolbox or Simulink Design Optimization.
 The MATLAB distribution includes `optuna_mex.mexw64` for Windows x64 and
 `optuna_mex.mexa64` for Linux x64. Native Random/TPE/evolutionary/pruner workflows do not
 start Python. Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) for features intentionally
-executed through pinned upstream Python packages, including scrambled QMC, parameter importance, and the optional Python GP backend.
+executed through pinned upstream Python packages, including parameter importance, and the optional Python GP backend.
 
 The native sampler surface includes unified scalar and multi-objective TPE,
 automatic multivariate selection, concurrent-RUNNING constant liar, named
 constraints, polynomial mutation, source-trial/separable/margin/learning-rate
-CMA-ES modes, and deterministic unscrambled Sobol generation through 21,201
-dimensions. The Sobol path uses a
+CMA-ES modes, and deterministic Sobol generation through 21,201 dimensions. Scrambled
+Sobol and Halton match the seeded SciPy 1.17.1 sequences. The Sobol path uses a
 checked binary conversion of SciPy 1.17.1's Joe--Kuo criterion-6 direction
 numbers and does not import Python or SciPy at MATLAB runtime.
 
@@ -391,3 +391,96 @@ the two MATLAB compatibility ledgers, with SHA-256 over LF-normalized bytes.
 It identifies stored source files, not a new validation run. The add-on does
 not carry the oracles or their producers; packaging and verification never
 regenerate expectations.
+
+## QMC third-party notices
+
+The native scrambling implementation follows NumPy, PCG and SciPy.
+
+```text
+Copyright (c) 2005-2025, NumPy Developers.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above
+       copyright notice, this list of conditions and the following
+       disclaimer in the documentation and/or other materials provided
+       with the distribution.
+
+    * Neither the name of the NumPy Developers nor the names of any
+       contributors may be used to endorse or promote products derived
+       from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials provided
+   with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+*
+Relicensed MIT in May 2019
+
+The MIT License
+
+PCG Random Number Generation for C.
+
+Copyright 2014 Melissa O'Neill <oneill@pcg-random.org>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+```

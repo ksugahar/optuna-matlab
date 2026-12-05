@@ -92,8 +92,8 @@ end
 % <<simulink-block-results.png>>
 
 %% Python-backed features
-% Native Random, TPE, CMA-ES, NSGA-II/III, GP, unscrambled QMC and pruners
-% run without Python. Scrambled QMC, importance, storage bridges, upstream
+% Native Random, TPE, CMA-ES, NSGA-II/III, GP, Sobol and Halton QMC and pruners
+% run without Python. Importance, storage bridges, upstream
 % visualization and the optional upstream-python GP backend use Python 3.12
 % with pinned Optuna.
 
