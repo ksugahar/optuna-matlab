@@ -1,5 +1,5 @@
 function result=get_param_importances(study,options)
-%GET_PARAM_IMPORTANCES Evaluate parameter importance with the pinned Optuna release.
+%GET_PARAM_IMPORTANCES Evaluate parameter importance natively using the pinned Optuna algorithms.
 arguments
     study (1,1) optuna.Study
     options.evaluator (1,1) string = "ped_anova"
@@ -18,154 +18,58 @@ if options.objective_index>numel(study.Directions)
     error("optuna:ImportanceObjective", ...
         "objective_index exceeds the number of study objectives.");
 end
-upstreamOptuna=importPinnedOptuna();
-importance=py.importlib.import_module("optuna.importance");
-pythonStudy=upstreamOptuna.create_study(pyargs( ...
-    "direction",char(study.Directions(options.objective_index))));
-numbers=study.TrialTable.TrialNumber(study.TrialTable.State=="COMPLETE");
+numbers = study.TrialTable.TrialNumber(study.TrialTable.State=="COMPLETE");
 if isempty(numbers)
     error("optuna:ImportanceTrials", ...
         "Parameter importance requires at least one COMPLETE trial.");
 end
-for number=reshape(numbers,1,[])
-    parameterRows=find(study.ParamTable.TrialNumber==number)';
-    params=py.dict;
-    distributions=py.dict;
-    for row=parameterRows
-        name=char(study.ParamTable.Name(row));
-        distribution=optuna.internal.DistributionCodec.decode( ...
-            study.ParamTable.Kind(row),study.ParamTable.Distribution(row));
-        value=parameterValue(study.ParamTable(row,:));
-        params{name}=pythonValue(value);
-        distributions{name}=pythonDistribution(upstreamOptuna,distribution);
+targets = zeros(size(numbers));
+if isempty(options.target)
+    objectives = study.ObjectiveTable( ...
+        study.ObjectiveTable.ObjectiveIndex == options.objective_index,:);
+    [found,index] = ismember(numbers,objectives.TrialNumber);
+    if ~all(found)
+        error("optuna:ImportanceObjective","A completed trial lacks the selected objective.");
     end
-    objectiveRows=sortrows(study.ObjectiveTable( ...
-        study.ObjectiveTable.TrialNumber==number,:),"ObjectiveIndex");
-    if height(objectiveRows)<options.objective_index
-        error("optuna:ImportanceObjective", ...
-            "Trial %d does not contain objective %d.", ...
-            number,options.objective_index);
+    targets = objectives.Value(index);
+else
+    trials = study.get_trials();
+    [found,index] = ismember(numbers,[trials.Number]);
+    if ~all(found)
+        error("optuna:ImportanceTarget","Could not resolve completed trials.");
     end
-    objectiveValue=objectiveRows.Value(options.objective_index);
-    if ~isempty(options.target)
-        trials=study.get_trials();
-        numbersFromTrials=reshape([trials.Number],1,[]);
-        source=trials(numbersFromTrials==number);
-        if ~isscalar(source)
+    for n = 1:numel(numbers)
+        value = options.target(trials(index(n)));
+        if ~isnumeric(value) || ~isreal(value) || ~isscalar(value)
             error("optuna:ImportanceTarget", ...
-                "Could not resolve trial %d for the target callback.",number);
+                "The target callback must return a real numeric scalar.");
         end
-        objectiveValue=options.target(source);
-        if ~isnumeric(objectiveValue) || ~isscalar(objectiveValue)
-            error("optuna:ImportanceTarget", ...
-                "The target callback must return a numeric scalar.");
-        end
+        targets(n) = value;
     end
-    frozen=upstreamOptuna.trial.create_trial(pyargs( ...
-        "value",double(objectiveValue), ...
-        "params",params,"distributions",distributions));
-    pythonStudy.add_trial(frozen);
 end
-
 switch lower(options.evaluator)
-    case "fanova"
-        evaluator=importance.FanovaImportanceEvaluator(pyargs( ...
-            "n_trees",int64(options.n_trees), ...
-            "max_depth",int64(options.max_depth), ...
-            "seed",int64(options.seed)));
-    case {"mdi","mean_decrease_impurity"}
-        evaluator=importance. ...
-            MeanDecreaseImpurityImportanceEvaluator(pyargs( ...
-            "n_trees",int64(options.n_trees), ...
-            "max_depth",int64(options.max_depth), ...
-            "seed",int64(options.seed)));
     case {"ped_anova","ped-anova"}
-        pairs={"target_quantile",options.target_quantile, ...
-            "region_quantile",options.region_quantile, ...
-            "evaluate_on_local",options.evaluate_on_local};
-        evaluator=importance.PedAnovaImportanceEvaluator(pyargs(pairs{:}));
-    otherwise
-        error("optuna:ImportanceEvaluator", ...
-            "evaluator must be fanova, mdi, or ped_anova.");
-end
-pairs={"evaluator",evaluator,"normalize",options.normalize};
-if ~isempty(options.params)
-    pairs=[pairs,{"params",py.list(cellstr(options.params))}];
-end
-raw=importance.get_param_importances( ...
-    pythonStudy,pyargs(pairs{:}));
-keys=cell(py.list(raw.keys()));
-names=strings(numel(keys),1);
-values=zeros(numel(keys),1);
-for index=1:numel(keys)
-    names(index)=string(keys{index});
-    values(index)=double(raw{keys{index}});
-end
-result=table(names,values,'VariableNames',{'Parameter','Importance'});
-end
-
-function upstreamOptuna=importPinnedOptuna()
-environment=pyenv;
-if environment.Status=="NotLoaded"
-    environment=pyenv(ExecutionMode="InProcess");
-end
-if environment.ExecutionMode~="InProcess" || ...
-        ~startsWith(string(environment.Version),"3.12")
-    error("optuna:ImportancePython", ...
-        "Parameter importance requires in-process Python 3.12.");
-end
-upstreamOptuna=py.importlib.import_module("optuna");
-if string(py.builtins.getattr(upstreamOptuna,"__version__"))~=optuna.version()
-    error("optuna:ImportancePython", ...
-        "Parameter importance requires optuna==%s.",optuna.version());
-end
-end
-
-function value=parameterValue(row)
-if ~isnan(row.ValueNumeric)
-    value=row.ValueNumeric;
-else
-    value=jsondecode(row.ValueText);
-end
-end
-
-function result=pythonValue(value)
-if isstring(value) || ischar(value)
-    result=py.builtins.str(char(string(value)));
-elseif islogical(value) && isscalar(value)
-    result=py.builtins.bool(value);
-elseif isnumeric(value) && isscalar(value)
-    result=py.builtins.float(double(value));
-else
-    error("optuna:ImportanceParameter", ...
-        "Only scalar string, logical, and numeric parameters are supported.");
-end
-end
-
-function result=pythonDistribution(upstreamOptuna,distribution)
-switch distribution.kind
-    case "float"
-        pairs={"log",logical(distribution.log)};
-        if isfinite(distribution.step)
-            pairs=[pairs,{"step",distribution.step}];
+        if isempty(options.target) && study.Directions(options.objective_index)=="maximize"
+            targets = -targets;
         end
-        result=upstreamOptuna.distributions.FloatDistribution( ...
-            distribution.low,distribution.high,pyargs(pairs{:}));
-    case "integer"
-        result=upstreamOptuna.distributions.IntDistribution( ...
-            int64(distribution.low),int64(distribution.high),pyargs( ...
-            "log",logical(distribution.log), ...
-            "step",int64(distribution.step)));
-    case "categorical"
-        choices=cell(1,numel(distribution.choices));
-        for index=1:numel(choices)
-            choices{index}=pythonValue( ...
-                optuna.internal.DistributionCodec.choiceAt( ...
-                distribution.choices,index));
-        end
-        result=upstreamOptuna.distributions.CategoricalDistribution(py.list(choices));
+        [names,values] = optuna.internal.pedAnovaImportance(study,numbers,targets,options);
+    case {"fanova","mdi","mean_decrease_impurity"}
+        [names,values] = optuna.internal.forestImportance( ...
+            study,numbers,targets,options,lower(options.evaluator)=="fanova");
     otherwise
-        error("optuna:ImportanceParameter", ...
-            "Unsupported distribution kind '%s'.",distribution.kind);
+        error("optuna:ImportanceEvaluator","evaluator must be fanova, mdi, or ped_anova.");
 end
+[~,order] = sort(values,"ascend");
+order = flipud(order(:));
+names = names(order);
+values = values(order);
+if options.normalize && ~isempty(values)
+    total = sum(values);
+    if total == 0
+        values(:) = 1/numel(values);
+    else
+        values = values/total;
+    end
+end
+result = table(names(:),values(:),"VariableNames",{"Parameter","Importance"});
 end

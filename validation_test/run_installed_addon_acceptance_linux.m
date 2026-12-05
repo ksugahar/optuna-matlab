@@ -52,6 +52,13 @@ for type = ["sobol","halton"]
     delete(qmc);
 end
 clear qmc trials
+importanceStudy = optuna.Study(Sampler=optuna.RandomSampler(19),AutoSave=false);
+importanceStudy.optimize(@(trial) sum(gpPair(trial)),12);
+for method = ["ped_anova","mdi","fanova"]
+    scores = optuna.get_param_importances(importanceStudy,evaluator=method,n_trees=8);
+    assert(height(scores)==1 && scores.Importance==1);
+end
+delete(importanceStudy);
 pythonAfter = pyenv;
 assert(string(pythonAfter.Status)=="NotLoaded" && ...
     isequal(pythonBefore.Executable,pythonAfter.Executable));
@@ -66,7 +73,7 @@ after = matlab.addons.installedAddons;
 assert(~any(string(after.Identifier) == id), 'The add-on is still installed.');
 receipt = struct(source_sha=string(build.source_sha), matlab=string(version), ...
     mltbx_sha256=string(getenv('EXPECTED_MLTBX_SHA256')), mex_sha256=string(build.mex_sha256), ...
-    trials=4, gp_single_trials=6, gp_multi_trials=6, qmc_trials=qmcTrials, python_loaded=false, ...
+    trials=4, gp_single_trials=6, gp_multi_trials=6, qmc_trials=qmcTrials, importance_evaluators=3, python_loaded=false, ...
     oracle_tests=numel(results), uninstalled=true);
 writelines(string(jsonencode(receipt, PrettyPrint=true)), evidence);
 end

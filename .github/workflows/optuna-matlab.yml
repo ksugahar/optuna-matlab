@@ -115,6 +115,14 @@ jobs:
         with:
           command: buildOptunaMex(string(getenv('OPTUNA_CI_PYTHON')),fullfile(pwd,'build-optuna-native'));
 
+      - name: Generate live importance references
+        run: python validation_test/importance_upstream.py build-optuna-native/importance-upstream.json
+
+      - name: Verify native importance against pinned upstream
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath(fullfile(pwd,'validation_test')); run_importance_checks(fullfile(pwd,'build-optuna-native'));
+
       - name: Run the native and upstream-oracle MATLAB suites
         uses: matlab-actions/run-command@v3
         with:
@@ -226,6 +234,14 @@ jobs:
         env:
           LC_ALL: C
         run: python tools/build_native_linux_receipt.py
+
+      - name: Generate live importance references
+        run: python validation_test/importance_upstream.py build-optuna-linux/importance-upstream.json
+
+      - name: Verify native importance against pinned upstream
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath(fullfile(pwd,'validation_test')); run_importance_checks(fullfile(pwd,'build-optuna-linux'));
 
       - name: Run the native and upstream-oracle MATLAB suites
         id: matlab-validation

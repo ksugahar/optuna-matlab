@@ -116,7 +116,7 @@ budget) and the Study Dashboard after the run all worked. Running from the
 toolbar, live updates during a run and multi-objective TPE were not checked
 online.
 
-The optional Python GP backend, importance and other Python-backed features need their
+The optional Python GP backend and other Python-backed features need their
 separate Python dependencies and were not included in these checks; the
 Simulink blocks reject GP and scrambled QMC by design.
 
@@ -137,7 +137,7 @@ optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 first-maximum selection in double precision, linked into the plain MATLAB MEX
 gateway `optuna_mex`. The release is one MATLAB add-on (`.mltbx`) on GitHub Releases. It carries the
 MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III,
-GP (Matérn-5/2 ARD), Sobol and Halton QMC and pruners run without Python. The optional upstream-python GP backend, importance, storage bridges
+GP (Matérn-5/2 ARD), Sobol and Halton QMC, parameter importance and pruners run without Python. The optional upstream-python GP backend, storage bridges
 and upstream visualization use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
@@ -283,7 +283,7 @@ require Global Optimization Toolbox or Simulink Design Optimization.
 The MATLAB distribution includes `optuna_mex.mexw64` for Windows x64 and
 `optuna_mex.mexa64` for Linux x64. Native Random/TPE/evolutionary/pruner workflows do not
 start Python. Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) for features intentionally
-executed through pinned upstream Python packages, including parameter importance, and the optional Python GP backend.
+executed through pinned upstream Python packages, including the optional Python GP backend.
 
 The native sampler surface includes unified scalar and multi-objective TPE,
 automatic multivariate selection, concurrent-RUNNING constant liar, named
