@@ -279,7 +279,7 @@ def xml_text(root, tag):
 REQUIRED_MEMBERS = ("metadata/coreProperties.xml", "metadata/addonProperties.xml",
                     "metadata/systemRequirements.xml", "fsroot/doc/GettingStarted.mlx",
                     "fsroot/doc/toolbox-preview.png", "fsroot/doc/simulink-block-results.png", *sorted(STAGED_MEMBERS))
-SUPPORTED_PLATFORMS = (("win", "true"), ("linux", "true"), ("mac", "false"), ("MATLABOnline", "false"))
+SUPPORTED_PLATFORMS = (("win", "true"), ("linux", "true"), ("mac", "false"), ("MATLABOnline", "true"))
 
 
 def addon_source(data, source_sha, version):
@@ -308,7 +308,7 @@ def addon_source(data, source_sha, version):
                                 REQUIREMENTS_NS + "systemRequirements")
         # Expanded attribute names: a namespaced duplicate never stands in for the real attribute.
         require(xml_element(requirements, REQUIREMENTS_NS + "platformCompatibility").attrib == dict(SUPPORTED_PLATFORMS),
-                "The add-on must declare Windows x64 and Linux x64 only")
+                "The add-on must declare Windows x64, Linux x64 and MATLAB Online only")
         require(xml_element(requirements, REQUIREMENTS_NS + "releaseCompatibility").attrib
                 == {"start": minimum_release(), "end": "latest"},
                 "The add-on must declare the promised minimum MATLAB release")

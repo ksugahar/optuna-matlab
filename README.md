@@ -32,7 +32,61 @@ open(fullfile(fileparts(fileparts(which("optuna.nativeStatus"))), "doc", "Gettin
 
 With Simulink installed, try the bundled study block with `optuna_tune_simulink()`.
 For a multi-objective example, run `optuna_pareto_example()`.
-The add-on supports desktop MATLAB on Windows x64 and Linux x64.
+The add-on supports desktop MATLAB on Windows x64 and Linux x64, and MATLAB Online.
+
+### MATLAB Online
+
+1. Download the `.mltbx` from [GitHub Releases](https://github.com/ksugahar/optuna-matlab/releases).
+   For an unreleased build, download `optuna-matlab-mltbx` from the corresponding
+   [CI run](https://github.com/ksugahar/optuna-matlab/actions) while signed in to GitHub,
+   then extract the ZIP. CI artifacts expire.
+2. Open [MATLAB Online](https://matlab.mathworks.com) and upload the `.mltbx`
+   to the root of MATLAB Drive. Wait until the upload finishes.
+3. Run the following commands, replacing the package filename if needed:
+
+```matlab
+version  % R2026a or later; tested online with R2026b Update 2
+mexext   % mexa64
+addon = matlab.addons.install('/MATLAB Drive/optuna-matlab-5.1.0.mltbx');
+which optuna_mex  % /MATLAB Add-Ons/.../optuna_mex.mexa64
+
+s = optuna.create_study();
+s.optimize(@(t) t.suggest_float('x',-1,1)^2, 15);
+fprintf('best = %.3g\n', s.best_value)
+
+s2 = optuna.create_study(sampler=optuna.TPESampler(Seed=1));
+s2.optimize(@(t) (t.suggest_float('x',-5,5)-2)^2, 30);
+fprintf('TPE best = %.3g\n', s2.best_value)
+
+status = optuna.nativeStatus();
+disp(status)  % mex_available = 1; missing_commands is empty
+```
+
+Use `optuna.TPESampler(Seed=1)`, rather than the Python namespace
+`optuna.samplers.TPESampler`. No compiler or Python installation is needed
+for these examples. MATLAB Online runs the prebuilt Linux `.mexa64`; Windows
+`.mexw64` binaries cannot run there, and Online does not support building
+MEX files with `mex`.
+
+A MATLAB Online smoke check on 2026-12-05 installed version 5.1.0, loaded the
+Linux MEX, and completed both examples. The 15-trial example returned
+`9.25874e-06` (unseeded, so results vary); the seeded TPE example returned
+`0.00605574`. This confirms installation and these native optimization paths;
+it does not qualify all Simulink or optional Python-backed features online.
+GP, scrambled QMC, importance and other Python-backed features need their
+separate Python dependencies and were not included in this check.
+
+Optionally inspect the installed binary's SHA-256:
+
+```matlab
+system(['sha256sum "' which('optuna_mex') '"']);
+```
+
+Compare it with the Linux MEX hash in the matching CI build receipt; hashes
+change between builds. To remove this installation later, use
+`matlab.addons.uninstall(addon.Identifier)`.
+
+### Native CPU implementation
 
 optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 (C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and

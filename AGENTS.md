@@ -13,7 +13,8 @@ before qualification.
 Preserve pinned upstream Optuna equations, ordered RNG consumption,
 first-maximum ties and failure-state restoration.
 
-Target: Windows x64 MATLAB/Simulink only.
+Target: Windows x64 and Linux x64 MATLAB/Simulink, plus MATLAB Online.
+MATLAB Online uses the prebuilt Linux MEX; do not build MEX files online.
 
 Build, CI, and release qualification are self-contained in ksugahar/optuna-matlab.
 Compatibility tests compare with the pinned upstream Optuna. Consumer

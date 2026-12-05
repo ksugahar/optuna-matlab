@@ -83,7 +83,7 @@ EXTRA_NS = ' xmlns:extra="urn:extra"'
 
 
 def addon_members(source=SOURCE, version=VERSION, identifier=IDENTIFIER, mac="false", mex=MEX,
-                  start="R2026a", license=SOURCE_FILES["LICENSE"],
+                  start="R2026a", online="true", license=SOURCE_FILES["LICENSE"],
                   upstream=SOURCE_FILES["upstream.json"],
                   release_extra="", platform_extra="", matlab=None, extra=None, linux_mex=LINUX_MEX):
     members = {"fsroot/" + name: body for name, body in (MATLAB_FILES if matlab is None else matlab).items()}
@@ -94,7 +94,7 @@ def addon_members(source=SOURCE, version=VERSION, identifier=IDENTIFIER, mac="fa
         "metadata/addonProperties.xml": (f'<addonProperties {ADDON_NS}><identifier type="GUID">{identifier}'
                                          f"</identifier></addonProperties>").encode(),
         "metadata/systemRequirements.xml": (f'<systemRequirements {REQUIREMENTS_NS}>'
-                                            f'<platformCompatibility MATLABOnline="false" '
+                                            f'<platformCompatibility MATLABOnline="{online}" '
                                             f'linux="true" mac="{mac}" win="true"{platform_extra}/>'
                                             f'<releaseCompatibility end="latest" start="{start}"{release_extra}/>'
                                             f'</systemRequirements>').encode(),
@@ -250,16 +250,17 @@ def test_addon_identity_is_checked(package):
     assert gate.addon_source(addon(), SOURCE, VERSION) == MEX_HASHES
     for data, message in [(addon(source="3"*40), "source SHA"), (addon(version="0.5.1"), "version"),
                           (addon(identifier="99999999-1111-2222-3333-444444444444"), "identifier"),
-                          (addon(mac="true"), "Windows x64 and Linux x64 only"), (addon(mex=pe_x64(b"other")), "MEX differs"),
+                          (addon(online="false"), "MATLAB Online"),
+                          (addon(mac="true"), "Windows x64, Linux x64 and MATLAB Online only"), (addon(mex=pe_x64(b"other")), "MEX differs"),
                           (addon(start="R2024a"), "minimum MATLAB release"),
                           (addon(start="R2024a", release_extra=' x-start="R2026a"'), "minimum MATLAB release"),
                           (addon(release_extra=' x-end="R2026b"'), "minimum MATLAB release"),
-                          (addon(platform_extra=' x-win="true"'), "Windows x64 and Linux x64 only"),
-                          (addon(platform_extra=' glnxa64="true"'), "Windows x64 and Linux x64 only"),
+                          (addon(platform_extra=' x-win="true"'), "Windows x64, Linux x64 and MATLAB Online only"),
+                          (addon(platform_extra=' glnxa64="true"'), "Windows x64, Linux x64 and MATLAB Online only"),
                           # A namespaced duplicate must not stand in for the real attribute.
                           (addon(start="R2024a", release_extra=EXTRA_NS + ' extra:start="R2026a"'),
                            "minimum MATLAB release"),
-                          (addon(mac="true", platform_extra=EXTRA_NS + ' extra:mac="false"'), "Windows x64 and Linux x64 only"),
+                          (addon(mac="true", platform_extra=EXTRA_NS + ' extra:mac="false"'), "Windows x64, Linux x64 and MATLAB Online only"),
                           (addon(release_extra=EXTRA_NS + ' extra:note="x"'), "minimum MATLAB release"),
                           (addon(license=b"other license\n"), "fsroot/LICENSE"),
                           (addon(upstream=b""), "fsroot/upstream.json")]:
