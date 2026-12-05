@@ -55,17 +55,22 @@ analytic = plot(ax, x.^2, (x-2).^2, Color=[0.75 0.27 0.12], LineWidth=1.8);
 xlabel(ax, "f_1");
 ylabel(ax, "f_2");
 title(ax, sprintf("Multi-objective TPE (%d trials)", numel(trials)));
-legend(ax, [allPoints paretoPoints analytic], ...
-    ["All trials", "Nondominated trials", "Analytic Pareto front"], Location="northeast");
 ax.FontSize = 14;
+xlim(ax, [-0.2, ceil(max(values(:,1)))]);
+ylim(ax, [-0.2, ceil(max(values(:,2)))]);
 grid(ax, "on");
 box(ax, "on");
+key = legend(ax, [allPoints paretoPoints analytic], ...
+    ["All trials", "Pareto trials", "Analytic front"], FontSize=12);
+% Reserve room for the labels on the headless renderer.
+key.Units = "normalized";
+key.Position = [0.66 0.75 0.23 0.16];
 
 if ~isfolder(outputFolder)
     mkdir(outputFolder);
 end
 imageFile = fullfile(outputFolder, "motpe-pareto-front.png");
-exportgraphics(ax, imageFile, Resolution=100, BackgroundColor="white");
+exportgraphics(ax, imageFile, Resolution=90, BackgroundColor="white");
 stripPngMetadata(imageFile);
 receipt = struct(source_sha=string(build.source_sha), matlab_version=string(version), ...
     mex_sha256=string(build.mex_sha256), seed=seed, trials=numel(trials), ...
