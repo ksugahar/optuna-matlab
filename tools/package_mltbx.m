@@ -30,6 +30,16 @@ stage = string(tempname);
 mkdir(stage);
 removeStage = onCleanup(@()rmdir(stage, "s"));
 copyfile(fullfile(packageRoot, "matlab", "*"), stage);
+readme = fileread(fullfile(packageRoot, "README.md"), Encoding="UTF-8");
+readme = regexprep(readme, '(\]\()matlab/doc/([^()\r\n]+\.png\))', '$1doc/$2');
+writeReadme(fullfile(stage, "README.md"), readme);
+guideSource = fullfile(stage, "doc", "GettingStartedSource.m");
+guide = fullfile(stage, "doc", "GettingStarted.mlx");
+if isfile(guide)
+    delete(guide);
+end
+matlab.internal.liveeditor.openAndSave(char(guideSource), char(guide));
+matlab.internal.liveeditor.executeAndSave(char(guide));
 copyfile(windowsReceipt, fullfile(stage, "optuna_native_build.json"));
 copyfile(linuxReceipt, fullfile(stage, "optuna_native_build_linux.json"));
 copyfile(fullfile(packageRoot, "upstream.json"), ...
@@ -45,12 +55,12 @@ options.ToolboxVersion = version;
 options.AuthorName = "optuna-matlab contributors";
 options.Summary = "Unofficial MATLAB/Simulink port of Optuna (developed by Preferred Networks, Inc.)";
 options.Description = options.Summary + ". Tested against the pinned upstream release. " + ...
-    "Windows x64, Linux x64 and MATLAB Online; native Random/TPE/CMA-ES/NSGA-II/III, unscrambled QMC and pruners run without Python. " + ...
-    "GP, scrambled QMC, importance, storage bridges and upstream visualization use Python 3.12 with pinned Optuna.";
+    "Windows x64, Linux x64 and MATLAB Online. Native Random/TPE/CMA-ES/NSGA-II/III, GP (Matérn-5/2 ARD), unscrambled QMC and pruners run without Python. " + ...
+    "Scrambled QMC, importance, storage bridges, upstream visualization and the optional upstream-python GP backend use Python 3.12 with pinned Optuna.";
 options.MinimumMatlabRelease = "R2026a";
 options.SupportedPlatforms = struct("Win64", true, "Glnxa64", true, ...
     "Mac", false, "MatlabOnline", true);
-options.ToolboxGettingStartedGuide = fullfile(stage, "doc", "GettingStarted.mlx");
+options.ToolboxGettingStartedGuide = guide;
 options.ToolboxImageFile = fullfile(stage, "doc", "toolbox-preview.png");
 assert(isfile(options.ToolboxGettingStartedGuide) && isfile(options.ToolboxImageFile), ...
     "optuna:PackageDocumentation", "The Getting Started guide and toolbox image are required.");
@@ -63,6 +73,15 @@ receipt = struct("schema", "optuna.mltbx-package.v1", ...
     "version", version, "identifier", optuna.internal.addonIdentifier(), ...
     "source_sha", string(build.source_sha), "mex_sha256", string(build.mex_sha256), ...
     "linux_mex_sha256", string(linux.mex_sha256), "mltbx", string(outputFile), "mltbx_sha256", fileSha256(outputFile));
+end
+
+function writeReadme(path, readme)
+fileId = fopen(path, "wb");
+assert(fileId >= 0, "optuna:PackageDocumentation", "Cannot write the staged README.");
+closeFile = onCleanup(@()fclose(fileId));
+bytes = unicode2native(readme, "UTF-8");
+assert(fwrite(fileId, bytes, "uint8") == numel(bytes), "optuna:PackageDocumentation", ...
+    "Cannot write the complete staged README.");
 end
 
 function build = checkBuild(receiptFile, mexFile, wrapper)

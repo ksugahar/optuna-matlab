@@ -306,6 +306,7 @@ jobs:
       - uses: matlab-actions/setup-matlab@v3
         with:
           release: R2026a
+          products: Simulink
       - name: Package the Windows and Linux MEX in one toolbox
         uses: matlab-actions/run-command@v3
         with:
@@ -319,6 +320,8 @@ jobs:
         shell: pwsh
         run: |
           python -I tools/verify_publication.py --check-addon $env:OPTUNA_MLTBX --source-sha $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -I tests/test_addon_documentation.py $env:OPTUNA_MLTBX
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "sha256=$((Get-FileHash -LiteralPath $env:OPTUNA_MLTBX -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 

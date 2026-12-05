@@ -3,8 +3,9 @@
 % Networks, Inc. and the Optuna community. Cite Akiba et al., KDD 2019
 % (doi:10.1145/3292500.3330701).
 %
-% Install the add-on in MATLAB R2026a or later on Windows x64 or Linux x64. Run all
-% sections to check the installation and explore several study workflows.
+% Install the add-on in MATLAB R2026a or later on Windows x64, Linux x64,
+% or MATLAB Online. Run all sections to check the installation and explore
+% several study workflows.
 status = optuna.nativeStatus();
 assert(status.gateway == "optuna_mex");
 disp("CPU MEX ready")
@@ -29,6 +30,15 @@ cma = optuna.create_study(sampler=optuna.CmaEsSampler(Seed=42));
 cma.optimize(@continuousLoss,16);
 cmaBest = cma.bestSolution();
 fprintf("Best CMA-ES objective: %.6f\n",cmaBest.value);
+
+%% Fit a native Gaussian process
+% GP uses a Matérn-5/2 kernel with automatic relevance determination (ARD).
+% The default backend fits the model and suggests parameters without Python.
+gp = optuna.create_study(sampler=optuna.GPSampler(Seed=42,NStartupTrials=4));
+gp.optimize(@continuousLoss,8);
+gpBest = gp.bestSolution();
+assert(isfinite(gpBest.value));
+fprintf("Best native GP objective: %.6f\n",gpBest.value);
 
 %% Explore two competing objectives
 pareto = optuna.create_study(directions=["minimize","minimize"], ...
@@ -82,10 +92,10 @@ end
 % <<simulink-block-results.png>>
 
 %% Python-backed features
-% Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native pruners
-% and native GP run without Python. The optional upstream-python GP backend,
-% scrambled QMC, upstream importance, storage
-% bridges and upstream visualization use Python 3.12 with pinned Optuna.
+% Native Random, TPE, CMA-ES, NSGA-II/III, GP, unscrambled QMC and pruners
+% run without Python. Scrambled QMC, importance, storage bridges, upstream
+% visualization and the optional upstream-python GP backend use Python 3.12
+% with pinned Optuna.
 
 function value = conditionalLoss(trial)
 method = trial.suggest_categorical("method",["linear","quadratic"]);

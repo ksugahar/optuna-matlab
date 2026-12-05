@@ -136,8 +136,8 @@ optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 (C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and
 first-maximum selection in double precision, linked into the plain MATLAB MEX
 gateway `optuna_mex`. The release is one MATLAB add-on (`.mltbx`) on GitHub Releases. It carries the
-MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native
-pruners run without Python. the optional Python GP backend, scrambled QMC, importance, storage bridges
+MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III,
+GP (Matérn-5/2 ARD), unscrambled QMC and pruners run without Python. The optional upstream-python GP backend, scrambled QMC, importance, storage bridges
 and upstream visualization use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
@@ -224,7 +224,7 @@ Optional upstream Python features run through upstream Optuna:
 python -m pip install "optuna==<pinned version in upstream.json>"
 ```
 
-Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) when GP,
+Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) when the optional upstream-python GP backend,
 scrambled-QMC, importance, advanced terminators, storage transports,
 visualization, or lazy integration exports need the pinned upstream Python,
 SciPy, and PyTorch stack. Individual visualization and integration targets
