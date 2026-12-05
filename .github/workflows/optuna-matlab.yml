@@ -431,3 +431,23 @@ jobs:
           name: optuna-matlab-installed-addon-linux
           path: dist/linux-acceptance.json
           if-no-files-found: error
+      - name: Generate the MOTPE Pareto figure from the installed add-on
+        id: motpe-image
+        uses: matlab-actions/run-command@v3
+        with:
+          command: >-
+            assert(isempty(which('optuna_mex')));
+            info=matlab.addons.install(getenv('OPTUNA_MLTBX'));
+            addpath(fullfile(pwd,'tools'));
+            generate_motpe_pareto_image(fullfile(pwd,'dist','motpe-pareto-image'));
+            clear optuna_mex;
+            matlab.addons.uninstall(info.Identifier);
+      - name: Upload the MOTPE Pareto figure and receipt
+        if: ${{ !cancelled() && steps.motpe-image.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: optuna-matlab-motpe-pareto-image
+          path: |
+            dist/motpe-pareto-image/motpe-pareto-front.png
+            dist/motpe-pareto-image/result.json
+          if-no-files-found: error
