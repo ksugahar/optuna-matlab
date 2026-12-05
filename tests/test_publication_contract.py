@@ -50,12 +50,25 @@ MEX_HASHES = {"mexw64": gate.digest(MEX), "mexa64": gate.digest(LINUX_MEX)}
 MATLAB_FILES = {"+optuna/+internal/addonIdentifier.m":
                 f'function value = addonIdentifier()\nvalue = "{IDENTIFIER}";\nend\n'.encode(),
                 "+optuna/Study.m": b"classdef Study\nend\n",
-                "doc/GettingStarted.mlx": b"synthetic live script",
+                "doc/GettingStartedSource.m": b"%% Getting started\nx = 1;\n",
                 "doc/toolbox-preview.png": b"synthetic preview",
                 "doc/simulink-block-results.png": b"synthetic Simulink results"}
 SOURCE_FILES = {"LICENSE": b"synthetic license\n", "NOTICE": b"synthetic notice\n",
                 "THIRD_PARTY_NOTICES.md": b"synthetic third-party notices\n",
+                "README.md": b"![Screenshot](matlab/doc/simulink-block-results.png)\n",
                 "upstream.json": b'{"optuna": "0.5.0"}\n'}
+
+
+def live_guide(code="x = 1;", output="Simulink completed 12 trials."):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as guide:
+        guide.writestr("matlab/document.xml", f'<w:document xmlns:w="{gate.WORD_NS["w"]}">'
+                       "<w:body><w:p><w:r><w:t>Getting started</w:t></w:r></w:p>"
+                       f"<w:p><w:r><w:t>{code}</w:t></w:r></w:p></w:body></w:document>")
+        guide.writestr("matlab/output.xml", "<embeddedOutputs>CPU MEX ready\n"
+                       "Best TPE objective: 1\nBest CMA-ES objective: 1\n"
+                       "Best native GP objective: 1\n" + output + "</embeddedOutputs>")
+    return data.getvalue()
 
 
 def context():
@@ -87,7 +100,10 @@ def addon_members(source=SOURCE, version=VERSION, identifier=IDENTIFIER, mac="fa
                   upstream=SOURCE_FILES["upstream.json"],
                   release_extra="", platform_extra="", matlab=None, extra=None, linux_mex=LINUX_MEX):
     members = {"fsroot/" + name: body for name, body in (MATLAB_FILES if matlab is None else matlab).items()}
-    return {**members, **(extra or {}),
+    return {**members,
+        gate.README_MEMBER: b"![Screenshot](doc/simulink-block-results.png)\n",
+        gate.GUIDE_MEMBER: live_guide(),
+        **(extra or {}),
         "[Content_Types].xml": b"<Types/>",
         "metadata/coreProperties.xml": (f"<cp:coreProperties {CORE_NS}><dc:title>optuna-matlab</dc:title>"
                                         f"<cp:version>{version}</cp:version></cp:coreProperties>").encode(),
@@ -180,6 +196,18 @@ def test_tag_ci_artifact_and_approval_are_rechecked(package, tmp_path):
     gate.compare_proofs(after, proof)
     assert not after["github_asset_exists"]
     assert not any("pypi" in call[1] for call in service.calls)
+
+
+@pytest.mark.parametrize("member,body,message", [
+    (gate.README_MEMBER, SOURCE_FILES["README.md"], "Packaged README differs"),
+    (gate.GUIDE_MEMBER, live_guide(code="x = 2;"), "Live guide text differs"),
+    (gate.GUIDE_MEMBER, live_guide(output=""), "Missing live guide output"),
+    (gate.GUIDE_MEMBER, live_guide(output=r"C:\Users\example\study.h5"), "private path"),
+    (gate.GUIDE_MEMBER, b"not a live script", "Malformed Getting Started guide"),
+])
+def test_generated_documentation_must_match_tagged_source(package, member, body, message):
+    with pytest.raises(gate.GateError, match=message):
+        gate.addon_source(addon(extra={member: body}), SOURCE, VERSION)
 
 
 @pytest.mark.parametrize("field,value", [("ref_type", "branch"), ("ref", "refs/heads/main"),

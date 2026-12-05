@@ -43,8 +43,12 @@ NATIVE_PAYLOADS = {
     "mexa64": ("fsroot/optuna_native_build_linux.json", "plain-gcc-mex"),
 }
 MEX_MEMBERS = {suffix: f"fsroot/optuna_mex.{suffix}" for suffix in NATIVE_PAYLOADS}
+README_MEMBER = "fsroot/README.md"
+GUIDE_MEMBER = "fsroot/doc/GettingStarted.mlx"
+GUIDE_SOURCE = PurePosixPath("matlab/doc/GettingStartedSource.m")
+WORD_NS = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
 # Members the packager adds beside the checked-out matlab/ tree.
-STAGED_MEMBERS = frozenset((*MEX_MEMBERS.values(), *SOURCE_MEMBERS,
+STAGED_MEMBERS = frozenset((*MEX_MEMBERS.values(), *SOURCE_MEMBERS, README_MEMBER, GUIDE_MEMBER,
                             *(name for name, _ in NATIVE_PAYLOADS.values())))
 # The add-on is self-contained and CPU-only: no solver runtime and no CUDA
 # library may ship, and the MEX may not name one (import and delay-load names are plain bytes).
@@ -277,7 +281,7 @@ def xml_text(root, tag):
 
 
 REQUIRED_MEMBERS = ("metadata/coreProperties.xml", "metadata/addonProperties.xml",
-                    "metadata/systemRequirements.xml", "fsroot/doc/GettingStarted.mlx",
+                    "metadata/systemRequirements.xml",
                     "fsroot/doc/toolbox-preview.png", "fsroot/doc/simulink-block-results.png", *sorted(STAGED_MEMBERS))
 SUPPORTED_PLATFORMS = (("win", "true"), ("linux", "true"), ("mac", "false"), ("MATLABOnline", "true"))
 
@@ -370,6 +374,49 @@ def verify_addon_tree(archive, names):
             f"Add-on payload differs from the tagged MATLAB tree: missing {missing[:5]}, extra {extra[:5]}")
     for member, path in sources.items():
         require(archive.read(member) == path.read_bytes(), "Add-on member differs from the tagged source: " + member)
+    verify_generated_docs(archive)
+
+
+def verify_generated_docs(archive):
+    readme = (PACKAGE / "README.md").read_bytes()
+    staged_readme = re.sub(rb"(\]\()matlab/doc/([^()\r\n]+\.png\))", rb"\1doc/\2", readme)
+    require(archive.read(README_MEMBER) == staged_readme, "Packaged README differs from the tagged source")
+
+    source = (PACKAGE / GUIDE_SOURCE).read_text(encoding="utf-8")
+    # Publishing markup becomes headings, paragraphs, hyperlinks and embedded images.
+    source = re.sub(r"(?m)^%{1,2} ?", "", source)
+    source = re.sub(r"<<[^>]+>>", "", source)
+    source = re.sub(r"<https://\S+ ([^>]+)>", r"\1", source)
+    try:
+        with zipfile.ZipFile(io.BytesIO(archive.read(GUIDE_MEMBER))) as guide:
+            require(sum(item.file_size for item in guide.infolist()) <= MAX_ARCHIVE,
+                    "Oversized live guide expansion")
+            document = ElementTree.fromstring(guide.read("matlab/document.xml"))
+            output = ElementTree.fromstring(guide.read("matlab/output.xml"))
+            for member in guide.namelist():
+                if member.endswith((".xml", ".rels")):
+                    check_guide_privacy(guide.read(member).decode("utf-8"))
+    except (KeyError, zipfile.BadZipFile, ElementTree.ParseError, UnicodeError) as exc:
+        raise GateError("Malformed Getting Started guide") from exc
+    paragraphs = [
+        "".join(node.text or "" for node in paragraph.findall(".//w:t", WORD_NS))
+        for paragraph in document.findall("w:body/w:p", WORD_NS)
+    ]
+    require("\n".join(paragraphs).split() == source.split(), "Live guide text differs from the tagged source")
+    output_text = " ".join(output.itertext())
+    for marker in ("CPU MEX ready", "Best TPE objective:", "Best CMA-ES objective:",
+                   "Best native GP objective:", "Simulink completed 12 trials."):
+        require(marker in output_text, f"Missing live guide output: {marker}")
+
+
+def check_guide_privacy(text):
+    private_path = r"(?i)\b[a-z]:[\\/]|file:/|\\\\[\w.-]+\\|/(?:home|users|tmp|private/var)/"
+    require(not re.search(private_path, text), "Live guide contains a private path")
+    for key in ("COMPUTERNAME", "HOSTNAME", "USERNAME", "USER"):
+        identity = os.environ.get(key)
+        if identity:
+            require(not re.search(rf"\b{re.escape(identity)}\b", text, re.I),
+                    f"Live guide contains a runner identity ({key})")
 
 
 def compare_proofs(actual, frozen):

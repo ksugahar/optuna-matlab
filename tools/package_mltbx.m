@@ -35,9 +35,6 @@ readme = regexprep(readme, '(\]\()matlab/doc/([^()\r\n]+\.png\))', '$1doc/$2');
 writeReadme(fullfile(stage, "README.md"), readme);
 guideSource = fullfile(stage, "doc", "GettingStartedSource.m");
 guide = fullfile(stage, "doc", "GettingStarted.mlx");
-if isfile(guide)
-    delete(guide);
-end
 matlab.internal.liveeditor.openAndSave(char(guideSource), char(guide));
 matlab.internal.liveeditor.executeAndSave(char(guide));
 copyfile(windowsReceipt, fullfile(stage, "optuna_native_build.json"));
