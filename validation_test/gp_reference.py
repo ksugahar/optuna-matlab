@@ -1,0 +1,79 @@
+import importlib.metadata
+import json
+import sys
+import warnings
+
+import numpy as np
+import optuna
+import torch
+from optuna._gp import acqf, gp, prior
+from optuna.samplers._gp.sampler import _standardize_values
+
+torch.set_num_threads(1)
+optuna.logging.set_verbosity(optuna.logging.ERROR)
+X = np.array([[0.1, 0], [0.4, 1], [0.7, 0], [0.9, 2]])
+query = torch.tensor([[0.2, 0], [0.8, 1]], dtype=torch.float64)
+y, center, scale = _standardize_values(np.array([0.4, -0.2, 0.1, 0.7]))
+categorical = torch.tensor([False, True])
+theta = torch.tensor([0.25, -0.3, 0.4, -2.1], dtype=torch.float64, requires_grad=True)
+x = torch.from_numpy(X)
+model = gp.GPRegressor(
+    X_train=x, y_train=torch.from_numpy(y), is_categorical=categorical,
+    inverse_squared_lengthscales=theta[:2].exp(), kernel_scale=theta[2].exp(),
+    noise_var=theta[3].exp()+prior.DEFAULT_MINIMUM_NOISE_VAR,
+)
+score = model.marginal_log_likelihood()+prior.default_log_prior(model)
+gradient, = torch.autograd.grad(score, theta)
+model._cache_matrix()
+mean, var = model.posterior(query)
+z = (mean-0.1)/(var+1e-12).sqrt()
+samples = torch.tensor([[0.2, 0.3], [0.8, 0.1], [1.5, 0.9]], dtype=torch.float64)
+lower = torch.tensor([[0., 0.5], [0.75, 0.]], dtype=torch.float64)
+interval = torch.tensor([[0.75, 1.], [1., 1.5]], dtype=torch.float64)
+def sequence():
+    sampler = optuna.samplers.GPSampler(seed=84, n_startup_trials=4)
+    study = optuna.create_study(sampler=sampler)
+    study.optimize(lambda t: (t.suggest_float("x",-1,1)-0.3)**2
+                   + 0.1*t.suggest_int("i",0,2)
+                   + 0.2*t.suggest_categorical("c",[0,1]), n_trials=8)
+    return [trial.params for trial in study.trials]
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    first, second = sequence(), sequence()
+out = {
+    "versions": {key: importlib.metadata.version(key) for key in ("optuna","numpy","scipy","torch")},
+    "input": {"x": X.tolist(), "theta": theta.tolist(), "query": query.tolist()},
+    "standardized": y.tolist(), "center": float(center), "scale": float(scale),
+    "kernel": model.kernel(x,x).tolist(), "penalized_lml": score.item(),
+    "gradient": gradient.tolist(), "posterior_mean": mean.tolist(), "posterior_variance": var.tolist(),
+    "log_ei": acqf.logei(mean,var+1e-12,0.1).tolist(),
+    "log_pi": torch.special.log_ndtr(z).tolist(),
+    "log_ehvi": acqf.logehvi(samples,lower,interval).item(),
+    "deterministic_probe": {"equal": first==second, "first": first, "second": second},
+}
+rng = np.random.default_rng(1064)
+fits = []
+for case in range(20):
+    dims = case % 10 + 1
+    n = 9 + case % 4
+    x_fit = rng.uniform(size=(n, dims))
+    mask = np.zeros(dims, dtype=bool)
+    if case % 3 == 0:
+        mask[-1] = True
+        x_fit[:, -1] = rng.integers(0, 3, n)
+    if dims > 1 and case % 3 == 1:
+        x_fit[:, 0] = rng.integers(0, 5, n) / 4
+    y_fit = np.sin(x_fit).sum(axis=1)
+    deterministic = case % 2 == 0
+    if not deterministic:
+        y_fit += rng.normal(0, 0.2, n)
+    standardized_fit = _standardize_values(y_fit)[0]
+    oracle = gp.fit_kernel_params(x_fit, standardized_fit, mask, prior.default_log_prior,
+                                  prior.DEFAULT_MINIMUM_NOISE_VAR, deterministic_objective=deterministic)
+    fits.append(dict(x=x_fit.tolist(), y=y_fit.tolist(), categorical=mask.tolist(),
+                     deterministic=deterministic,
+                     upstream=(oracle.marginal_log_likelihood()+prior.default_log_prior(oracle)).item()))
+out["fits"] = fits
+with open(sys.argv[1], "w", encoding="utf-8", newline="\n") as output:
+    json.dump(out, output, indent=2, allow_nan=False)
+    output.write("\n")

@@ -156,7 +156,7 @@ function testBuilderExposesLargeNativeSamplerChoices(testCase)
 m="optuna_large_sampler_choices";
 cleanup=onCleanup(@()closeModel(m));
 new_system(m);
-for choice=["gp","qmc"]
+for choice="qmc"
     verifyError(testCase,@()optuna.simulink.buildOptunaBlock(m, ...
         ObjectiveFcn="optuna_quadratic",Sampler=choice,Save=false), ...
         "optuna:simulink:OptunaPythonSampler");
@@ -164,7 +164,7 @@ for choice=["gp","qmc"]
         ObjectiveFcn="optuna_quadratic",Sampler=choice,Save=false), ...
         "optuna:simulink:OptunaPythonSampler");
 end
-for choice=["nsgaiii","bruteforce"]
+for choice=["nsgaiii","bruteforce","gp"]
     path=optuna.simulink.buildOptunaBlock(m, ...
         ObjectiveFcn="optuna_quadratic",NumTrials=2, ...
         Sampler=choice,Save=false);
@@ -173,7 +173,8 @@ for choice=["nsgaiii","bruteforce"]
     options=string(parameter.TypeOptions);
     verifyTrue(testCase,all(ismember( ...
         ["nsgaiii","bruteforce"],options)));
-    verifyFalse(testCase,any(ismember(options,["gp","qmc"])));
+    verifyTrue(testCase,ismember("gp",options));
+    verifyFalse(testCase,ismember("qmc",options));
     delete_block(path);
 end
 clear cleanup; closeModel(m);
@@ -267,10 +268,13 @@ for objectives=[1,2]
     verifyEqual(testCase,string(decision.selected),"tpe");
     verifyEqual(testCase,string(decision.reason),"native_step_time_small_budget");
     verifyEqual(testCase,sum(study.TrialTable.State=="COMPLETE"),2);
-    % A legacy block bypasses the builder's early rejection but not runtime.
+    % The runtime accepts native GP and rejects an explicit Python backend.
     set_param(block,"Parameters",strrep(parameters, ...
         "'Name',sampler_name", "'Name','gp'"));
     set_param(block,"storage_path","''");
+    sim(m,StopTime="0",ReturnWorkspaceOutputs="on");
+    set_param(block,"Parameters",strrep(parameters, ...
+        "'Name',sampler_name", "'Name','gp','Backend','upstream-python'"));
     failed=false;
     try
         sim(m,StopTime="0",ReturnWorkspaceOutputs="on");
@@ -278,7 +282,7 @@ for objectives=[1,2]
         failed=true;
         verifyTrue(testCase,contains(getReport(exception),"use Python per trial"));
     end
-    verifyTrue(testCase,failed,"Legacy GP must fail before a trial is run.");
+    verifyTrue(testCase,failed,"Python GP must fail before a trial is run.");
     clear cleanup directoryCleanup
 end
 end

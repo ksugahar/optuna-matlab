@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      gp_validation:
+        description: Run the native GP differential and benchmark suite
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -451,3 +456,64 @@ jobs:
             dist/motpe-pareto-image/motpe-pareto-front.png
             dist/motpe-pareto-image/result.json
           if-no-files-found: error
+
+  gp-validation:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.gp_validation && github.ref == 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12.10'
+      - name: Install pinned GP reference dependencies
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          pins = json.load(open("upstream.json", encoding="utf-8"))
+          oracle = pins["generation"]["upstream_oracle"]
+          pip = [sys.executable, "-m", "pip", "install"]
+          subprocess.run(pip + ["--index-url", "https://download.pytorch.org/whl/cpu",
+                                "torch==" + oracle["torch"].split("+")[0]], check=True)
+          subprocess.run(pip + ["optuna==" + pins["optuna"], "numpy==" + oracle["numpy"],
+                                "scipy==" + oracle["scipy"]], check=True)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as out:
+              print(f"OPTUNA_CI_PYTHON={sys.executable}", file=out)
+          PY
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2026a
+      - name: GP component and fit differential checks
+        uses: matlab-actions/run-command@v3
+        with:
+          command: >-
+            addpath(fullfile(pwd,'matlab'));
+            results=runtests(fullfile(pwd,'tests','matlab','test_gp_live_upstream.m'));
+            assertSuccess(results);
+      - name: Upstream benchmark
+        run: python validation_test/gp_benchmark.py gp-upstream.json
+      - name: MATLAB benchmark
+        uses: matlab-actions/run-command@v3
+        with:
+          command: >-
+            addpath(fullfile(pwd,'matlab'),fullfile(pwd,'validation_test'));
+            run_gp_benchmark(fullfile(pwd,'gp-upstream.json'),fullfile(pwd,'gp-benchmark.json'));
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: gp-benchmark-${{ matrix.os }}
+          path: |
+            gp-upstream.json
+            gp-benchmark.json

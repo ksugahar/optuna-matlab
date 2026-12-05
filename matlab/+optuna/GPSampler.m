@@ -9,10 +9,11 @@ classdef GPSampler < optuna.BaseSampler
         Seed (1,1) double = 0
         NStartupTrials (1,1) double = 10
         DeterministicObjective (1,1) logical = false
-        Backend (1,1) string = "upstream-python"
+        Backend (1,1) string = "matlab-native"
         CandidateCount (1,1) double = 2048
         LocalSearchCount (1,1) double = 10
         MonteCarloSamples (1,1) double = 128
+        Kernel (1,1) optuna.gp.BaseKernel = optuna.gp.Matern52Kernel()
         ConstraintsFcn = []
         Stream
     end
@@ -33,7 +34,7 @@ classdef GPSampler < optuna.BaseSampler
     end
 
     properties (Constant, Access=private)
-        StateSchema = "optuna.gp-sampler-state.v1"
+        StateSchema = "optuna.gp-sampler-state.v2"
         SamplerName = "gp"
     end
 
@@ -44,13 +45,14 @@ classdef GPSampler < optuna.BaseSampler
                 options.NStartupTrials (1,1) double ...
                     {mustBeInteger,mustBeNonnegative} = 10
                 options.DeterministicObjective (1,1) logical = false
-                options.Backend (1,1) string = "upstream-python"
+                options.Backend (1,1) string = "matlab-native"
                 options.CandidateCount (1,1) double ...
                     {mustBeInteger,mustBePositive} = 2048
                 options.LocalSearchCount (1,1) double ...
                     {mustBeInteger,mustBeNonnegative} = 10
                 options.MonteCarloSamples (1,1) double ...
                     {mustBeInteger,mustBePositive} = 128
+                options.Kernel (1,1) optuna.gp.BaseKernel = optuna.gp.Matern52Kernel()
                 options.ConstraintsFcn = []
             end
             if options.CandidateCount<16
@@ -74,7 +76,14 @@ classdef GPSampler < optuna.BaseSampler
             obj.Seed=optuna.internal.resolveSeed(options.Seed);
             obj.NStartupTrials=double(options.NStartupTrials);
             obj.DeterministicObjective=options.DeterministicObjective;
+            if options.Backend=="upstream-python" && string(class(options.Kernel))~="optuna.gp.Matern52Kernel"
+                error("optuna:GPKernelBackend", "Custom kernels require Backend='matlab-native'.");
+            end
+            if strlength(options.Kernel.id)==0
+                error("optuna:GPKernelBackend","The kernel must provide a state identifier.");
+            end
             obj.Backend=options.Backend;
+            obj.Kernel=options.Kernel;
             obj.CandidateCount=double(options.CandidateCount);
             obj.LocalSearchCount=double(options.LocalSearchCount);
             obj.MonteCarloSamples=double(options.MonteCarloSamples);
@@ -684,8 +693,9 @@ classdef GPSampler < optuna.BaseSampler
                 objectives,trialNumbers,pending,constraints,constraintPresent)
             finished=~pending;
             x=observations(finished,:);
-            y=objectives(finished,:);
-            finishedNumbers=trialNumbers(finished);
+            signs=ones(1,size(objectives,2));
+            signs(string(study.Directions)=="minimize")=-1;
+            y=objectives(finished,:).*signs;
             categorical=obj.categoricalMask(searchSpace);
             candidates=obj.candidatePool(x,categorical,searchSpace);
             objectiveModels=cell(1,size(y,2));
@@ -694,52 +704,74 @@ classdef GPSampler < optuna.BaseSampler
             end
             for objective=1:size(y,2)
                 [objectiveModels{objective},obj.ObjectiveTheta{objective}]= ...
-                    optuna.internal.GaussianProcess.fit( ...
-                    x,y(:,objective),categorical, ...
-                    obj.DeterministicObjective,obj.ObjectiveTheta{objective});
+                    optuna.internal.GaussianProcess.fit(x,y(:,objective),categorical, ...
+                    obj.DeterministicObjective,obj.ObjectiveTheta{objective},obj.Kernel);
             end
-            [probability,constraintModels]=obj.probabilityFeasible( ...
-                candidates,x,constraints(finished,:), ...
+            [~,constraintModels]=obj.probabilityFeasible( ...
+                zeros(0,size(x,2)),x,constraints(finished,:), ...
                 constraintPresent(finished),categorical);
-            obj.ConstraintTheta=cell(numel(constraintModels),1);
-            for index=1:numel(constraintModels)
-                obj.ConstraintTheta{index}=constraintModels{index}.theta;
-            end
-            feasible=obj.feasibleMask(study,finishedNumbers);
-            if size(y,2)==1
-                acquisition=obj.expectedImprovement( ...
-                    objectiveModels{1},candidates,y(:,1), ...
-                    study.Directions(1),feasible,probability);
-                running=observations(pending,:);
-                acquisition=acquisition.*obj.pendingPenalty( ...
-                    candidates,running,categorical);
-                [refined,refinedAcquisition]=obj.refineSingleAcquisition( ...
-                    candidates,acquisition,objectiveModels{1},y(:,1), ...
-                    study.Directions(1),feasible,constraintModels, ...
-                    running,categorical,searchSpace);
-                candidates=[candidates;refined];
-                acquisition=[acquisition;refinedAcquisition];
-            else
-                acquisition=obj.expectedHypervolumeImprovement( ...
-                    objectiveModels,candidates,y,study.Directions, ...
-                    feasible,probability);
-                running=observations(pending,:);
-                acquisition=acquisition.*obj.pendingPenalty( ...
-                    candidates,running,categorical);
-            end
-            if all(~isfinite(acquisition)) || all(acquisition<=0)
-                uncertainty=zeros(size(candidates,1),1);
-                for objective=1:numel(objectiveModels)
-                    [~,standardDeviation]=optuna.internal. ...
-                        GaussianProcess.predict( ...
-                        objectiveModels{objective},candidates);
-                    uncertainty=uncertainty+standardDeviation;
+            obj.ConstraintTheta=cellfun(@(model)model.theta,constraintModels,UniformOutput=false);
+            feasible=obj.feasibleMask(study,trialNumbers(finished));
+            standardized=optuna.internal.GaussianProcess.standardize(y);
+            threshold=-inf;
+            lower=[];
+            upper=[];
+            draws=[];
+            if any(feasible)
+                if size(y,2)==1
+                    threshold=max(standardized(feasible,1));
+                else
+                    [lower,upper]=optuna.internal.GPAcquisition.boxes(standardized(feasible,:));
+                    qmcSeed=randi(obj.Stream,2^30)-1;
+                    qmc=optuna.QMCSampler(QMCType="sobol",Scramble=true,Seed=qmcSeed);
+                    uniforms=qmc.unitPoints(size(y,2),obj.MonteCarloSamples);
+                    draws=sqrt(2)*erfinv(2*min(max(uniforms,eps),1-eps)-1);
                 end
-                acquisition=probability.*uncertainty.* ...
-                    obj.pendingPenalty(candidates,running,categorical);
             end
-            [~,best]=max(acquisition);
-            values=obj.decodePoint(candidates(best,:),searchSpace);
+            running=observations(pending,:);
+            if isempty(running)
+                acquisition=@(points)obj.nativeAcquisition(points,objectiveModels,threshold, ...
+                    constraintModels,lower,upper,draws);
+            else
+                base=cell(1,numel(objectiveModels)+numel(constraintModels));
+                seed=randi(obj.Stream,2^30)-1;
+                for index=1:numel(base)
+                    qmc=optuna.QMCSampler(QMCType="sobol",Scramble=true,Seed=seed+index-1);
+                    uniform=qmc.unitPoints(size(running,1)+1,obj.MonteCarloSamples);
+                    base{index}=sqrt(2)*erfinv(2*min(max(uniform,eps),1-eps)-1);
+                end
+                acquisition=optuna.internal.GPAcquisition.pendingUtility(objectiveModels, ...
+                    constraintModels,standardized(feasible,:),threshold,running,base);
+            end
+            values=obj.decodePoint(obj.optimizeNativeAcquisition( ...
+                acquisition,candidates,searchSpace),searchSpace);
+        end
+
+        function score=nativeAcquisition(obj,points,models,threshold, ...
+                constraintModels,lower,upper,draws)
+            gp= @optuna.internal.GaussianProcess.posterior;
+            score=zeros(size(points,1),1);
+            if numel(models)==1
+                [mu,variance]=gp(models{1},points);
+                score=optuna.internal.GPAcquisition.logEI(mu,variance,threshold);
+            elseif ~isempty(draws)
+                means=zeros(size(points,1),numel(models));
+                deviations=zeros(size(means));
+                for objective=1:numel(models)
+                    [means(:,objective),variance]=gp(models{objective},points);
+                    deviations(:,objective)=sqrt(variance+1e-12);
+                end
+                for row=1:size(points,1)
+                    samples=means(row,:)+deviations(row,:).*draws;
+                    score(row)=optuna.internal.GPAcquisition.logEHVI(samples,lower,upper);
+                end
+            end
+            for constraint=1:numel(constraintModels)
+                model=constraintModels{constraint};
+                [mu,variance]=gp(model,points);
+                threshold=-model.center/max(model.scale,1e-10);
+                score=score+optuna.internal.GPAcquisition.logPI(-mu,variance,-threshold);
+            end
         end
 
         function candidates=candidatePool( ...
@@ -771,59 +803,75 @@ classdef GPSampler < optuna.BaseSampler
             candidates=unique(candidates,"rows","stable");
         end
 
-        function [refined,acquisition]=refineSingleAcquisition( ...
-                obj,candidates,initialAcquisition,model,values,direction, ...
-                feasible,constraintModels,pending,categorical,searchSpace)
-            refined=zeros(0,size(candidates,2));
-            acquisition=zeros(0,1);
-            continuous=find(~categorical);
-            if obj.LocalSearchCount==0 || isempty(continuous)
-                return
+        function point=optimizeNativeAcquisition(obj,acquisition,candidates,searchSpace)
+            scores=acquisition(candidates);
+            [best,first]=max(scores);
+            point=candidates(first,:);
+            weights=exp(scores-best);
+            weights(first)=0;
+            starts=first;
+            for index=2:obj.LocalSearchCount
+                total=sum(weights);
+                if total<=0 || ~isfinite(total), break, end
+                chosen=find(cumsum(weights)>rand(obj.Stream)*total,1);
+                starts(end+1)=chosen;
+                weights(chosen)=0;
             end
-            finite=initialAcquisition;
-            finite(~isfinite(finite))=-Inf;
-            [~,order]=sort(finite,"descend");
-            count=min(obj.LocalSearchCount,numel(order));
-            anchors=candidates(order(1:count),:);
-            anchorAcquisition=initialAcquisition(order(1:count));
-            steps=[0.2 0.08 0.032 0.0128 0.00512];
-            for step=steps
-                probes=zeros(count*(1+2*numel(continuous)),size(anchors,2));
-                owners=zeros(size(probes,1),1);
-                cursor=1;
-                for anchorIndex=1:count
-                    probes(cursor,:)=anchors(anchorIndex,:);
-                    owners(cursor)=anchorIndex;
-                    cursor=cursor+1;
-                    for dimension=reshape(continuous,1,[])
-                        lower=anchors(anchorIndex,:);
-                        upper=anchors(anchorIndex,:);
-                        lower(dimension)=max(0,lower(dimension)-step);
-                        upper(dimension)=min(1,upper(dimension)+step);
-                        probes(cursor,:)=lower;
-                        owners(cursor)=anchorIndex;
-                        probes(cursor+1,:)=upper;
-                        owners(cursor+1)=anchorIndex;
-                        cursor=cursor+2;
-                    end
+            grids=cell(1,numel(searchSpace));
+            continuous=true(size(grids));
+            for axis=1:numel(grids)
+                distribution=searchSpace(axis).distribution;
+                if distribution.kind=="categorical"
+                    grids{axis}=linspace(0,1,numel(distribution.choices));
+                elseif isfinite(distribution.step)
+                    raw=distribution.low:distribution.step:distribution.high;
+                    if distribution.log, raw=log(raw); end
+                    grids{axis}=(raw-raw(1))/max(raw(end)-raw(1),eps);
                 end
-                probes=obj.quantizeCategorical(probes,categorical,searchSpace);
-                probabilities=obj.probabilityFromModels( ...
-                    constraintModels,probes);
-                probeAcquisition=obj.expectedImprovement( ...
-                    model,probes,values,direction,feasible,probabilities).* ...
-                    obj.pendingPenalty(probes,pending,categorical);
-                for anchorIndex=1:count
-                    local=find(owners==anchorIndex);
-                    [bestValue,bestOffset]=max(probeAcquisition(local));
-                    if bestValue>anchorAcquisition(anchorIndex)
-                        anchors(anchorIndex,:)=probes(local(bestOffset),:);
-                        anchorAcquisition(anchorIndex)=bestValue;
-                    end
-                end
+                continuous(axis)=isempty(grids{axis});
             end
-            refined=anchors;
-            acquisition=anchorAcquisition;
+            if obj.LocalSearchCount==0, return, end
+            for start=starts
+                anchor=candidates(start,:);
+                score=scores(start);
+                for sweep=1:25
+                    previous=score;
+                    if any(continuous)
+                        loss=@(u)obj.acquisitionLoss(u,anchor,continuous,acquisition);
+                        u=anchor(continuous)';
+                        u=optuna.internal.gpQuasiNewton(loss,u,zeros(size(u)),ones(size(u)),1e-4);
+                        proposal=anchor;
+                        proposal(continuous)=u';
+                        value=acquisition(proposal);
+                        if value>score, anchor=proposal; score=value; end
+                    end
+                    for axis=find(~continuous)
+                        grid=grids{axis};
+                        proposals=repmat(anchor,numel(grid),1);
+                        proposals(:,axis)=grid';
+                        [value,row]=max(acquisition(proposals));
+                        if value>score, anchor=proposals(row,:); score=value; end
+                    end
+                    if score<=previous+1e-4, break, end
+                end
+                if score>best, point=anchor; best=score; end
+            end
+        end
+
+        function [value,gradient]=acquisitionLoss(~,u,anchor,continuous,acquisition)
+            dims=numel(u);
+            anchor(continuous)=u';
+            points=repmat(anchor,1+2*dims,1);
+            lower=max(u-1e-5,0);
+            upper=min(u+1e-5,1);
+            axes=find(continuous);
+            for axis=1:dims
+                points(axis+1,axes(axis))=lower(axis);
+                points(axis+dims+1,axes(axis))=upper(axis);
+            end
+            scores=-acquisition(points);
+            value=scores(1);
+            gradient=(scores(dims+2:end)-scores(2:dims+1))./(upper-lower);
         end
 
         function [probability,models]=probabilityFeasible( ...
@@ -848,7 +896,7 @@ classdef GPSampler < optuna.BaseSampler
                 [models{constraint},theta]=optuna.internal. ...
                     GaussianProcess.fit(x(rows,:),constraints(rows,constraint), ...
                     categorical,obj.DeterministicObjective, ...
-                    obj.ConstraintTheta{constraint});
+                    obj.ConstraintTheta{constraint},obj.Kernel);
                 models{constraint}.theta=theta;
                 [meanValue,stdValue]=optuna.internal. ...
                     GaussianProcess.predict(models{constraint},candidates);
@@ -856,129 +904,6 @@ classdef GPSampler < optuna.BaseSampler
                 probability=probability.*(0.5*erfc(-z/sqrt(2)));
             end
             probability=max(probability,realmin("double"));
-        end
-
-        function probability=probabilityFromModels(~,models,candidates)
-            probability=ones(size(candidates,1),1);
-            for constraint=1:numel(models)
-                [meanValue,stdValue]=optuna.internal. ...
-                    GaussianProcess.predict(models{constraint},candidates);
-                z=(0-meanValue)./max(stdValue,1e-12);
-                probability=probability.*(0.5*erfc(-z/sqrt(2)));
-            end
-            probability=max(probability,realmin("double"));
-        end
-
-        function acquisition=expectedImprovement(~,model,candidates,values, ...
-                direction,feasible,probability)
-            [meanValue,stdValue]=optuna.internal. ...
-                GaussianProcess.predict(model,candidates);
-            if string(direction)=="minimize"
-                meanValue=-meanValue;
-                signedValues=-values;
-            else
-                signedValues=values;
-            end
-            if any(feasible)
-                best=max(signedValues(feasible));
-                improvement=meanValue-best;
-                z=improvement./max(stdValue,1e-12);
-                expected=improvement.*(0.5*erfc(-z/sqrt(2)))+ ...
-                    stdValue.*exp(-0.5*z.^2)/sqrt(2*pi);
-                expected(stdValue<1e-12)=max(improvement(stdValue<1e-12),0);
-            else
-                expected=ones(size(meanValue));
-            end
-            acquisition=max(expected,0).*probability;
-        end
-
-        function acquisition=expectedHypervolumeImprovement(obj,models, ...
-                candidates,values,directions,feasible,probability)
-            if ~any(feasible)
-                acquisition=probability;
-                return
-            end
-            signs=ones(1,numel(directions));
-            signs(string(directions)=="maximize")=-1;
-            front=values(feasible,:).*signs;
-            worst=max(front,[],1);
-            span=max(front,[],1)-min(front,[],1);
-            reference=worst+max(0.1*max(span,abs(worst)),1e-9);
-            means=zeros(size(candidates,1),numel(models));
-            deviations=zeros(size(means));
-            for objective=1:numel(models)
-                [means(:,objective),deviations(:,objective)]= ...
-                    optuna.internal.GaussianProcess.predict( ...
-                    models{objective},candidates);
-            end
-            if numel(models)==2
-                uniforms=min(max(rand(obj.Stream,obj.MonteCarloSamples, ...
-                    numel(models)),eps),1-eps);
-                normals=sqrt(2)*erfinv(2*uniforms-1);
-                first=means(:,1)+deviations(:,1).*normals(:,1)';
-                second=means(:,2)+deviations(:,2).*normals(:,2)';
-                samples=[first(:),second(:)].*signs;
-                improvement=optuna.internal.ParetoSupport. ...
-                    hypervolumeImprovement2D( ...
-                    samples,front,reference);
-                acquisition=mean(reshape(improvement, ...
-                    size(candidates,1),obj.MonteCarloSamples),2).*probability;
-                return
-            end
-            % For three or more objectives, integrate the probability of
-            % dominating objective-space Sobol nodes.  This is the same
-            % EHVI integral, evaluated in a vectorized bounded domain, and
-            % avoids one recursive hypervolume solve per posterior draw.
-            signedMeans=means.*signs;
-            lower=min([front;signedMeans-4*deviations],[],1);
-            span=max(reference-lower,1e-12);
-            qmcSeed=randi(obj.Stream,2^30)-1;
-            qmc=optuna.QMCSampler(QMCType="sobol", ...
-                Scramble=true,Seed=qmcSeed);
-            integration=lower+qmc.unitPoints( ...
-                numel(models),obj.MonteCarloSamples).*span;
-            dominated=false(size(integration,1),1);
-            for point=1:size(front,1)
-                dominated=dominated | all( ...
-                    integration>=front(point,:),2);
-            end
-            integration=integration(~dominated,:);
-            if isempty(integration)
-                acquisition=zeros(size(candidates,1),1);
-            else
-                dominanceProbability=ones( ...
-                    size(candidates,1),size(integration,1));
-                for objective=1:numel(models)
-                    z=(integration(:,objective)'- ...
-                        signedMeans(:,objective))./ ...
-                        max(deviations(:,objective),1e-12);
-                    dominanceProbability=dominanceProbability.* ...
-                        (0.5*erfc(-z/sqrt(2)));
-                end
-                acquisition=prod(span)*mean(dominanceProbability,2);
-            end
-            acquisition=acquisition.*probability;
-        end
-
-        function penalty=pendingPenalty(~,candidates,pending,categorical)
-            penalty=ones(size(candidates,1),1);
-            if isempty(pending), return, end
-            for candidate=1:size(candidates,1)
-                difference=candidates(candidate,:)-pending;
-                difference(:,categorical)= ...
-                    difference(:,categorical)~=0;
-                distance=min(sum(difference.^2,2));
-                % Kriging-believer in Optuna excludes the immediate basin
-                % around each pending point.  This bounded surrogate keeps
-                % the same anti-duplicate behavior without refitting the GP.
-                exclusionRadiusSquared=0.01;
-                if distance<=exclusionRadiusSquared
-                    penalty(candidate)=1e-12;
-                else
-                    penalty(candidate)=max(1-exp( ...
-                        -(distance-exclusionRadiusSquared)/0.04),1e-12);
-                end
-            end
         end
 
         function feasible=feasibleMask(~,study,trialNumbers)
@@ -1170,17 +1095,20 @@ classdef GPSampler < optuna.BaseSampler
             end
             if obj.Restored, return, end
             state=study.samplerState(obj.SamplerName,obj.StateSchema);
+            if isempty(state) && ~isempty(study.samplerState(obj.SamplerName,"optuna.gp-sampler-state.v1"))
+                error("optuna:GPState","This study contains an incompatible GP sampler state.");
+            end
             if ~isempty(state), obj.restoreState(state); end
             obj.Restored=true;
         end
 
         function restoreState(obj,state)
             required=["schema","seed","random_state", ...
-                "objective_theta","constraint_theta"];
+                "objective_theta","constraint_theta","kernel_id"];
             if ~isstruct(state) || ~isscalar(state) || ...
                     any(~isfield(state,required)) || ...
                     string(state.schema)~=obj.StateSchema || ...
-                    double(state.seed)~=obj.Seed
+                    double(state.seed)~=obj.Seed || string(state.kernel_id)~=string(obj.Kernel.id)
                 error("optuna:GPState", ...
                     "Stored GP sampler state is invalid or incompatible.");
             end
@@ -1196,7 +1124,7 @@ classdef GPSampler < optuna.BaseSampler
 
         function recordState(obj,study,trialNumber)
             state=struct("schema",obj.StateSchema,"seed",obj.Seed, ...
-                "random_state",obj.Stream.State, ...
+                "random_state",obj.Stream.State,"kernel_id",string(obj.Kernel.id), ...
                 "objective_theta",{obj.ObjectiveTheta}, ...
                 "constraint_theta",{obj.ConstraintTheta});
             generation=sum(study.TrialTable.State=="COMPLETE");

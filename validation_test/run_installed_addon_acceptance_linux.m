@@ -32,6 +32,20 @@ results = runtests(fullfile(repoRoot, 'tests', 'matlab', 'test_optuna_native_cpu
 assert(isscalar(results));
 assertSuccess(results);
 assert(~any([results.Incomplete]));
+pythonBefore = pyenv;
+assert(string(pythonBefore.Status)=="NotLoaded");
+gpSingle = optuna.Study(Sampler=optuna.GPSampler(Seed=17,NStartupTrials=3, ...
+    CandidateCount=32,LocalSearchCount=2,Backend="matlab-native"),AutoSave=false);
+singleTrials = gpSingle.optimize(@(trial)trial.suggest_float("x",-1,1)^2,6);
+gpMulti = optuna.Study(Sampler=optuna.GPSampler(Seed=17,NStartupTrials=3, ...
+    CandidateCount=32,LocalSearchCount=2,MonteCarloSamples=16, ...
+    Backend="matlab-native"),Directions=["minimize","minimize"],AutoSave=false);
+multiTrials = gpMulti.optimize(@gpPair,6);
+assert(height(singleTrials)==6 && height(multiTrials)==6);
+pythonAfter = pyenv;
+assert(string(pythonAfter.Status)=="NotLoaded" && ...
+    isequal(pythonBefore.Executable,pythonAfter.Executable));
+clear gpSingle singleTrials gpMulti multiTrials
 clear study trials
 clear optuna_mex
 clear uninstall
@@ -40,11 +54,17 @@ after = matlab.addons.installedAddons;
 assert(~any(string(after.Identifier) == id), 'The add-on is still installed.');
 receipt = struct(source_sha=string(build.source_sha), matlab=string(version), ...
     mltbx_sha256=string(getenv('EXPECTED_MLTBX_SHA256')), mex_sha256=string(build.mex_sha256), ...
-    trials=4, oracle_tests=numel(results), uninstalled=true);
+    trials=4, gp_single_trials=6, gp_multi_trials=6, python_loaded=false, ...
+    oracle_tests=numel(results), uninstalled=true);
 writelines(string(jsonencode(receipt, PrettyPrint=true)), evidence);
 end
 
 function restoreFolder(setting, root)
 clearTemporaryValue(setting);
 if isfolder(root), rmdir(root, 's'); end
+end
+
+function values=gpPair(trial)
+x=trial.suggest_float("x",-1,1);
+values=[x^2,(x-0.5)^2];
 end
