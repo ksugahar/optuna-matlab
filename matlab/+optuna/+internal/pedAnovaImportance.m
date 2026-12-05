@@ -1,5 +1,5 @@
 function [names, scores] = pedAnovaImportance(study, numbers, losses, options)
-%PEDANOVAIMPORTANCE Conditional PED-ANOVA, following Optuna 5.1.0.
+%PEDANOVAIMPORTANCE Conditional PED-ANOVA, following the pinned Optuna release.
 % Upstream Optuna is by Preferred Networks, Inc. This is an unofficial port.
 if ~(0 < options.target_quantile && options.target_quantile < ...
         options.region_quantile && options.region_quantile <= 1)

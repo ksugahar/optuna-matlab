@@ -1,5 +1,5 @@
 function trees = importanceForest(x, y, seed, treeCount, maxDepth)
-%IMPORTANCEFOREST Dense squared-error trees for Optuna 5.1.0 importance.
+%IMPORTANCEFOREST Dense squared-error trees for the pinned Optuna release importance.
 % Reproduces the scikit-learn 1.9.1 forest's default bootstrap and splitter.
 % BSD 3-Clause License
 %

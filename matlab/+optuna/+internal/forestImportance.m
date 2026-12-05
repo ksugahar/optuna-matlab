@@ -89,18 +89,21 @@ trees = optuna.internal.importanceForest(x(finite,:),targets(finite), ...
 coordinates = repelem((1:numel(names)).',widths);
 if fanova
     limits = vertcat(bounds{:});
+    byTree = zeros(numel(names),numel(trees));
     used = 0;
     for t = 1:numel(trees)
         [fractions, variance] = marginalFractions(trees{t},limits,coordinates,numel(names));
         if variance > 0
-            scores = scores + fractions;
             used = used + 1;
+            byTree(:,used) = fractions;
         end
     end
     if used == 0
         error("optuna:ImportanceVariance","Encountered zero total variance in all trees.");
     end
-    scores = scores/used;
+    for p = 1:numel(names)
+        scores(p) = pairwiseSum(byTree(p,1:used))/used;
+    end
 else
     for t = 1:numel(trees)
         tree = trees{t};
@@ -148,11 +151,18 @@ for j = splits
     lower(b,f) = tree(j,2);
 end
 leaf = tree(:,1)==0;
-lower = lower(leaf,:);
-upper = upper(leaf,:);
-width = upper-lower;
-values = tree(leaf,5);
-variance = weightedVariance(values,prod(width,2));
+means = tree(:,5);
+volumes = prod(upper-lower,2);
+active = false(nodes,dims);
+for j = fliplr(splits)
+    a = tree(j,3);
+    b = tree(j,4);
+    volumes(j) = volumes(a)+volumes(b);
+    means(j) = (means(a)*volumes(a)+means(b)*volumes(b))/volumes(j);
+    active(j,:) = active(a,:) | active(b,:);
+    active(j,tree(j,1)) = true;
+end
+variance = weightedVariance(means(leaf),volumes(leaf));
 result = zeros(count,1);
 if variance <= 0
     return
@@ -162,7 +172,6 @@ for p = 1:count
     if isempty(selected)
         continue
     end
-    integrated = prod(width(:,coordinates~=p),2);
     cuts = cell(numel(selected),1);
     sizes = zeros(numel(selected),1);
     for k = 1:numel(selected)
@@ -175,29 +184,80 @@ for p = 1:count
     weight = zeros(size(predicted));
     for point = 1:numel(predicted)
         code = point-1;
-        match = true(size(values));
-        volume = 1;
-        for k = 1:numel(selected)
+        sample = NaN(1,dims);
+        cellWidths = zeros(1,numel(selected));
+        for k = numel(selected):-1:1
             f = selected(k);
             bin = mod(code,sizes(k))+1;
             code = floor(code/sizes(k));
-            left = cuts{k}(bin);
-            right = cuts{k}(bin+1);
-            center = (left+right)/2;
-            match = match & (center>lower(:,f) | lower(:,f)==limits(f,1)) ...
-                & (center<=upper(:,f) | upper(:,f)==limits(f,2));
-            volume = volume*(right-left);
+            low = cuts{k}(bin);
+            high = cuts{k}(bin+1);
+            sample(f) = (low+high)/2;
+            cellWidths(k) = high-low;
         end
-        density = sum(integrated(match));
-        predicted(point) = sum(values(match).*integrated(match))/density;
-        weight(point) = density*volume;
+        stack = zeros(nodes,1);
+        stack(1) = 1;
+        pending = 1;
+        representatives = zeros(nodes,1);
+        n = 0;
+        while pending > 0
+            j = stack(pending);
+            pending = pending-1;
+            f = tree(j,1);
+            if f > 0 && isfinite(sample(f))
+                pending = pending+1;
+                if sample(f) <= tree(j,2)
+                    stack(pending) = tree(j,3);
+                else
+                    stack(pending) = tree(j,4);
+                end
+            elseif f > 0 && any(active(j,selected))
+                stack(pending+1:pending+2) = tree(j,3:4);
+                pending = pending+2;
+            else
+                n = n+1;
+                representatives(n) = j;
+            end
+        end
+        representatives = representatives(1:n);
+        widths = upper(representatives,selected)-lower(representatives,selected);
+        partial = volumes(representatives)./prod(widths,2);
+        density = pairwiseSum(partial);
+        predicted(point) = pairwiseSum(means(representatives).*partial)/density;
+        weight(point) = density*prod(cellWidths);
     end
     result(p) = max(0,weightedVariance(predicted,weight))/variance;
 end
 end
 
 function value = weightedVariance(values, weights)
-total = sum(weights);
-average = sum(values.*weights)/total;
-value = sum((values-average).^2.*weights)/total;
+total = pairwiseSum(weights);
+average = pairwiseSum(values.*weights)/total;
+residual = values-average;
+value = pairwiseSum((residual.*residual).*weights)/total;
+end
+
+function total = pairwiseSum(values)
+% Match NumPy's contiguous float64 reduction in fANOVA.
+n = numel(values);
+if n < 8
+    total = 0;
+    for k = 1:n
+        total = total+values(k);
+    end
+elseif n <= 128
+    carries = values(1:8);
+    width = n-mod(n,8);
+    for k = 9:8:width
+        carries = carries+values(k:k+7);
+    end
+    total = ((carries(1)+carries(2))+(carries(3)+carries(4))) + ...
+        ((carries(5)+carries(6))+(carries(7)+carries(8)));
+    for k = width+1:n
+        total = total+values(k);
+    end
+else
+    middle = 8*floor(n/16);
+    total = pairwiseSum(values(1:middle))+pairwiseSum(values(middle+1:end));
+end
 end
