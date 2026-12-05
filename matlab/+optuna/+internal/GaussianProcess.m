@@ -1,35 +1,31 @@
 classdef GaussianProcess
     %GAUSSIANPROCESS Toolbox-free Optuna GP regression (optuna/_gp/gp.py, MIT).
     methods (Static)
-        function [model, theta] = fit(x, y, categorical, deterministic, initialTheta, kernel)
+        function [model, theta] = fit(x, y, categorical, deterministic, initialTheta)
             arguments
                 x double
                 y double
                 categorical logical
                 deterministic (1,1) logical = false
                 initialTheta double = zeros(0,1)
-                kernel (1,1) optuna.gp.BaseKernel = optuna.gp.Matern52Kernel()
             end
             if isempty(x) || size(x,1) ~= numel(y) || ...
                     size(x,2) ~= numel(categorical) || any(~isfinite(x),"all") || any(isnan(y),"all")
                 error("optuna:GPObservations", "GP observations must be aligned and valid.");
             end
             [standardized, center, scale] = optuna.internal.GaussianProcess.standardize(y(:));
-            kernel = kernel.configure(categorical);
             dims = size(x,2);
-            defaults = kernel.initialTheta(dims);
-            [lo, hi] = kernel.thetaBounds(dims);
             minimumNoise = 1e-6;
-            defaults = [defaults(:); log(1-0.99*minimumNoise)];
-            lo = [lo(:); -inf];
-            hi = [hi(:); inf];
+            defaults = [zeros(dims+1,1);log(1-0.99*minimumNoise)];
+            lo = -inf(size(defaults));
+            hi = inf(size(defaults));
             if numel(initialTheta) == numel(defaults) && all(isfinite(initialTheta),"all")
                 start = initialTheta(:);
                 start(end) = log(exp(start(end))+0.01*minimumNoise);
             else
                 start = defaults;
             end
-            objective = @(t)optuna.internal.GaussianProcess.loss(t,x,standardized,kernel,deterministic);
+            objective = @(t)optuna.internal.GaussianProcess.loss(t,x,standardized,categorical,deterministic);
             [theta, success] = optuna.internal.gpQuasiNewton(objective,start,lo,hi,1e-2);
             if ~success && ~isequal(start,defaults)
                 [theta, success] = optuna.internal.gpQuasiNewton(objective,defaults,lo,hi,1e-2);
@@ -41,8 +37,8 @@ classdef GaussianProcess
                 theta = defaults;
             end
             [~, ~, factor, alpha] = optuna.internal.GaussianProcess.loss( ...
-                theta,x,standardized,kernel,deterministic);
-            model = struct("x",x,"kernel",kernel,"theta",theta,"factor",factor, ...
+                theta,x,standardized,categorical,deterministic);
+            model = struct("x",x,"categorical",categorical,"theta",theta,"factor",factor, ...
                 "alpha",alpha,"center",center,"scale",scale);
         end
 
@@ -61,12 +57,13 @@ classdef GaussianProcess
             z = (y-center)./max(1e-10,scale);
         end
 
-        function [value, gradient, factor, alpha] = loss(theta,x,y,kernel,deterministic)
+        function [value, gradient, factor, alpha] = loss(theta,x,y,categorical,deterministic)
             kernelTheta = theta(1:end-1);
-            [prior, priorGradient] = kernel.logPrior(kernelTheta);
+            [prior, priorGradient] = optuna.internal.GaussianProcess.logPrior(kernelTheta);
             noiseExtra = exp(theta(end))*double(~deterministic);
             noise = 1e-6+noiseExtra;
-            covariance = kernel.evaluate(x,x,kernelTheta)+noise*eye(size(x,1));
+            [matrix,derivatives] = optuna.internal.GaussianProcess.covariance(x,x,kernelTheta,categorical);
+            covariance = matrix+noise*eye(size(x,1));
             if ~isfinite(prior) || any(~isfinite(covariance),"all")
                 value = inf;
                 gradient = nan(size(theta));
@@ -88,7 +85,6 @@ classdef GaussianProcess
             if nargout > 1
                 inverseFactor = factor\eye(size(factor));
                 weights = 0.5*(inverseFactor'*inverseFactor-alpha*alpha');
-                derivatives = kernel.gradient(x,kernelTheta);
                 kernelGradient = reshape(sum(weights.*derivatives,[1 2]),[],1)-priorGradient(:);
                 gradient = [kernelGradient; noiseExtra*(trace(weights)+30-0.1/noise)];
             end
@@ -106,17 +102,52 @@ classdef GaussianProcess
                 error("optuna:GPPrediction", "GP query points must be finite and dimension-compatible.");
             end
             theta = model.theta(1:end-1);
-            cross = model.kernel.evaluate(model.x,query,theta);
+            cross = optuna.internal.GaussianProcess.covariance(model.x,query,theta,model.categorical);
             mu = cross'*model.alpha;
             projected = model.factor\cross;
-            diagonal = model.kernel.diagonal(query,theta);
+            diagonal = exp(theta(end));
             if joint
-                variance = model.kernel.evaluate(query,query,theta)-projected'*projected;
+                variance = optuna.internal.GaussianProcess.covariance(query,query,theta,model.categorical)-projected'*projected;
                 variance = (variance+variance')/2;
                 variance(1:size(variance,1)+1:end) = max(diag(variance),0);
             else
                 variance = max(diagonal-sum(projected.^2,1)',0);
             end
+        end
+        function [matrix,derivatives] = covariance(x1,x2,theta,categorical)
+            % Optuna optuna/_gp/gp.py (MIT). Category labels use mismatch distance.
+            dims = size(x1,2);
+            distance = zeros(size(x1,1),size(x2,1));
+            if nargout>1
+                components = zeros(size(x1,1),size(x2,1),dims);
+            end
+            for dim = 1:dims
+                delta = x1(:,dim)-x2(:,dim)';
+                if categorical(dim)
+                    delta = double(delta~=0);
+                end
+                weighted = exp(theta(dim))*delta.^2;
+                distance = distance+weighted;
+                if nargout>1
+                    components(:,:,dim) = weighted;
+                end
+            end
+            radius = sqrt(5*distance);
+            decay = exp(-radius);
+            scale = exp(theta(end));
+            matrix = scale*((1+radius+radius.^2/3).*decay);
+            if nargout>1
+                slope = -(5/6)*(1+radius).*decay;
+                derivatives = cat(3,(scale*slope).*components,matrix);
+            end
+        end
+
+        function [value,derivative] = logPrior(theta)
+            % Optuna optuna/_gp/prior.py (MIT).
+            q = exp(theta(1:end-1));
+            scale = exp(theta(end));
+            value = -0.1*sum(q+1./q)+theta(end)-scale;
+            derivative = [0.1*(1./q-q);1-scale];
         end
     end
 end

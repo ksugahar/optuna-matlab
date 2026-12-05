@@ -295,22 +295,10 @@ numbers and does not import Python or SciPy at MATLAB runtime.
 
 ### Gaussian-process sampling
 
-`optuna.GPSampler` defaults to the MATLAB-native backend with an ARD Matérn-5/2
-kernel. This backend supports single- and multi-objective studies, named
-constraints, and mixed search spaces without starting Python.
-Set `Backend="upstream-python"` to run the pinned upstream sampler in batch studies.
-
-```matlab
-sampler = optuna.GPSampler(Seed=42, Kernel=optuna.gp.Matern32Kernel());
-study = optuna.Study(Sampler=sampler, AutoSave=false);
-```
-
-Matérn-5/2 is the kernel used for the upstream differential checks. Matérn-3/2,
-`optuna.gp.SquaredExponentialKernel`, and user-defined kernels are optuna-matlab
-extensions. A custom kernel subclasses the value class `optuna.gp.BaseKernel`,
-provides a stable `id`, implements covariance evaluation and hyperparameter
-gradients, and can override the defaults for starting values, bounds, and
-priors. The kernel identifier must match when resuming a native GP study.
+`optuna.GPSampler` defaults to the MATLAB-native backend. It uses the upstream
+Matérn-5/2 ARD kernel for single- and multi-objective studies, named constraints,
+and mixed search spaces without starting Python. Set `Backend="upstream-python"`
+to run the pinned upstream sampler in batch studies.
 
 HDF5/table persistence remains a MATLAB extension. `optuna.RDBStorage`
 writes a study straight into an upstream Optuna storage through the pinned

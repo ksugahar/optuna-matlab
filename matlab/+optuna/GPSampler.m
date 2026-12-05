@@ -13,7 +13,6 @@ classdef GPSampler < optuna.BaseSampler
         CandidateCount (1,1) double = 2048
         LocalSearchCount (1,1) double = 10
         MonteCarloSamples (1,1) double = 128
-        Kernel (1,1) optuna.gp.BaseKernel = optuna.gp.Matern52Kernel()
         ConstraintsFcn = []
         Stream
     end
@@ -52,7 +51,6 @@ classdef GPSampler < optuna.BaseSampler
                     {mustBeInteger,mustBeNonnegative} = 10
                 options.MonteCarloSamples (1,1) double ...
                     {mustBeInteger,mustBePositive} = 128
-                options.Kernel (1,1) optuna.gp.BaseKernel = optuna.gp.Matern52Kernel()
                 options.ConstraintsFcn = []
             end
             if options.CandidateCount<16
@@ -76,14 +74,7 @@ classdef GPSampler < optuna.BaseSampler
             obj.Seed=optuna.internal.resolveSeed(options.Seed);
             obj.NStartupTrials=double(options.NStartupTrials);
             obj.DeterministicObjective=options.DeterministicObjective;
-            if options.Backend=="upstream-python" && string(class(options.Kernel))~="optuna.gp.Matern52Kernel"
-                error("optuna:GPKernelBackend", "Custom kernels require Backend='matlab-native'.");
-            end
-            if strlength(options.Kernel.id)==0
-                error("optuna:GPKernelBackend","The kernel must provide a state identifier.");
-            end
             obj.Backend=options.Backend;
-            obj.Kernel=options.Kernel;
             obj.CandidateCount=double(options.CandidateCount);
             obj.LocalSearchCount=double(options.LocalSearchCount);
             obj.MonteCarloSamples=double(options.MonteCarloSamples);
@@ -165,7 +156,7 @@ classdef GPSampler < optuna.BaseSampler
             else
                 acquisition="expected_hypervolume_improvement";
             end
-            trial.setInternalAttribute("gp_sampling_mode",obj.Kernel.id);
+            trial.setInternalAttribute("gp_sampling_mode","matern52");
             trial.setInternalAttribute("gp_acquisition",acquisition);
             trial.setInternalAttribute("gp_pending_count",sum(pending));
             obj.recordState(study,trial.Number);
@@ -703,7 +694,7 @@ classdef GPSampler < optuna.BaseSampler
             for objective=1:size(y,2)
                 [objectiveModels{objective},obj.ObjectiveTheta{objective}]= ...
                     optuna.internal.GaussianProcess.fit(x,y(:,objective),categorical, ...
-                    obj.DeterministicObjective,obj.ObjectiveTheta{objective},obj.Kernel);
+                    obj.DeterministicObjective,obj.ObjectiveTheta{objective});
             end
             [constraintModels,feasible]=obj.fitConstraints(study,trialNumbers(finished),x,categorical);
             standardized=optuna.internal.GaussianProcess.standardize(y);
@@ -898,7 +889,7 @@ classdef GPSampler < optuna.BaseSampler
             for col=1:numel(names)
                 [models{col},obj.ConstraintTheta{col}]=optuna.internal.GaussianProcess.fit( ...
                     x,-values(:,col),categorical,obj.DeterministicObjective, ...
-                    obj.ConstraintTheta{col},obj.Kernel);
+                    obj.ConstraintTheta{col});
             end
         end
 
@@ -1068,7 +1059,7 @@ classdef GPSampler < optuna.BaseSampler
             if ~isstruct(state) || ~isscalar(state) || ...
                     any(~isfield(state,required)) || ...
                     string(state.schema)~=obj.StateSchema || ...
-                    double(state.seed)~=obj.Seed || string(state.kernel_id)~=string(obj.Kernel.id)
+                    double(state.seed)~=obj.Seed || string(state.kernel_id)~="matern52"
                 error("optuna:GPState", ...
                     "Stored GP sampler state is invalid or incompatible.");
             end
@@ -1084,7 +1075,7 @@ classdef GPSampler < optuna.BaseSampler
 
         function recordState(obj,study,trialNumber)
             state=struct("schema",obj.StateSchema,"seed",obj.Seed, ...
-                "random_state",obj.Stream.State,"kernel_id",string(obj.Kernel.id), ...
+                "random_state",obj.Stream.State,"kernel_id","matern52", ...
                 "objective_theta",{obj.ObjectiveTheta}, ...
                 "constraint_theta",{obj.ConstraintTheta});
             generation=sum(study.TrialTable.State=="COMPLETE");

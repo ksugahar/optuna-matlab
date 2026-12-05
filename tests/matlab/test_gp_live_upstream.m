@@ -17,8 +17,7 @@ end
 
 function testComponents(testCase)
 ref=testCase.TestData.reference;
-kernel=optuna.gp.Matern52Kernel();
-kernel=kernel.configure([false true]);
+categorical=[false true];
 x=ref.input.x;
 theta=ref.input.theta;
 query=ref.input.query;
@@ -27,11 +26,11 @@ gp=@optuna.internal.GaussianProcess.loss;
 compare(testCase,z,ref.standardized);
 compare(testCase,center,ref.center);
 compare(testCase,scale,ref.scale);
-compare(testCase,kernel.evaluate(x,x,theta(1:end-1)),ref.kernel);
-[value,gradient,factor,alpha]=gp(theta,x,z,kernel,false);
+compare(testCase,optuna.internal.GaussianProcess.covariance(x,x,theta(1:end-1),categorical),ref.kernel);
+[value,gradient,factor,alpha]=gp(theta,x,z,categorical,false);
 compare(testCase,-value,ref.penalized_lml);
 compare(testCase,-gradient,ref.gradient);
-model=struct("theta",theta,"x",x,"kernel",kernel,"factor",factor,"alpha",alpha);
+model=struct("theta",theta,"x",x,"categorical",categorical,"factor",factor,"alpha",alpha);
 [mu,variance]=optuna.internal.GaussianProcess.posterior(model,query);
 compare(testCase,mu,ref.posterior_mean);
 compare(testCase,variance,ref.posterior_variance);
@@ -61,9 +60,9 @@ margins=zeros(numel(cases),1);
 for index=1:numel(cases)
     trial=cases(index);
     x=reshape(trial.x,[],numel(trial.categorical));
-    [model,theta]=optuna.internal.GaussianProcess.fit(x,trial.y,trial.categorical,trial.deterministic);
+    [~,theta]=optuna.internal.GaussianProcess.fit(x,trial.y,trial.categorical,trial.deterministic);
     z=optuna.internal.GaussianProcess.standardize(trial.y);
-    native=-optuna.internal.GaussianProcess.loss(theta,x,z,model.kernel,trial.deterministic);
+    native=-optuna.internal.GaussianProcess.loss(theta,x,z,trial.categorical,trial.deterministic);
     margins(index)=native-trial.upstream+1e-6*max(1,abs(trial.upstream));
 end
 verifyGreaterThanOrEqual(testCase,margins,zeros(size(margins)));
