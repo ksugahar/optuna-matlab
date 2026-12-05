@@ -762,7 +762,7 @@ classdef GPSampler < optuna.BaseSampler
         function candidates=candidatePool(obj,searchSpace)
             count=obj.CandidateCount;
             qmcSeed=randi(obj.Stream,double(intmax("int32")))-1;
-            candidates=optuna.internal.gpSobol(numel(searchSpace),count,qmcSeed);
+            candidates=optuna.internal.gpSobol(numel(searchSpace),count,qmcSeed,true);
             for axis=1:numel(searchSpace)
                 distribution=searchSpace(axis).distribution;
                 if distribution.kind=="categorical"

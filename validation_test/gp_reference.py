@@ -7,6 +7,7 @@ from unittest.mock import patch
 import numpy as np
 import optuna
 import torch
+from scipy.stats import qmc
 from optuna._gp import acqf, gp, prior
 from optuna.samplers._gp.sampler import _standardize_values
 
@@ -63,6 +64,7 @@ out["pending"] = {
     "query": joint_samples[:, :, -1].tolist(),
     "q_log_ei": acqf._compute_mean_max_utility((joint_samples-0.1).clamp_min(1e-12).log()).tolist(),
 }
+out["sobol"] = qmc.Sobol(3, seed=173).random_base2(3).tolist()
 rng = np.random.default_rng(1064)
 fits = []
 for case in range(20):

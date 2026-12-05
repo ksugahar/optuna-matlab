@@ -54,6 +54,11 @@ qEI=optuna.internal.GPAcquisition.pendingUtility({model},{},[],0.1,pending.runni
 compare(testCase,qEI(query),pending.q_log_ei);
 end
 
+function testPreliminarySobol(testCase)
+points=optuna.internal.gpSobol(3,8,173,true);
+verifyEqual(testCase,points,testCase.TestData.reference.sobol,AbsTol=0);
+end
+
 function testFitQuality(testCase)
 cases=testCase.TestData.reference.fits;
 margins=zeros(numel(cases),1);
