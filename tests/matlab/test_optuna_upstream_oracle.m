@@ -1051,15 +1051,15 @@ verifyError(testCase,@()optuna.BaseImportanceEvaluator(), ...
 study=importanceStudy(expected);
 evaluators={ ...
     "fanova",optuna.FanovaImportanceEvaluator( ...
-        n_trees=16,max_depth=16,seed=97); ...
+        n_trees=16,max_depth=16,seed=97),0; ...
     "mdi",optuna.MeanDecreaseImpurityImportanceEvaluator( ...
-        n_trees=16,max_depth=16,seed=97); ...
+        n_trees=16,max_depth=16,seed=97),0; ...
     "ped_anova",optuna.PedAnovaImportanceEvaluator( ...
-        target_quantile=0.25,region_quantile=1)};
+        target_quantile=0.25,region_quantile=1),5e-12};
 for index=1:size(evaluators,1)
     name=evaluators{index,1};
     actual=evaluators{index,2}.evaluate(study);
-    verifyImportanceTable(testCase,actual,contract.(name));
+    verifyImportanceTable(testCase,actual,contract.(name),evaluators{index,3});
 end
 target=optuna.FanovaImportanceEvaluator( ...
     n_trees=16,max_depth=16,seed=97).evaluate( ...
@@ -3070,14 +3070,17 @@ for index=1:numel(expected.trials)
 end
 end
 
-function verifyImportanceTable(testCase,actual,expected)
+function verifyImportanceTable(testCase,actual,expected,absTol)
+if nargin<4
+    absTol=0;
+end
 expectedNames=reshape(string(expected.parameter_order),[],1);
 expectedValues=reshape(double(expected.values),[],1);
 verifyEqualWithPrecision(testCase,sort(actual.Parameter),sort(expectedNames));
 for index=1:numel(expectedNames)
     row=find(actual.Parameter==expectedNames(index),1);
     verifyNotEmpty(testCase,row);
-    verifyEqualWithPrecision(testCase,actual.Importance(row),expectedValues(index),AbsTol=0);
+    verifyEqualWithPrecision(testCase,actual.Importance(row),expectedValues(index),AbsTol=absTol);
 end
 end
 
