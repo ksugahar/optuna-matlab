@@ -1,4 +1,4 @@
-function tests = test_optuna_scrambled_qmc
+function tests = test_qmc_live_upstream
 tests = functiontests(localfunctions);
 end
 
