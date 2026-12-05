@@ -2634,7 +2634,7 @@ end
 function testGPSeededProposalSequence(testCase)
 expected=liveUpstream("_gp_trials");
 study=optuna.Study(Sampler=optuna.GPSampler( ...
-    Seed=53,NStartupTrials=10),AutoSave=false);
+    Seed=53,NStartupTrials=10,Backend="upstream-python"),AutoSave=false);
 for index=1:numel(expected)
     trial=study.ask();
     x=trial.suggest_float("x",-1,1);
@@ -2649,7 +2649,7 @@ end
 
 function testGPConstraintsSeededProposalSequence(testCase)
 expected=liveUpstream("_gp_constraint_trials");
-sampler=optuna.GPSampler(Seed=89,NStartupTrials=5, ...
+sampler=optuna.GPSampler(Seed=89,NStartupTrials=5,Backend="upstream-python", ...
     ConstraintsFcn=@(trial)trial.UserAttrs.constraints);
 study=optuna.Study(Sampler=sampler,AutoSave=false);
 for index=1:numel(expected)
@@ -2668,7 +2668,7 @@ expected=liveUpstream("_gp_trials");
 path=string(tempname)+".h5";
 cleanup=onCleanup(@()cleanupStudyFiles(path));
 study=optuna.Study(StoragePath=path,Sampler= ...
-    optuna.GPSampler(Seed=53,NStartupTrials=10));
+    optuna.GPSampler(Seed=53,NStartupTrials=10,Backend="upstream-python"));
 for index=1:numel(expected)-1
     trial=study.ask();
     x=trial.suggest_float("x",-1,1);
@@ -2678,7 +2678,7 @@ for index=1:numel(expected)-1
 end
 clear study
 resumed=optuna.load_study(storage=path,sampler= ...
-    optuna.GPSampler(Seed=53,NStartupTrials=10));
+    optuna.GPSampler(Seed=53,NStartupTrials=10,Backend="upstream-python"));
 trial=resumed.ask();
 x=trial.suggest_float("x",-1,1);
 mesh=trial.suggest_int("mesh",1,5,Step=2);
