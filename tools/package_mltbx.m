@@ -4,8 +4,8 @@ function receipt = package_mltbx(packageRoot, outputFile)
 %   receipt = package_mltbx(packageRoot, outputFile) stages packageRoot/matlab
 %   with the public native build receipt, LICENSE, NOTICE and
 %   THIRD_PARTY_NOTICES.md, and writes one
-%   Windows x64 .mltbx. The MEX must already be built from this exact checkout
-%   (tools/build_native.ps1); the staged MEX must match the receipt hash.
+%   Windows and Linux x64 .mltbx. Each MEX must match the native build
+%   receipt for this checkout.
 %   No install, test or publication happens here.
 
 arguments
@@ -17,17 +17,12 @@ end
 packageRoot = string(fullfile(char(packageRoot)));
 outputFile = string(fullfile(char(outputFile)));
 version = projectVersion(packageRoot);
-receiptFile = fullfile(packageRoot, "native_build.json");
-assert(isfile(receiptFile), "optuna:PackageReceipt", ...
-    "Missing native build receipt: %s", receiptFile);
-build = jsondecode(fileread(receiptFile));
-mexFile = fullfile(packageRoot, "matlab", "optuna_mex.mexw64");
-assert(isfile(mexFile), "optuna:PackageMex", "Missing built MEX: %s", mexFile);
-assert(fileSha256(mexFile) == string(build.mex_sha256), "optuna:PackageMex", ...
-    "The built MEX differs from its native build receipt.");
-assert(string(build.build_route) == "host-cxx-shared-library" && ...
-    string(build.wrapper) == "plain-msvc-mex", "optuna:PackageRoute", ...
-    "Unapproved native build route.");
+windowsReceipt = fullfile(packageRoot, "native_build.json");
+linuxReceipt = fullfile(packageRoot, "native_build_linux.json");
+build = checkBuild(windowsReceipt, fullfile(packageRoot, "matlab", "optuna_mex.mexw64"), "plain-msvc-mex");
+linux = checkBuild(linuxReceipt, fullfile(packageRoot, "matlab", "optuna_mex.mexa64"), "plain-gcc-mex");
+assert(string(build.source_sha) == string(linux.source_sha), "optuna:PackageReceipt", ...
+    "The native build receipts name different source commits.");
 assert(~isfile(outputFile), "optuna:PackageOutput", ...
     "Output already exists: %s", outputFile);
 
@@ -35,7 +30,8 @@ stage = string(tempname);
 mkdir(stage);
 removeStage = onCleanup(@()rmdir(stage, "s"));
 copyfile(fullfile(packageRoot, "matlab", "*"), stage);
-copyfile(receiptFile, fullfile(stage, "optuna_native_build.json"));
+copyfile(windowsReceipt, fullfile(stage, "optuna_native_build.json"));
+copyfile(linuxReceipt, fullfile(stage, "optuna_native_build_linux.json"));
 copyfile(fullfile(packageRoot, "upstream.json"), ...
     fullfile(stage, "upstream.json"));
 copyfile(fullfile(packageRoot, "LICENSE"), fullfile(stage, "LICENSE"));
@@ -49,10 +45,10 @@ options.ToolboxVersion = version;
 options.AuthorName = "optuna-matlab contributors";
 options.Summary = "Unofficial MATLAB/Simulink port of Optuna (developed by Preferred Networks, Inc.)";
 options.Description = options.Summary + ". Tested against the pinned upstream release. " + ...
-    "Windows x64; native Random/TPE/CMA-ES/NSGA-II/III, unscrambled QMC and pruners run without Python. " + ...
+    "Windows x64 and Linux x64; native Random/TPE/CMA-ES/NSGA-II/III, unscrambled QMC and pruners run without Python. " + ...
     "GP, scrambled QMC, importance, storage bridges and upstream visualization use Python 3.12 with pinned Optuna.";
 options.MinimumMatlabRelease = "R2026a";
-options.SupportedPlatforms = struct("Win64", true, "Glnxa64", false, ...
+options.SupportedPlatforms = struct("Win64", true, "Glnxa64", true, ...
     "Mac", false, "MatlabOnline", false);
 options.ToolboxGettingStartedGuide = fullfile(stage, "doc", "GettingStarted.mlx");
 options.ToolboxImageFile = fullfile(stage, "doc", "toolbox-preview.png");
@@ -66,7 +62,16 @@ assert(isfile(outputFile), "optuna:PackageOutput", "Packaging produced no file."
 receipt = struct("schema", "optuna.mltbx-package.v1", ...
     "version", version, "identifier", optuna.internal.addonIdentifier(), ...
     "source_sha", string(build.source_sha), "mex_sha256", string(build.mex_sha256), ...
-    "mltbx", string(outputFile), "mltbx_sha256", fileSha256(outputFile));
+    "linux_mex_sha256", string(linux.mex_sha256), "mltbx", string(outputFile), "mltbx_sha256", fileSha256(outputFile));
+end
+
+function build = checkBuild(receiptFile, mexFile, wrapper)
+assert(isfile(receiptFile), "optuna:PackageReceipt", "Missing native build receipt: %s", receiptFile);
+build = jsondecode(fileread(receiptFile));
+assert(isfile(mexFile) && fileSha256(mexFile) == string(build.mex_sha256), "optuna:PackageMex", ...
+    "Missing MEX or hash mismatch: %s", mexFile);
+assert(string(build.build_route) == "host-cxx-shared-library" && string(build.wrapper) == wrapper, ...
+    "optuna:PackageRoute", "Unapproved native build route.");
 end
 
 function version = projectVersion(packageRoot)

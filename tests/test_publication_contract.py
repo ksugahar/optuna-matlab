@@ -36,7 +36,17 @@ def pe_x64(body=b"synthetic mex", machine=0x8664):
     return bytes(header) + body
 
 
+def elf_x64(body=b"synthetic mex", machine=62):
+    header = bytearray(64)
+    header[:7] = b"\x7fELF\x02\x01\x01"
+    header[16:18] = (3).to_bytes(2, "little")
+    header[18:20] = machine.to_bytes(2, "little")
+    return bytes(header) + body
+
+
 MEX = pe_x64()
+LINUX_MEX = elf_x64()
+MEX_HASHES = {"mexw64": gate.digest(MEX), "mexa64": gate.digest(LINUX_MEX)}
 MATLAB_FILES = {"+optuna/+internal/addonIdentifier.m":
                 f'function value = addonIdentifier()\nvalue = "{IDENTIFIER}";\nend\n'.encode(),
                 "+optuna/Study.m": b"classdef Study\nend\n",
@@ -56,12 +66,13 @@ def context():
 def run():
     return {"id": 7, "status": "completed", "conclusion": "success", "head_sha": SOURCE,
             "head_branch": "main", "path": ".github/workflows/optuna-matlab.yml",
-            "event": "push", "head_repository": {"full_name": "owner/repo"}, "run_attempt": 1}
+            "event": "workflow_dispatch", "head_repository": {"full_name": "owner/repo"}, "run_attempt": 1}
 
 
 def jobs():
-    return [{"id": i+10, "name": name, "status": "completed", "conclusion": "success"}
-            for i, name in enumerate(gate.REQUIRED_JOBS)]
+    return [{"id": i+10, "name": name, "status": "completed", "conclusion": "success",
+             "runner_group_name": "GitHub Actions", "labels": [label]}
+            for i, (name, label) in enumerate(gate.REQUIRED_JOBS.items())]
 
 
 CORE_NS = ('xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
@@ -74,7 +85,7 @@ EXTRA_NS = ' xmlns:extra="urn:extra"'
 def addon_members(source=SOURCE, version=VERSION, identifier=IDENTIFIER, mac="false", mex=MEX,
                   start="R2026a", license=SOURCE_FILES["LICENSE"],
                   upstream=SOURCE_FILES["upstream.json"],
-                  release_extra="", platform_extra="", matlab=None, extra=None):
+                  release_extra="", platform_extra="", matlab=None, extra=None, linux_mex=LINUX_MEX):
     members = {"fsroot/" + name: body for name, body in (MATLAB_FILES if matlab is None else matlab).items()}
     return {**members, **(extra or {}),
         "[Content_Types].xml": b"<Types/>",
@@ -84,13 +95,17 @@ def addon_members(source=SOURCE, version=VERSION, identifier=IDENTIFIER, mac="fa
                                          f"</identifier></addonProperties>").encode(),
         "metadata/systemRequirements.xml": (f'<systemRequirements {REQUIREMENTS_NS}>'
                                             f'<platformCompatibility MATLABOnline="false" '
-                                            f'linux="false" mac="{mac}" win="true"{platform_extra}/>'
+                                            f'linux="true" mac="{mac}" win="true"{platform_extra}/>'
                                             f'<releaseCompatibility end="latest" start="{start}"{release_extra}/>'
                                             f'</systemRequirements>').encode(),
         "fsroot/optuna_native_build.json": json.dumps({
             "source_sha": source, "build_route": "host-cxx-shared-library", "wrapper": "plain-msvc-mex",
             "mex_sha256": hashlib.sha256(MEX).hexdigest()}).encode(),
         "fsroot/optuna_mex.mexw64": mex,
+        "fsroot/optuna_mex.mexa64": linux_mex,
+        "fsroot/optuna_native_build_linux.json": json.dumps({
+            "source_sha": source, "build_route": "host-cxx-shared-library", "wrapper": "plain-gcc-mex",
+            "mex_sha256": MEX_HASHES["mexa64"]}).encode(),
         "fsroot/LICENSE": license,
         "fsroot/NOTICE": SOURCE_FILES["NOTICE"],
         "fsroot/THIRD_PARTY_NOTICES.md": SOURCE_FILES["THIRD_PARTY_NOTICES.md"],
@@ -159,7 +174,7 @@ def test_tag_ci_artifact_and_approval_are_rechecked(package, tmp_path):
     service = Services()
     proof = gate.verify(service, context(), 7, gate.digest(service.addon), tmp_path/"before")
     assert proof["source_sha"] == SOURCE and proof["artifact_id"] == 31
-    assert proof["mex_sha256"] == hashlib.sha256(MEX).hexdigest()
+    assert proof["mex_sha256"] == MEX_HASHES
     assert (tmp_path/"before"/FILENAME).read_bytes() == service.addon
     after = gate.verify(service, context(), 7, proof["mltbx_sha256"], tmp_path/"after", proof)
     gate.compare_proofs(after, proof)
@@ -192,11 +207,12 @@ def test_only_the_exact_successful_main_ci_is_accepted(field, value):
     with pytest.raises(gate.GateError): gate.run_identity(candidate, jobs(), "owner/repo", SOURCE, 7)
 
 
-@pytest.mark.parametrize("mode", ["missing", "duplicate", "skipped", "failed"])
-def test_both_required_job_names_have_exactly_one_success(mode):
+@pytest.mark.parametrize("mode", ["missing", "duplicate", "skipped", "failed", "runner"])
+def test_required_jobs_each_have_exactly_one_hosted_success(mode):
     values = jobs()
     if mode == "missing": values.pop()
     elif mode == "duplicate": values.append(copy.deepcopy(values[0]))
+    elif mode == "runner": values[0]["runner_group_name"] = "Default"
     else: values[0]["conclusion"] = "skipped" if mode == "skipped" else "failure"
     with pytest.raises(gate.GateError): gate.run_identity(run(), values, "owner/repo", SOURCE, 7)
 
@@ -231,19 +247,19 @@ def test_duplicate_and_zip_bomb_members_fail():
 
 
 def test_addon_identity_is_checked(package):
-    assert gate.addon_source(addon(), SOURCE, VERSION) == hashlib.sha256(MEX).hexdigest()
+    assert gate.addon_source(addon(), SOURCE, VERSION) == MEX_HASHES
     for data, message in [(addon(source="3"*40), "source SHA"), (addon(version="0.5.1"), "version"),
                           (addon(identifier="99999999-1111-2222-3333-444444444444"), "identifier"),
-                          (addon(mac="true"), "Windows x64 only"), (addon(mex=pe_x64(b"other")), "MEX differs"),
+                          (addon(mac="true"), "Windows x64 and Linux x64 only"), (addon(mex=pe_x64(b"other")), "MEX differs"),
                           (addon(start="R2024a"), "minimum MATLAB release"),
                           (addon(start="R2024a", release_extra=' x-start="R2026a"'), "minimum MATLAB release"),
                           (addon(release_extra=' x-end="R2026b"'), "minimum MATLAB release"),
-                          (addon(platform_extra=' x-win="true"'), "Windows x64 only"),
-                          (addon(platform_extra=' glnxa64="true"'), "Windows x64 only"),
+                          (addon(platform_extra=' x-win="true"'), "Windows x64 and Linux x64 only"),
+                          (addon(platform_extra=' glnxa64="true"'), "Windows x64 and Linux x64 only"),
                           # A namespaced duplicate must not stand in for the real attribute.
                           (addon(start="R2024a", release_extra=EXTRA_NS + ' extra:start="R2026a"'),
                            "minimum MATLAB release"),
-                          (addon(mac="true", platform_extra=EXTRA_NS + ' extra:mac="false"'), "Windows x64 only"),
+                          (addon(mac="true", platform_extra=EXTRA_NS + ' extra:mac="false"'), "Windows x64 and Linux x64 only"),
                           (addon(release_extra=EXTRA_NS + ' extra:note="x"'), "minimum MATLAB release"),
                           (addon(license=b"other license\n"), "fsroot/LICENSE"),
                           (addon(upstream=b""), "fsroot/upstream.json")]:
@@ -294,6 +310,9 @@ def test_requirements_xml_must_be_well_formed_and_unambiguous(package, body, mes
     ({"matlab": {**MATLAB_FILES, "+optuna/Study.m": b"classdef Other\nend\n"}}, "differs from the tagged source"),
     ({"extra": {"fsroot/cudart64_12.dll": b"x"}}, "forbidden native library"),
     ({"extra": {"fsroot/libmkl_rt.so": b"x"}}, "forbidden native library"),
+    ({"linux_mex": elf_x64(machine=183)}, "not a Linux x86-64 shared library"),
+    ({"linux_mex": elf_x64(b"different")}, "MEX differs"),
+    ({"linux_mex": elf_x64(b"libcuda.so")}, "names a CUDA runtime: libcuda"),
     ({"mex": b"MZ not a PE image"}, "not a Windows x64 binary"),
     ({"mex": pe_x64(machine=0x014C)}, "not a Windows x64 binary"),
     ({"mex": pe_x64(b"imports CUDART64_12.dll")}, "names a CUDA runtime: cudart"),
@@ -309,7 +328,7 @@ def test_check_addon_mode_verifies_a_local_package(package, tmp_path, monkeypatc
     candidate.write_bytes(addon())
     monkeypatch.setattr("sys.argv", ["verify_publication.py", "--check-addon", str(candidate), "--source-sha", SOURCE])
     gate.main()
-    assert json.loads(capsys.readouterr().out)["mex_sha256"] == hashlib.sha256(MEX).hexdigest()
+    assert json.loads(capsys.readouterr().out)["mex_sha256"] == MEX_HASHES
     monkeypatch.setattr("sys.argv", ["verify_publication.py", "--check-addon", str(candidate), "--source-sha", "3" * 40])
     with pytest.raises(gate.GateError, match="source SHA"):
         gate.main()

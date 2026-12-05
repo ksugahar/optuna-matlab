@@ -77,11 +77,12 @@ def main():
              'build_route':'host-cxx-shared-library','wrapper':wrapper,
              'qualification':'build only; stored-oracle checks run in MATLAB'}
     (build/'native-build.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8',newline='\n')
-    if mex_suffix=='mexa64':
-        return
     # Public add-on provenance must not expose private host/checkout paths.
     public={k:receipt[k] for k in ['schema','source_sha','source_hashes','recipe_hashes','archive_sha256',
             'mex_sha256','build_route','wrapper']}
     public['objects']={Path(f).name:h for f,h in receipt['objects'].items()}
-    (ROOT/'native_build.json').write_text(json.dumps(public,indent=2),encoding='utf-8',newline='\n')
+    public_name = 'native_build.json' if mex_suffix == 'mexw64' else 'native_build_linux.json'
+    (build / public_name).write_text(json.dumps(public, indent=2), encoding='utf-8', newline='\n')
+    if mex_suffix == 'mexw64':
+        (ROOT / public_name).write_bytes((build / public_name).read_bytes())
 if __name__=='__main__':main()

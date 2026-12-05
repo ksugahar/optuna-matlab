@@ -20,10 +20,14 @@ import zipfile
 PACKAGE = Path(__file__).resolve().parents[1]
 MAX_ARCHIVE = 256 * 1024 * 1024
 MAX_JSON = 8 * 1024 * 1024
-REQUIRED_JOBS = (
-    "build-test",
-    "optuna-matlab installed add-on MATLAB/Simulink E2E",
-)
+REQUIRED_JOBS = {
+    "source-contracts": "windows-latest",
+    "build-test-windows": "windows-2022",
+    "build-test-linux": "ubuntu-22.04",
+    "package-addon": "windows-2022",
+    "optuna-matlab installed add-on MATLAB/Simulink E2E": "windows-2022",
+    "installed-addon-linux": "ubuntu-22.04",
+}
 IDENTITY = ("schema", "repository", "ref", "tag", "tag_object_sha", "source_sha",
             "ci_run_id", "run_attempt", "job_ids", "artifact_id", "mltbx",
             "mltbx_sha256", "mex_sha256", "version", "archive_sha256")
@@ -34,9 +38,14 @@ SOURCE_MEMBERS = {"fsroot/LICENSE": PurePosixPath("LICENSE"),
                   "fsroot/NOTICE": PurePosixPath("NOTICE"),
                   "fsroot/THIRD_PARTY_NOTICES.md": PurePosixPath("THIRD_PARTY_NOTICES.md"),
                   "fsroot/upstream.json": PurePosixPath("upstream.json")}
-MEX_MEMBER = "fsroot/optuna_mex.mexw64"
+NATIVE_PAYLOADS = {
+    "mexw64": ("fsroot/optuna_native_build.json", "plain-msvc-mex"),
+    "mexa64": ("fsroot/optuna_native_build_linux.json", "plain-gcc-mex"),
+}
+MEX_MEMBERS = {suffix: f"fsroot/optuna_mex.{suffix}" for suffix in NATIVE_PAYLOADS}
 # Members the packager adds beside the checked-out matlab/ tree.
-STAGED_MEMBERS = frozenset({MEX_MEMBER, "fsroot/optuna_native_build.json", *SOURCE_MEMBERS})
+STAGED_MEMBERS = frozenset((*MEX_MEMBERS.values(), *SOURCE_MEMBERS,
+                            *(name for name, _ in NATIVE_PAYLOADS.values())))
 # The add-on is self-contained and CPU-only: no solver runtime and no CUDA
 # library may ship, and the MEX may not name one (import and delay-load names are plain bytes).
 FORBIDDEN_NAME_PARTS = ("ngsolve", "netgen", "mkl_", "mkl.", "libmkl")
@@ -172,15 +181,18 @@ def run_identity(run, jobs, repository, source_sha, run_id):
                           "head_sha": source_sha, "head_branch": "main",
                           "path": ".github/workflows/optuna-matlab.yml"}.items():
         require(run.get(key) == expected, f"CI {key}: got {run.get(key)!r}, expected {expected!r}")
-    require(run.get("event") in {"push", "workflow_dispatch"}, "Unapproved CI event")
+    require(run.get("event") == "workflow_dispatch", "Unapproved CI event")
     require(run.get("head_repository", {}).get("full_name") == repository, "Foreign CI repository")
     selected = {}
-    for name in REQUIRED_JOBS:
+    require(len(jobs) == len(REQUIRED_JOBS), "Unexpected CI job count")
+    for name, label in REQUIRED_JOBS.items():
         matches = [job for job in jobs if job.get("name") == name]
         require(len(matches) == 1, f"Required job count for {name!r}: {len(matches)}, expected 1")
         job = matches[0]
         require(job.get("status") == "completed" and job.get("conclusion") == "success",
                 "Required CI job did not pass: " + name)
+        require(job.get("runner_group_name") == "GitHub Actions" and job.get("labels") == [label],
+                "Required CI job did not use the expected GitHub-hosted runner: " + name)
         selected[name] = identifier(job.get("id"))
     return {"run_attempt": identifier(run.get("run_attempt")), "job_ids": selected}
 
@@ -265,14 +277,13 @@ def xml_text(root, tag):
 
 
 REQUIRED_MEMBERS = ("metadata/coreProperties.xml", "metadata/addonProperties.xml",
-                    "metadata/systemRequirements.xml", "fsroot/optuna_native_build.json",
-                    "fsroot/optuna_mex.mexw64", "fsroot/doc/GettingStarted.mlx",
-                    "fsroot/doc/toolbox-preview.png", "fsroot/doc/simulink-block-results.png", *SOURCE_MEMBERS)
-WINDOWS_ONLY = (("win", "true"), ("linux", "false"), ("mac", "false"), ("MATLABOnline", "false"))
+                    "metadata/systemRequirements.xml", "fsroot/doc/GettingStarted.mlx",
+                    "fsroot/doc/toolbox-preview.png", "fsroot/doc/simulink-block-results.png", *sorted(STAGED_MEMBERS))
+SUPPORTED_PLATFORMS = (("win", "true"), ("linux", "true"), ("mac", "false"), ("MATLABOnline", "false"))
 
 
 def addon_source(data, source_sha, version):
-    """Check the .mltbx (an OPC ZIP) identity and return its MEX SHA256."""
+    """Check the .mltbx (an OPC ZIP) identity and return both MEX SHA-256 hashes."""
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         items = archive.infolist()
         names = [item.filename for item in items]
@@ -296,28 +307,39 @@ def addon_source(data, source_sha, version):
         requirements = xml_root(archive.read("metadata/systemRequirements.xml"),
                                 REQUIREMENTS_NS + "systemRequirements")
         # Expanded attribute names: a namespaced duplicate never stands in for the real attribute.
-        require(xml_element(requirements, REQUIREMENTS_NS + "platformCompatibility").attrib == dict(WINDOWS_ONLY),
-                "The add-on must declare Windows x64 only")
+        require(xml_element(requirements, REQUIREMENTS_NS + "platformCompatibility").attrib == dict(SUPPORTED_PLATFORMS),
+                "The add-on must declare Windows x64 and Linux x64 only")
         require(xml_element(requirements, REQUIREMENTS_NS + "releaseCompatibility").attrib
                 == {"start": minimum_release(), "end": "latest"},
                 "The add-on must declare the promised minimum MATLAB release")
         for member, source in SOURCE_MEMBERS.items():
             require(archive.read(member) == (PACKAGE / source).read_bytes(),
                     "Add-on member differs from the tagged source: " + member)
-        build = json.loads(archive.read("fsroot/optuna_native_build.json"))
-        require(build.get("source_sha") == source_sha, "Native receipt/source SHA mismatch")
-        require(build.get("build_route") == "host-cxx-shared-library" and build.get("wrapper") == "plain-msvc-mex",
-                "Unapproved native build route")
-        mex = digest(addon_payload(archive, names))
-        require(mex == build.get("mex_sha256"), "Add-on MEX differs from its native build receipt")
-        return mex
+        verify_addon_tree(archive, names)
+        hashes = {}
+        for suffix, (receipt, wrapper) in NATIVE_PAYLOADS.items():
+            build = json.loads(archive.read(receipt))
+            require(build.get("source_sha") == source_sha, "Native receipt/source SHA mismatch")
+            require(build.get("build_route") == "host-cxx-shared-library" and build.get("wrapper") == wrapper,
+                    "Unapproved native build route")
+            mex = archive.read(MEX_MEMBERS[suffix])
+            if suffix == "mexw64":
+                require(is_windows_x64_pe(mex), "The add-on MEX is not a Windows x64 binary")
+            else:
+                require(is_linux_x64_elf(mex), "The add-on MEX is not a Linux x86-64 shared library")
+            lowered = mex.lower()
+            found = [marker.decode() for marker in CUDA_RUNTIME_MARKERS if marker in lowered]
+            require(not found, "The CPU add-on MEX names a CUDA runtime: " + ", ".join(found))
+            hashes[suffix] = digest(mex)
+            require(hashes[suffix] == build.get("mex_sha256"), "Add-on MEX differs from its native build receipt")
+        return hashes
 
 
 def matlab_sources():
-    """Map each add-on member to its file in the checked-out matlab/ tree (the MEX is built, not tracked)."""
+    """Map each add-on member to its file in the checked-out matlab/ tree (excluding generated MEX payloads)."""
     root = PACKAGE / "matlab"
     return {"fsroot/" + path.relative_to(root).as_posix(): path for path in sorted(root.rglob("*"))
-            if path.is_file() and path.name != "optuna_mex.mexw64"}
+            if path.is_file() and path.name not in {"optuna_mex.mexw64", "optuna_mex.mexa64"}}
 
 
 def is_windows_x64_pe(payload):
@@ -328,7 +350,13 @@ def is_windows_x64_pe(payload):
             and int.from_bytes(payload[offset + 4:offset + 6], "little") == 0x8664)
 
 
-def addon_payload(archive, names):
+def is_linux_x64_elf(payload):
+    return (len(payload) >= 64 and payload[:7] == b"\x7fELF\x02\x01\x01"
+            and int.from_bytes(payload[16:18], "little") == 3
+            and int.from_bytes(payload[18:20], "little") == 62)
+
+
+def verify_addon_tree(archive, names):
     """Require fsroot/ to be exactly the tagged matlab/ tree plus the staged members."""
     payload = {name for name in names if name.startswith("fsroot/") and not name.endswith("/")}
     for name in sorted(payload):
@@ -342,12 +370,6 @@ def addon_payload(archive, names):
             f"Add-on payload differs from the tagged MATLAB tree: missing {missing[:5]}, extra {extra[:5]}")
     for member, path in sources.items():
         require(archive.read(member) == path.read_bytes(), "Add-on member differs from the tagged source: " + member)
-    mex = archive.read(MEX_MEMBER)
-    require(is_windows_x64_pe(mex), "The add-on MEX is not a Windows x64 binary")
-    lowered = mex.lower()
-    found = [marker.decode() for marker in CUDA_RUNTIME_MARKERS if marker in lowered]
-    require(not found, "The CPU add-on MEX names a CUDA runtime: " + ", ".join(found))
-    return mex
 
 
 def compare_proofs(actual, frozen):

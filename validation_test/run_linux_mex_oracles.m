@@ -1,15 +1,15 @@
 function run_linux_mex_oracles(repoRoot, buildDirectory, python)
-%RUN_LINUX_MEX_ORACLES Run the same source suites as Windows against the Linux MEX.
+%RUN_LINUX_MEX_ORACLES Run the shared source suites against the MEX for this platform.
 arguments
     repoRoot (1,1) string
     buildDirectory (1,1) string
     python (1,1) string
 end
-assert(strcmp(mexext,'mexa64'),'Expected Linux x86-64 MATLAB.');
 pyenv(Version=python,ExecutionMode='InProcess');
 addpath(fullfile(repoRoot,'matlab'),'-begin');
-expected = fullfile(repoRoot,'matlab','optuna_mex.mexa64');
-assert(strcmp(which('optuna_mex'),expected),'The oracle must use the freshly built MEX.');
+expected = fullfile(repoRoot,'matlab',['optuna_mex.' mexext]);
+assert(strcmp(string(java.io.File(which('optuna_mex')).getCanonicalPath()), ...
+    string(java.io.File(expected).getCanonicalPath())),'The oracle must use the freshly built MEX.');
 addpath(fullfile(repoRoot,'validation_test','optimization'));
 validate_optuna_tpe_selection(repoRoot,fullfile(buildDirectory,'selection-validation.json'));
 

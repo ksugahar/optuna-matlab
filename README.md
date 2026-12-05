@@ -1,4 +1,4 @@
-# optuna-matlab
+# optuna-matlab (unofficial)
 
 This project builds on the work of Preferred Networks, Inc. (PFN) and the
 Optuna community. We are grateful to them for creating, maintaining, and
@@ -18,7 +18,7 @@ Seeded TPE example run with seed 20260829 and 12 trials.
 
 ## Install and run
 
-Download the Windows x64 `.mltbx` from [GitHub Releases](https://github.com/ksugahar/optuna-matlab/releases) and open it in MATLAB R2026a or later.
+Download the `.mltbx` for Windows x64 and Linux x64 from [GitHub Releases](https://github.com/ksugahar/optuna-matlab/releases) and open it in MATLAB R2026a or later.
 
 ```matlab
 study = optuna_tune_function(); disp(study.bestSolution())
@@ -32,14 +32,13 @@ open(fullfile(fileparts(fileparts(which("optuna.nativeStatus"))), "doc", "Gettin
 
 With Simulink installed, try the bundled study block with `optuna_tune_simulink()`.
 For a multi-objective example, run `optuna_pareto_example()`.
-Linux, macOS and MATLAB Online are outside the supported platform scope.
+The add-on supports desktop MATLAB on Windows x64 and Linux x64.
 
 optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 (C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and
 first-maximum selection in double precision, linked into the plain MATLAB MEX
-gateway `optuna_mex`. The release is one Windows x64 MATLAB add-on
-(`.mltbx`) on the GitHub Release; it carries the MATLAB/Simulink tree and that
-MEX. Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native
+gateway `optuna_mex`. The release is one MATLAB add-on (`.mltbx`) on GitHub Releases. It carries the
+MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native
 pruners run without Python. GP, scrambled QMC, importance, storage bridges
 and upstream visualization use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
@@ -185,8 +184,8 @@ pruned/failed student exercises. See
 [`OPTUNA_SIMULINK_LAB.md`](OPTUNA_SIMULINK_LAB.md). These exercises do not
 require Global Optimization Toolbox or Simulink Design Optimization.
 
-The MATLAB distribution is Windows x64 because the native MATLAB artifact is
-`optuna_mex.mexw64`. Native Random/TPE/evolutionary/pruner workflows do not
+The MATLAB distribution includes `optuna_mex.mexw64` for Windows x64 and
+`optuna_mex.mexa64` for Linux x64. Native Random/TPE/evolutionary/pruner workflows do not
 start Python. Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) for features intentionally
 executed through pinned upstream Python packages, including checked GP
 acquisition, scrambled QMC, and parameter importance.
@@ -237,9 +236,9 @@ CI builds and verifies a distinct `optuna-matlab-mltbx` artifact. A
 rechecking its tag, version, API inventory, MEX inventory, and dependency
 boundary, including the bundled third-party notice. The verifier requires the
 add-on payload to be exactly the tagged `matlab/` tree, byte for byte, plus the
-built MEX, its native receipt, `upstream.json`, LICENSE, NOTICE and THIRD_PARTY_NOTICES.md. The MEX must
-be a Windows x64 image that names no CUDA runtime, and no solver or CUDA library
-may ship. Matching version and file counts alone are not sufficient. CI runs
+two built MEX binaries, their native receipts, `upstream.json`, LICENSE, NOTICE
+and THIRD_PARTY_NOTICES.md. The verifier checks the Windows x64 PE and Linux x64
+ELF binaries and rejects CUDA runtime names and bundled solver libraries. Matching version and file counts alone are not sufficient. CI runs
 the same content checks on the freshly packaged add-on.
 
 ![TPE on Rosenbrock and the NSGA-II front on ZDT1](matlab/doc/toolbox-preview.png)
@@ -250,20 +249,12 @@ run and labels the number of points outside the plotted range.
 
 ### Release qualification
 
-For a release, dispatch `optuna-matlab.yml` on `main`. Its Windows runner must
-have the build toolchain and MATLAB. The run builds the MEX once, runs the
-stored-oracle CPU kernel check and the upstream TPE selection check, and
-packages the `.mltbx` from that build. The installed add-on E2E job then
-installs that exact add-on on the Windows MATLAB runner and runs the native CPU
-parity, TPE selection, HDF5 storage and standalone Simulink checks against the
-installed tree. Record the CI run ID and the reviewed
-`.mltbx` SHA-256 before tagging the matching commit as
-`v<version>`. The GitHub Release title is the bare version number. Dispatch the release workflow on that tag with those
-two values. Its publication verifier checks the source and add-on again after
-approval (version, name, identifier, Windows-only declaration, the native
-receipt's `host-cxx-shared-library` route and the MEX hash) and uploads only
-the `.mltbx` to the GitHub Release. Approval runs through the protected
-`github-release` environment.
+For a release, dispatch `optuna-matlab.yml` on `main`. GitHub-hosted Windows
+and Ubuntu jobs build each MEX and run the MATLAB oracle suites. A hosted
+packaging job verifies the two MEX hashes and builds one add-on. The Windows
+MATLAB/Simulink acceptance and Linux smoke test install and uninstall that same
+add-on after checking its SHA-256. The release workflow publishes the verified
+CI artifact after approval in the `github-release` environment.
 
 ## Native execution boundary
 

@@ -3,7 +3,7 @@
 % Networks, Inc. and the Optuna community. Cite Akiba et al., KDD 2019
 % (doi:10.1145/3292500.3330701).
 %
-% Install the add-on in MATLAB R2026a or later on Windows x64. Run all
+% Install the add-on in MATLAB R2026a or later on Windows x64 or Linux x64. Run all
 % sections to check the installation and explore several study workflows.
 status = optuna.nativeStatus();
 assert(status.gateway == "optuna_mex");
