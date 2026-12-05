@@ -37,6 +37,8 @@ jobs:
     timeout-minutes: 45
     outputs:
       mex-sha256: ${{ steps.mex.outputs.sha256 }}
+    env:
+      OPTUNA_SOURCE_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -338,6 +340,8 @@ jobs:
       - name: Snapshot the account before acceptance
         id: before
         uses: matlab-actions/run-command@v3
+        env:
+          MATLAB_PREFDIR: ${{ env.OPTUNA_ACCOUNT_PREFS }}
         with:
           command: >-
             addpath(fullfile(pwd,'tests','matlab'));
@@ -371,6 +375,8 @@ jobs:
         if: always() && steps.before.outcome == 'success'
         id: after
         uses: matlab-actions/run-command@v3
+        env:
+          MATLAB_PREFDIR: ${{ env.OPTUNA_ACCOUNT_PREFS }}
         with:
           command: >-
             addpath(fullfile(pwd,'tests','matlab'));

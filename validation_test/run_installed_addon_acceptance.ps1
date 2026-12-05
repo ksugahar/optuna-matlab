@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Get-Location).Path
 $out = Join-Path $root 'build-optuna-addon-evidence'
 $account = Join-Path $root 'build-optuna-addon-account'
+$accountPrefs = Join-Path $account 'preferences'
 $prefs = Join-Path $root 'build-optuna-addon-prefs'
 
 if ($Phase -eq 'Prepare') {
@@ -21,21 +22,32 @@ if ($Phase -eq 'Prepare') {
     $identifier = $Matches[1]
 
     foreach ($folder in @($out, $account, $prefs)) { New-Item -ItemType Directory -Path $folder | Out-Null }
+    # The two snapshot sessions share an explicit profile on the ephemeral runner.
+    New-Item -ItemType Directory -Path $accountPrefs | Out-Null
     @(
         "OPTUNA_MLTBX=$addon"
         "OPTUNA_SOURCE_SHA=$env:GITHUB_SHA"
         "OPTUNA_ADDON_IDENTIFIER=$identifier"
         "OPTUNA_ADDON_PREFS=$prefs"
+        "OPTUNA_ACCOUNT_PREFS=$accountPrefs"
     ) | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
     return
 }
 
 $before = Get-Content -Raw -LiteralPath (Join-Path $account 'before.json')
 $after = Get-Content -Raw -LiteralPath (Join-Path $account 'after.json')
-if ($before -cne $after) { throw 'The runner account add-on registry or a deployed optuna-matlab tree changed.' }
 $snapshot = $before | ConvertFrom-Json
-if ([System.IO.Path]::GetFullPath($snapshot.prefdir).TrimEnd([char]92) -ieq [System.IO.Path]::GetFullPath($prefs).TrimEnd([char]92)) {
-    throw 'The account snapshot ran in the job-owned profile.'
+$expected = [System.IO.Path]::GetFullPath($accountPrefs)
+if ([System.IO.Path]::GetFullPath($snapshot.prefdir).TrimEnd([char]92) -ine $expected) {
+    throw 'The baseline snapshot did not run in the job-owned account profile.'
+}
+if ($before -cne $after) {
+    $final = $after | ConvertFrom-Json
+    $changed = foreach ($key in $snapshot.PSObject.Properties.Name) {
+        if ((ConvertTo-Json -InputObject $snapshot.$key -Depth 20 -Compress) -cne
+            (ConvertTo-Json -InputObject $final.$key -Depth 20 -Compress)) { $key }
+    }
+    throw "The runner account snapshot changed. Differing fields: $($changed -join ', ')."
 }
 $summary = [ordered]@{
     schema = 'optuna.addon-account-unchanged.v1'
