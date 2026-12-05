@@ -47,7 +47,7 @@ The add-on supports desktop MATLAB on Windows x64 and Linux x64, and MATLAB Onli
 ```matlab
 version  % R2026a or later; tested online with R2026b Update 2
 mexext   % mexa64
-addon = matlab.addons.install('/MATLAB Drive/optuna-matlab-5.1.0.mltbx');
+addon = matlab.addons.install('/MATLAB Drive/optuna-matlab-<version>.mltbx');
 which optuna_mex  % /MATLAB Add-Ons/.../optuna_mex.mexa64
 
 s = optuna.create_study();
@@ -68,7 +68,7 @@ for these examples. MATLAB Online runs the prebuilt Linux `.mexa64`; Windows
 `.mexw64` binaries cannot run there, and Online does not support building
 MEX files with `mex`.
 
-A MATLAB Online smoke check on 2026-12-05 installed version 5.1.0, loaded the
+A MATLAB Online smoke check on 2026-12-05 installed the CI-built add-on, loaded the
 Linux MEX, and completed both examples. The 15-trial example returned
 `9.25874e-06` (unseeded, so results vary); the seeded TPE example returned
 `0.00605574`. This confirms installation and these native optimization paths;
