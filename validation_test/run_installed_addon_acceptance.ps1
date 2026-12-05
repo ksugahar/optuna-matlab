@@ -47,6 +47,10 @@ if ($before -cne $after) {
         if ((ConvertTo-Json -InputObject $snapshot.$key -Depth 20 -Compress) -cne
             (ConvertTo-Json -InputObject $final.$key -Depth 20 -Compress)) { $key }
     }
+    if ($changed -contains 'addons') {
+        $delta = Compare-Object -ReferenceObject @('Registry'; $snapshot.addons) -DifferenceObject @('Registry'; $final.addons) -CaseSensitive
+        $delta | Format-Table -AutoSize | Out-String | Write-Host
+    }
     throw "The runner account snapshot changed. Differing fields: $($changed -join ', ')."
 }
 $summary = [ordered]@{

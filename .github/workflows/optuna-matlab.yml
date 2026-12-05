@@ -380,7 +380,8 @@ jobs:
         with:
           command: >-
             addpath(fullfile(pwd,'tests','matlab'));
-            addon_account_snapshot(fullfile(pwd,'build-optuna-addon-account','after.json'),getenv('OPTUNA_ADDON_IDENTIFIER'));
+            addon_account_snapshot(fullfile(pwd,'build-optuna-addon-account','after.json'),
+            getenv('OPTUNA_ADDON_IDENTIFIER'),fullfile(pwd,'build-optuna-addon-account','before.json'));
       - name: Verify account state was preserved
         if: always() && steps.after.outcome == 'success'
         shell: pwsh

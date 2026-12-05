@@ -1,4 +1,4 @@
-function addon_account_snapshot(outputFile, identifier)
+function addon_account_snapshot(outputFile, identifier, baselineFile)
 %ADDON_ACCOUNT_SNAPSHOT Record this profile's add-on registry and optuna-matlab trees.
 %
 % The add-on acceptance runs in a job-owned MATLAB preferences folder, so an
@@ -11,15 +11,20 @@ function addon_account_snapshot(outputFile, identifier)
 arguments
     outputFile (1,1) string
     identifier (1,1) string
+    baselineFile (1,1) string = ""
 end
 
-addons = matlab.addons.installedAddons;
-rows = strings(height(addons), 1);
-for k = 1:height(addons)
-    rows(k) = join([string(addons.Name(k)), string(addons.Version(k)), ...
-        string(addons.Enabled(k)), string(addons.Identifier(k))], "|");
+rows = registryRows();
+if strlength(baselineFile) > 0
+    baseline = jsondecode(fileread(baselineFile));
+    expected = reshape(string(baseline.addons), [], 1);
+    % The hosted runner may still be refreshing its registry at startup.
+    deadline = tic;
+    while ~isequal(rows, expected) && toc(deadline) < 60
+        pause(0.5);
+        rows = registryRows();
+    end
 end
-rows = sort(rows);
 
 mexFiles = string(which("optuna_mex", "-all"));
 roots = strings(0, 1);
@@ -47,6 +52,16 @@ fileId = fopen(outputFile, "w");
 assert(fileId >= 0, "optuna:AddonAcceptance", "Cannot write %s", outputFile);
 closeFile = onCleanup(@()fclose(fileId));
 fprintf(fileId, "%s\n", jsonencode(snapshot, PrettyPrint=true));
+end
+
+function rows = registryRows()
+addons = matlab.addons.installedAddons;
+rows = strings(height(addons), 1);
+for k = 1:height(addons)
+    rows(k) = join([string(addons.Name(k)), string(addons.Version(k)), ...
+        string(addons.Enabled(k)), string(addons.Identifier(k))], "|");
+end
+rows = sort(rows);
 end
 
 function value = fileSha256(pathText)
