@@ -1,4 +1,4 @@
-function addon_account_snapshot(outputFile, identifier, baselineFile)
+function addon_account_snapshot(outputFile, identifier, baselineFile, options)
 %ADDON_ACCOUNT_SNAPSHOT Record this profile's add-on registry and optuna-matlab trees.
 %
 % The add-on acceptance runs in a job-owned MATLAB preferences folder, so an
@@ -12,9 +12,20 @@ arguments
     outputFile (1,1) string
     identifier (1,1) string
     baselineFile (1,1) string = ""
+    options.ExpectedProducts (1,:) string = strings(1,0)
 end
 
 rows = registryRows();
+if ~isempty(options.ExpectedProducts)
+    % MATLAB registers installed products asynchronously on a fresh runner.
+    deadline = tic;
+    while ~productsRegistered(rows, options.ExpectedProducts) && toc(deadline) < 60
+        pause(0.5);
+        rows = registryRows();
+    end
+    assert(productsRegistered(rows, options.ExpectedProducts), ...
+        "optuna:AddonAcceptance", "The products required by acceptance were not registered in the baseline.");
+end
 if strlength(baselineFile) > 0
     baseline = jsondecode(fileread(baselineFile));
     expected = reshape(string(baseline.addons), [], 1);
@@ -52,6 +63,10 @@ fileId = fopen(outputFile, "w");
 assert(fileId >= 0, "optuna:AddonAcceptance", "Cannot write %s", outputFile);
 closeFile = onCleanup(@()fclose(fileId));
 fprintf(fileId, "%s\n", jsonencode(snapshot, PrettyPrint=true));
+end
+
+function registered = productsRegistered(rows, products)
+registered = all(arrayfun(@(product) any(endsWith(rows, "|true|" + product)), products));
 end
 
 function rows = registryRows()

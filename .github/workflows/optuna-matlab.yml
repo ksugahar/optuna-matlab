@@ -345,7 +345,11 @@ jobs:
         with:
           command: >-
             addpath(fullfile(pwd,'tests','matlab'));
-            addon_account_snapshot(fullfile(pwd,'build-optuna-addon-account','before.json'),getenv('OPTUNA_ADDON_IDENTIFIER'));
+            assert(license('checkout','Simulink') && license('checkout','Distrib_Computing_Toolbox'));
+            load_system('simulink'); close_system('simulink',0);
+            cluster=parcluster('Processes'); clear cluster;
+            addon_account_snapshot(fullfile(pwd,'build-optuna-addon-account','before.json'),
+            getenv('OPTUNA_ADDON_IDENTIFIER'),ExpectedProducts=["DM","SL"]);
       - name: Test the HDF5 acceptance gate
         uses: matlab-actions/run-command@v3
         env:
