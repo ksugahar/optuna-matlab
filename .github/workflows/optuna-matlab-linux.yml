@@ -65,11 +65,19 @@ jobs:
         run: python tools/build_native_linux_receipt.py
 
       - name: Run the native and upstream-oracle MATLAB suites
+        id: matlab-validation
         uses: matlab-actions/run-command@v3
         with:
           command: >-
             addpath(fullfile(pwd,'validation_test'));
             run_linux_mex_oracles(pwd,fullfile(pwd,'build-optuna-linux'),getenv('OPTUNA_CI_PYTHON'));
+
+      - name: Diagnose PED-ANOVA in pinned upstream Python
+        if: failure() && steps.matlab-validation.outcome == 'failure'
+        run: |
+          python validation_test/diagnose_ped_anova.py > build-optuna-linux/ped-anova-default.json
+          OPENBLAS_CORETYPE=NEHALEM python validation_test/diagnose_ped_anova.py > build-optuna-linux/ped-anova-nehalem.json
+          NPY_DISABLE_CPU_FEATURES=AVX2,FMA3,AVX512F python validation_test/diagnose_ped_anova.py > build-optuna-linux/ped-anova-no-fma.json
 
       - name: Upload qualified Linux MEX and receipts
         uses: actions/upload-artifact@v6
