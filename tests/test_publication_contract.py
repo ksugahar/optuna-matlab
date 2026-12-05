@@ -202,7 +202,7 @@ def test_tag_ci_artifact_and_approval_are_rechecked(package, tmp_path):
     (gate.README_MEMBER, SOURCE_FILES["README.md"], "Packaged README differs"),
     (gate.GUIDE_MEMBER, live_guide(code="x = 2;"), "Live guide text differs"),
     (gate.GUIDE_MEMBER, live_guide(output=""), "Missing live guide output"),
-    (gate.GUIDE_MEMBER, live_guide(output=r"C:\Users\example\study.h5"), "private path"),
+    (gate.GUIDE_MEMBER, live_guide(output=r"X:\example\study.h5"), "private path"),
     (gate.GUIDE_MEMBER, b"not a live script", "Malformed Getting Started guide"),
 ])
 def test_generated_documentation_must_match_tagged_source(package, member, body, message):
