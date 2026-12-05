@@ -34,32 +34,38 @@ for iteration = 1:maxIterations
     end
     stepLength = 1;
     if iteration==1, stepLength=min(1,1/norm(direction)); end
-    lowerStep = 0;
-    upperStep = inf;
-    initialSlope=gradient'*direction;
-    accepted=false;
-    for attempt=1:20
-        next=min(max(x+stepLength*direction,lo),hi);
+    if all(isinf(lo) & isinf(hi))
+        [next,nextValue,nextGradient,accepted]=optuna.internal.gpFitLineSearch( ...
+            objective,x,value,gradient,direction,stepLength);
         displacement=next-x;
-        [nextValue,nextGradient]=objective(next);
-        if ~isfinite(nextValue) || nextValue>value+1e-4*(gradient'*displacement)
-            upperStep=stepLength;
-        else
-            active=next>lo & next<hi;
-            nextSlope=nextGradient(active)'*direction(active);
-            if abs(nextSlope)<=-0.9*initialSlope
-                accepted=true;
-                break
-            elseif nextSlope>=0
+    else
+        lowerStep = 0;
+        upperStep = inf;
+        initialSlope=gradient'*direction;
+        accepted=false;
+        for attempt=1:20
+            next=min(max(x+stepLength*direction,lo),hi);
+            displacement=next-x;
+            [nextValue,nextGradient]=objective(next);
+            if ~isfinite(nextValue) || nextValue>value+1e-4*(gradient'*displacement)
                 upperStep=stepLength;
             else
-                lowerStep=stepLength;
+                active=next>lo & next<hi;
+                nextSlope=nextGradient(active)'*direction(active);
+                if abs(nextSlope)<=-0.9*initialSlope
+                    accepted=true;
+                    break
+                elseif nextSlope>=0
+                    upperStep=stepLength;
+                else
+                    lowerStep=stepLength;
+                end
             end
-        end
-        if isfinite(upperStep)
-            stepLength=(lowerStep+upperStep)/2;
-        else
-            stepLength=2*stepLength;
+            if isfinite(upperStep)
+                stepLength=(lowerStep+upperStep)/2;
+            else
+                stepLength=2*stepLength;
+            end
         end
     end
     if ~accepted, return, end

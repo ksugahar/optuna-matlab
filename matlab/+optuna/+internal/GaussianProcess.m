@@ -30,10 +30,7 @@ classdef GaussianProcess
             if ~success && ~isequal(start,defaults)
                 [theta, success] = optuna.internal.gpQuasiNewton(objective,defaults,lo,hi,1e-2);
             end
-            if success
-                % Polish to reduce fit-quality drift across line searches.
-                theta = optuna.internal.gpQuasiNewton(objective,theta,lo,hi,1e-5);
-            else
+            if ~success
                 theta = defaults;
             end
             [~, ~, factor, alpha] = optuna.internal.GaussianProcess.loss( ...
