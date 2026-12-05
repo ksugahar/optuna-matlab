@@ -39,6 +39,13 @@ pi=optuna.internal.GPAcquisition.logPI(mu,variance,0.1);
 compare(testCase,ei,ref.log_ei);
 compare(testCase,pi,ref.log_pi);
 compare(testCase,ei+pi,ref.log_ei+ref.log_pi);
+for row=1:size(query,1)
+    [dMean,dVariance]=optuna.internal.GaussianProcess.posteriorGradient(model,query(row,:));
+    dEI=optuna.internal.GPAcquisition.logEIGradient(mu(row),variance(row),0.1,dMean,dVariance);
+    dPI=optuna.internal.GPAcquisition.logPIGradient(mu(row),variance(row),0.1,dMean,dVariance);
+    compare(testCase,dEI,ref.acquisition_gradient.log_ei(row,:)');
+    compare(testCase,dPI,ref.acquisition_gradient.log_pi(row,:)');
+end
 samples=[0.2 0.3;0.8 0.1;1.5 0.9];
 lower=[0 0.5;0.75 0];
 interval=[0.75 1;1 1.5];

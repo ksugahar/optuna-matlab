@@ -111,6 +111,22 @@ classdef GaussianProcess
                 variance = max(diagonal-sum(projected.^2,1)',0);
             end
         end
+        function [dMean,dVariance]=posteriorGradient(model,point)
+            theta=model.theta(1:end-1);
+            delta=point-model.x;
+            squared=delta.^2;
+            squared(:,model.categorical)=double(delta(:,model.categorical)~=0);
+            delta(:,model.categorical)=0;
+            inverseSquared=exp(theta(1:end-1))';
+            radius=sqrt(5*(squared*inverseSquared'));
+            decay=exp(-radius);
+            signal=exp(theta(end));
+            cross=signal*((1+radius+radius.^2/3).*decay);
+            derivative=-(5/3)*signal*((1+radius).*decay).*delta.*inverseSquared;
+            dMean=derivative'*model.alpha;
+            precisionCross=model.factor'\(model.factor\cross);
+            dVariance=-2*derivative'*precisionCross;
+        end
         function [matrix,derivatives] = covariance(x1,x2,theta,categorical)
             % Optuna optuna/_gp/gp.py (MIT). Category labels use mismatch distance.
             dims = size(x1,2);

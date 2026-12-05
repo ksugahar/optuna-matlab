@@ -733,17 +733,23 @@ classdef GPSampler < optuna.BaseSampler
             end
             lengthScales=mean(exp(-0.5*inverseScales),1);
             candidates=obj.candidatePool(searchSpace);
+            analyticGradient=isempty(running) && numel(objectiveModels)==1;
             values=obj.decodePoint(obj.optimizeNativeAcquisition( ...
-                acquisition,candidates,warmStarts,searchSpace,lengthScales),searchSpace);
+                acquisition,candidates,warmStarts,searchSpace,lengthScales,analyticGradient),searchSpace);
         end
 
-        function score=nativeAcquisition(obj,points,models,threshold, ...
+        function [score,gradient]=nativeAcquisition(obj,points,models,threshold, ...
                 constraintModels,lower,upper,draws)
             gp= @optuna.internal.GaussianProcess.posterior;
             score=zeros(size(points,1),1);
             if numel(models)==1
                 [mu,variance]=gp(models{1},points);
                 score=optuna.internal.GPAcquisition.logEI(mu,variance,threshold);
+                if nargout>1
+                    [dMean,dVariance]=optuna.internal.GaussianProcess.posteriorGradient(models{1},points);
+                    gradient=optuna.internal.GPAcquisition.logEIGradient( ...
+                        mu,variance,threshold,dMean,dVariance);
+                end
             elseif ~isempty(draws)
                 means=zeros(size(points,1),numel(models));
                 deviations=zeros(size(means));
@@ -761,6 +767,11 @@ classdef GPSampler < optuna.BaseSampler
                 [mu,variance]=gp(model,points);
                 threshold=-model.center/max(model.scale,1e-10);
                 score=score+optuna.internal.GPAcquisition.logPI(mu,variance,threshold);
+                if nargout>1
+                    [dMean,dVariance]=optuna.internal.GaussianProcess.posteriorGradient(model,points);
+                    gradient=gradient+optuna.internal.GPAcquisition.logPIGradient( ...
+                        mu,variance,threshold,dMean,dVariance);
+                end
             end
         end
 
@@ -799,7 +810,7 @@ classdef GPSampler < optuna.BaseSampler
             end
         end
 
-        function point=optimizeNativeAcquisition(obj,acquisition,candidates,warmStarts,searchSpace,lengthScales)
+        function point=optimizeNativeAcquisition(obj,acquisition,candidates,warmStarts,searchSpace,lengthScales,analyticGradient)
             scores=acquisition(candidates);
             [best,first]=max(scores);
             point=candidates(first,:);
@@ -842,7 +853,7 @@ classdef GPSampler < optuna.BaseSampler
                 lastChanged=0;
                 for sweep=1:100
                     if any(continuous)
-                        loss=@(u)obj.acquisitionLoss(u,scales,anchor,continuous,acquisition);
+                        loss=@(u)obj.acquisitionLoss(u,scales,anchor,continuous,acquisition,analyticGradient);
                         u=anchor(continuous)'./scales;
                         u=optuna.internal.gpQuasiNewton(loss,u,zeros(size(u)),1./scales,1e-2,200);
                         proposal=anchor;
@@ -878,10 +889,16 @@ classdef GPSampler < optuna.BaseSampler
             end
         end
 
-        function [value,gradient]=acquisitionLoss(~,u,scales,anchor,continuous,acquisition)
+        function [value,gradient]=acquisitionLoss(~,u,scales,anchor,continuous,acquisition,analyticGradient)
             u=u.*scales;
-            dims=numel(u);
             anchor(continuous)=u';
+            if analyticGradient
+                [value,gradient]=acquisition(anchor);
+                value=-value;
+                gradient=-reshape(gradient(continuous),[],1).*scales;
+                return
+            end
+            dims=numel(u);
             points=repmat(anchor,1+2*dims,1);
             lower=max(u-1e-5,0);
             upper=min(u+1e-5,1);

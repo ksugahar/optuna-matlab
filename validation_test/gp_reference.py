@@ -53,6 +53,14 @@ out = {
     "log_ehvi": acqf.logehvi(samples,lower,interval).item(),
     "deterministic_probe": {"equal": first==second, "first": first, "second": second},
 }
+gradient_query = query.detach().clone().requires_grad_(True)
+gradient_mean, gradient_variance = model.posterior(gradient_query)
+gradient_ei = acqf.logei(gradient_mean, gradient_variance+1e-12, 0.1)
+gradient_pi = torch.special.log_ndtr((gradient_mean-0.1)/(gradient_variance+1e-12).sqrt())
+out["acquisition_gradient"] = {
+    "log_ei": torch.autograd.grad(gradient_ei.sum(), gradient_query, retain_graph=True)[0].tolist(),
+    "log_pi": torch.autograd.grad(gradient_pi.sum(), gradient_query)[0].tolist(),
+}
 running = torch.tensor([[0.3, 1.], [0.6, 2.]], dtype=torch.float64)
 base = torch.tensor([[-0.2, 0.5, 1.0], [1.0, -0.3, 0.1], [0.7, 1.2, -0.5]], dtype=torch.float64)
 with patch.object(gp, "sample_from_normal_sobol", return_value=base):

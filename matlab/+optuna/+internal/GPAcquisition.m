@@ -26,6 +26,27 @@ classdef GPAcquisition
             value(~tail) = log1p(-erfc(z(~tail)/sqrt(2))/2);
         end
 
+        function gradient=logEIGradient(mu,variance,threshold,dMean,dVariance)
+            if threshold==-inf
+                gradient=zeros(size(dMean));
+                return
+            end
+            sigma=sqrt(variance+1e-12);
+            z=(mu-threshold)/sigma;
+            logPDF=-0.5*z^2-0.5*log(2*pi);
+            ei=optuna.internal.GPAcquisition.logEI(mu,variance,threshold);
+            piValue=optuna.internal.GPAcquisition.logPI(mu,variance,threshold);
+            gradient=exp(piValue-ei)*dMean+exp(logPDF-ei)/(2*sigma)*dVariance;
+        end
+
+        function gradient=logPIGradient(mu,variance,threshold,dMean,dVariance)
+            sigma=sqrt(variance+1e-12);
+            z=(mu-threshold)/sigma;
+            logPDF=-0.5*z^2-0.5*log(2*pi);
+            piValue=optuna.internal.GPAcquisition.logPI(mu,variance,threshold);
+            gradient=exp(logPDF-piValue)*(dMean/sigma-z*dVariance/(2*sigma^2));
+        end
+
         function conditional=condition(model,running,base)
             [mu,covariance]=optuna.internal.GaussianProcess.posterior(model,running,true);
             factor=chol(covariance+1e-12*eye(size(running,1)),"lower");
