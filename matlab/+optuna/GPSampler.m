@@ -731,7 +731,7 @@ classdef GPSampler < optuna.BaseSampler
             for objective=1:numel(objectiveModels)
                 inverseScales(objective,:)=objectiveModels{objective}.theta(1:size(x,2))';
             end
-            lengthScales=mean(exp(-0.5*inverseScales),1);
+            lengthScales=mean(1./sqrt(exp(inverseScales)),1);
             candidates=obj.candidatePool(searchSpace);
             analyticGradient=isempty(running) && numel(objectiveModels)==1;
             values=obj.decodePoint(obj.optimizeNativeAcquisition( ...

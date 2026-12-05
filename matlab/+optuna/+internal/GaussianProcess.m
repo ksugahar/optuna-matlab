@@ -75,9 +75,10 @@ classdef GaussianProcess
                 alpha = [];
                 return
             end
-            alpha = factor'\(factor\y);
+            whitened = factor\y;
+            alpha = factor'\whitened;
             % The upstream objective omits the additive Gaussian constant.
-            value = 0.5*(y'*alpha)+sum(log(diag(factor))) ...
+            value = 0.5*(whitened'*whitened)+sum(log(diag(factor))) ...
                 - prior - 0.1*log(noise)+30*noise;
             if nargout > 1
                 inverseFactor = factor\eye(size(factor));
@@ -101,14 +102,14 @@ classdef GaussianProcess
             theta = model.theta(1:end-1);
             cross = optuna.internal.GaussianProcess.covariance(model.x,query,theta,model.categorical);
             mu = cross'*model.alpha;
-            projected = model.factor\cross;
+            precisionCross = model.factor'\(model.factor\cross);
             diagonal = exp(theta(end));
             if joint
-                variance = optuna.internal.GaussianProcess.covariance(query,query,theta,model.categorical)-projected'*projected;
+                variance = optuna.internal.GaussianProcess.covariance(query,query,theta,model.categorical)-cross'*precisionCross;
                 variance = (variance+variance')/2;
                 variance(1:size(variance,1)+1:end) = max(diag(variance),0);
             else
-                variance = max(diagonal-sum(projected.^2,1)',0);
+                variance = max(diagonal-sum(cross.*precisionCross,1)',0);
             end
         end
         function [dMean,dVariance]=posteriorGradient(model,point)

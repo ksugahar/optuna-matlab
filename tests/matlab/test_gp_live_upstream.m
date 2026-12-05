@@ -95,13 +95,13 @@ function deleteIfPresent(path)
 if isfile(path), delete(path); end
 end
 function testMixedTrace(testCase)
-% Diagnose the first relative proposal without imposing an exact-sequence gate.
+% Diagnose the full mixed-space proposal trace without imposing an exact-sequence gate.
 sampler=optuna.GPSampler(Seed=0,NStartupTrials=10);
 study=optuna.Study(Sampler=sampler,AutoSave=false);
-trace=zeros(12,4);
-fits=cell(12,1);
+trace=zeros(50,4);
+fits=cell(50,1);
 choices=["a","b","c"];
-for row=1:12
+for row=1:50
     trial=study.ask();
     x=trial.suggest_float("x1",0,1);
     mesh=trial.suggest_int("x2",0,4);

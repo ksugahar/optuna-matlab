@@ -78,7 +78,7 @@ def mixed_trace():
     sampler = optuna.samplers.GPSampler(seed=0, n_startup_trials=10)
     study = optuna.create_study(sampler=sampler)
     points, fits = [], []
-    for _ in range(12):
+    for _ in range(50):
         t = study.ask()
         x = t.suggest_float("x1", 0, 1)
         mesh = t.suggest_int("x2", 0, 4)

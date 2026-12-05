@@ -6,13 +6,14 @@ x = min(max(x,lo),hi);
 steps = zeros(numel(x),0);
 changes = steps;
 success = false;
+bounded = any(isfinite(lo) | isfinite(hi));
 for iteration = 1:maxIterations
     projected = x-min(max(x-gradient,lo),hi);
     if norm(projected,inf) <= gradientTolerance
         success = true;
         return
     end
-    if any(isfinite(lo) | isfinite(hi))
+    if bounded
         direction=optuna.internal.gpBoundedDirection(x,gradient,lo,hi,steps,changes);
     else
         direction = gradient;
@@ -37,6 +38,7 @@ for iteration = 1:maxIterations
     negative=direction<0;
     maxStep=min([1e10;(hi(positive)-x(positive))./direction(positive); ...
         (lo(negative)-x(negative))./direction(negative)]);
+    if bounded && iteration==1, maxStep=min(maxStep,1); end
     if maxStep<=0, return, end
     stepLength=min(1,maxStep);
     if iteration==1 && ~all(isfinite(lo) & isfinite(hi))
@@ -46,9 +48,14 @@ for iteration = 1:maxIterations
         objective,x,value,gradient,direction,stepLength,maxStep);
     next=min(max(next,lo),hi);
     displacement=next-x;
-    if ~accepted, return, end
+    if ~accepted
+        if isempty(steps), return, end
+        steps=steps(:,[]);
+        changes=changes(:,[]);
+        continue
+    end
     change = nextGradient-gradient;
-    if change'*displacement > eps*norm(change)*norm(displacement)
+    if change'*displacement > -eps*(gradient'*displacement)
         steps = [steps(:,max(1,end-8):end),displacement];
         changes = [changes(:,max(1,end-8):end),change];
     end
