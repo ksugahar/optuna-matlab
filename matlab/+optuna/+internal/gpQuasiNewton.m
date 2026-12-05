@@ -1,11 +1,12 @@
-function [x, success] = gpQuasiNewton(objective, x, lo, hi, gradientTolerance)
+function [x, success] = gpQuasiNewton(objective, x, lo, hi, gradientTolerance, maxIterations)
 %GPQUASINEWTON Projected limited-memory BFGS for GP objectives.
+if nargin<6, maxIterations=15000; end
 x = min(max(x,lo),hi);
 [value,gradient] = objective(x);
 steps = zeros(numel(x),0);
 changes = steps;
 success = false;
-for iteration = 1:15000
+for iteration = 1:maxIterations
     projected = x-min(max(x-gradient,lo),hi);
     if norm(projected,inf) <= gradientTolerance
         success = true;

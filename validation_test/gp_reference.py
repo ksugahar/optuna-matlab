@@ -65,6 +65,7 @@ out["pending"] = {
     "q_log_ei": acqf._compute_mean_max_utility((joint_samples-0.1).clamp_min(1e-12).log()).tolist(),
 }
 out["sobol"] = qmc.Sobol(3, seed=173).random_base2(3).tolist()
+out["torch_sobol"] = torch.quasirandom.SobolEngine(3, scramble=True, seed=173).draw(8, dtype=torch.float64).tolist()
 rng = np.random.default_rng(1064)
 fits = []
 for case in range(20):

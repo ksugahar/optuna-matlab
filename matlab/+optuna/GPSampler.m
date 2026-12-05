@@ -727,9 +727,14 @@ classdef GPSampler < optuna.BaseSampler
                 acquisition=optuna.internal.GPAcquisition.pendingUtility(objectiveModels, ...
                     constraintModels,standardized(feasible,:),threshold,running,base);
             end
+            inverseScales=zeros(numel(objectiveModels),size(x,2));
+            for objective=1:numel(objectiveModels)
+                inverseScales(objective,:)=objectiveModels{objective}.theta(1:size(x,2))';
+            end
+            lengthScales=mean(exp(-0.5*inverseScales),1);
             candidates=obj.candidatePool(searchSpace);
             values=obj.decodePoint(obj.optimizeNativeAcquisition( ...
-                acquisition,candidates,warmStarts,searchSpace),searchSpace);
+                acquisition,candidates,warmStarts,searchSpace,lengthScales),searchSpace);
         end
 
         function score=nativeAcquisition(obj,points,models,threshold, ...
@@ -794,7 +799,7 @@ classdef GPSampler < optuna.BaseSampler
             end
         end
 
-        function point=optimizeNativeAcquisition(obj,acquisition,candidates,warmStarts,searchSpace)
+        function point=optimizeNativeAcquisition(obj,acquisition,candidates,warmStarts,searchSpace,lengthScales)
             scores=acquisition(candidates);
             [best,first]=max(scores);
             point=candidates(first,:);
@@ -822,17 +827,18 @@ classdef GPSampler < optuna.BaseSampler
                 continuous(axis)=isempty(grids{axis});
             end
             if obj.LocalSearchCount==0, return, end
+            scales=lengthScales(continuous)';
             for start=1:size(starts,1)
                 anchor=starts(start,:);
                 score=acquisition(anchor);
-                for sweep=1:25
-                    previous=score;
+                for sweep=1:100
+                    discreteChanged=false;
                     if any(continuous)
-                        loss=@(u)obj.acquisitionLoss(u,anchor,continuous,acquisition);
-                        u=anchor(continuous)';
-                        u=optuna.internal.gpQuasiNewton(loss,u,zeros(size(u)),ones(size(u)),1e-4);
+                        loss=@(u)obj.acquisitionLoss(u,scales,anchor,continuous,acquisition);
+                        u=anchor(continuous)'./scales;
+                        u=optuna.internal.gpQuasiNewton(loss,u,zeros(size(u)),1./scales,1e-2,200);
                         proposal=anchor;
-                        proposal(continuous)=u';
+                        proposal(continuous)=(u.*scales)';
                         value=acquisition(proposal);
                         if value>score, anchor=proposal; score=value; end
                     end
@@ -841,15 +847,20 @@ classdef GPSampler < optuna.BaseSampler
                         proposals=repmat(anchor,numel(grid),1);
                         proposals(:,axis)=grid';
                         [value,row]=max(acquisition(proposals));
-                        if value>score, anchor=proposals(row,:); score=value; end
+                        if value>score
+                            anchor=proposals(row,:);
+                            score=value;
+                            discreteChanged=true;
+                        end
                     end
-                    if score<=previous+1e-4, break, end
+                    if ~discreteChanged, break, end
                 end
                 if score>best, point=anchor; best=score; end
             end
         end
 
-        function [value,gradient]=acquisitionLoss(~,u,anchor,continuous,acquisition)
+        function [value,gradient]=acquisitionLoss(~,u,scales,anchor,continuous,acquisition)
+            u=u.*scales;
             dims=numel(u);
             anchor(continuous)=u';
             points=repmat(anchor,1+2*dims,1);
@@ -862,7 +873,7 @@ classdef GPSampler < optuna.BaseSampler
             end
             scores=-acquisition(points);
             value=scores(1);
-            gradient=(scores(dims+2:end)-scores(2:dims+1))./(upper-lower);
+            gradient=(scores(dims+2:end)-scores(2:dims+1))./(upper-lower).*scales;
         end
 
         function [models,feasible]=fitConstraints(obj,study,trialNumbers,x,categorical)

@@ -32,7 +32,7 @@ end
 state=toLimbs(words([3 4 1 2]));
 increment=toLimbs(words([7 8 5 6]));
 increment=withCarry(2*increment+[1,zeros(1,7)]);
-multiplier=hex2dec(["f645","9fcc","df64","4385","5da4","1fc6","ed05","2360"])';
+multiplier=reshape(hex2dec(["f645","9fcc","df64","4385","5da4","1fc6","ed05","2360"]),1,[]);
 state=withCarry(state+increment);
 state=advance(state,increment,multiplier);
 bits=false(1,count);

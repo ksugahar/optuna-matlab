@@ -57,6 +57,8 @@ end
 function testPreliminarySobol(testCase)
 points=optuna.internal.gpSobol(3,8,173,true);
 verifyEqual(testCase,points,testCase.TestData.reference.sobol,AbsTol=0);
+draws=optuna.internal.gpSobol(3,8,173);
+verifyEqual(testCase,draws,testCase.TestData.reference.torch_sobol,AbsTol=0);
 end
 
 function testFitQuality(testCase)
