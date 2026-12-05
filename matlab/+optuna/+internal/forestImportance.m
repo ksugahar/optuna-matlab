@@ -105,9 +105,15 @@ if fanova
         scores(p) = pairwiseSum(byTree(p,1:used))/used;
     end
 else
+    featureCount = size(x,2);
+    featureSum = zeros(featureCount,1);
+    fittedTrees = 0;
     for t = 1:numel(trees)
         tree = trees{t};
-        mdi = zeros(size(x,2),1);
+        if size(tree,1) == 1
+            continue
+        end
+        mdi = zeros(featureCount,1);
         for j = reshape(find(tree(:,1)>0),1,[])
             feature = tree(j,1);
             a = tree(j,3);
@@ -115,16 +121,21 @@ else
             mdi(feature) = mdi(feature) + (tree(j,6)*tree(j,7) ...
                 - tree(a,6)*tree(a,7) - tree(b,6)*tree(b,7));
         end
-        mdi = mdi/tree(1,6);
-        total = sum(mdi);
+        mdi = mdi./tree(1,6);
+        total = pairwiseSum(mdi);
         if total > 0
-            mdi = mdi/total;
+            mdi = mdi./total;
         end
-        scores = scores + accumarray(coordinates,mdi,[numel(names),1]);
+        featureSum = featureSum + mdi;
+        fittedTrees = fittedTrees + 1;
     end
-    total = sum(scores);
-    if total ~= 0
-        scores = scores/total;
+    if fittedTrees > 0
+        featureMean = featureSum./fittedTrees;
+        featureScores = featureMean./pairwiseSum(featureMean);
+        for f = 1:featureCount
+            p = coordinates(f);
+            scores(p) = scores(p)+featureScores(f);
+        end
     end
     if ~isempty(requested) && numel(requested) == numel(names)
         % Optuna associates MDI scores with the supplied parameter order.
