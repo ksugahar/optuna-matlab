@@ -464,12 +464,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, ubuntu-22.04]
+        case: [branin, hartmann6, rosenbrock5, mixed, constrained, two_objective]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     env:
       OMP_NUM_THREADS: '2'
       MKL_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '2'
+      GP_BENCHMARK_CASE: ${{ matrix.case }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -504,7 +506,8 @@ jobs:
         shell: pwsh
         run: Copy-Item -Path gp-native/matlab/optuna_mex.mex* -Destination matlab
       - name: Upstream benchmark
-        run: python validation_test/gp_benchmark.py gp-upstream.json
+        shell: pwsh
+        run: python validation_test/gp_benchmark.py gp-upstream.json $env:GP_BENCHMARK_CASE
       - name: MATLAB benchmark
         uses: matlab-actions/run-command@v3
         with:
@@ -514,7 +517,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
-          name: gp-benchmark-${{ matrix.os }}
+          name: gp-benchmark-${{ matrix.os }}-${{ matrix.case }}
           path: |
             gp-upstream.json
             gp-benchmark.json

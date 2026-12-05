@@ -44,6 +44,15 @@ samples=[0.2 0.3;0.8 0.1;1.5 0.9];
 lower=[0 0.5;0.75 0];
 interval=[0.75 1;1 1.5];
 compare(testCase,optuna.internal.GPAcquisition.logEHVI(samples,lower,lower+interval),ref.log_ehvi);
+pending=ref.pending;
+conditional=optuna.internal.GPAcquisition.condition(model,pending.running,pending.base);
+compare(testCase,conditional.fantasy,pending.fantasy);
+for row=1:size(query,1)
+    draws=optuna.internal.GPAcquisition.conditionalDraws(conditional,query(row,:));
+    compare(testCase,draws,pending.query(row,:)');
+end
+qEI=optuna.internal.GPAcquisition.pendingUtility({model},{},[],0.1,pending.running,{pending.base});
+compare(testCase,qEI(query),pending.q_log_ei);
 end
 
 function testFitQuality(testCase)

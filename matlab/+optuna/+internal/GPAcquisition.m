@@ -59,7 +59,7 @@ classdef GPAcquisition
                     keep=true(size(running,1),1);
                     for index=1:numel(constrained)
                         model=constraints{index};
-                        keep=keep & constrained{index}.fantasy(draw,:)'<=-model.center/max(1e-10,model.scale);
+                        keep=keep & constrained{index}.fantasy(draw,:)'>=-model.center/max(1e-10,model.scale);
                     end
                     fantasy=zeros(size(running,1),numel(models));
                     for index=1:numel(models)
@@ -98,11 +98,11 @@ classdef GPAcquisition
                         c=-model.center/max(model.scale,1e-10);
                         if numel(models)>1 && isempty(front)
                             [mu,var]=optuna.internal.GaussianProcess.posterior(model,point);
-                            util=util+optuna.internal.GPAcquisition.logPI(-mu,var,-c);
+                            util=util+optuna.internal.GPAcquisition.logPI(mu,var,c);
                         else
                             samples=optuna.internal.GPAcquisition.conditionalDraws(constrained{k},point);
                             if numel(models)==1, samples=[constrained{k}.fantasy,samples]; end
-                            z=(c-samples)/0.01;
+                            z=(samples-c)/0.01;
                             util=util-max(-z,0)-log1p(exp(-abs(z)));
                         end
                     end

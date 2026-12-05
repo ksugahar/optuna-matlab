@@ -8,6 +8,8 @@ for name=reshape(names,1,[])
     records=repmat(struct("seed",0,"best",0,"seconds",0),20,1);
     for seed=0:19
         records(seed+1)=runCase(name,seed);
+        fprintf("%s seed=%d best=%.17g seconds=%.3f\n",name,seed, ...
+            records(seed+1).best,records(seed+1).seconds);
     end
     direction=1;
     if name=="two_objective", direction=-1; end

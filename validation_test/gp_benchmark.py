@@ -68,6 +68,15 @@ def run(name, bounds, seed):
 if __name__ == "__main__":
     torch.set_num_threads(1)
     optuna.logging.set_verbosity(optuna.logging.ERROR)
-    with open(sys.argv[1],"w",encoding="utf-8") as stream:
-        json.dump({name:{"optimum":optimum,"runs":[run(name,bounds,i) for i in range(20)]}
-                   for name,(bounds,optimum) in CASES.items()},stream,indent=2,allow_nan=False)
+    names = [sys.argv[2]] if len(sys.argv) > 2 else list(CASES)
+    report = {}
+    for name in names:
+        bounds, optimum = CASES[name]
+        runs = []
+        for seed in range(20):
+            record = run(name,bounds,seed)
+            runs.append(record)
+            print(f"{name} seed={seed} best={record['best']:.17g} seconds={record['seconds']:.3f}",flush=True)
+        report[name] = {"optimum":optimum,"runs":runs}
+        with open(sys.argv[1],"w",encoding="utf-8") as stream:
+            json.dump(report,stream,indent=2,allow_nan=False)

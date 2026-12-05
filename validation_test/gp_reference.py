@@ -2,6 +2,7 @@ import importlib.metadata
 import json
 import sys
 import warnings
+from unittest.mock import patch
 
 import numpy as np
 import optuna
@@ -50,6 +51,17 @@ out = {
     "log_pi": torch.special.log_ndtr(z).tolist(),
     "log_ehvi": acqf.logehvi(samples,lower,interval).item(),
     "deterministic_probe": {"equal": first==second, "first": first, "second": second},
+}
+running = torch.tensor([[0.3, 1.], [0.6, 2.]], dtype=torch.float64)
+base = torch.tensor([[-0.2, 0.5, 1.0], [1.0, -0.3, 0.1], [0.7, 1.2, -0.5]], dtype=torch.float64)
+with patch.object(gp, "sample_from_normal_sobol", return_value=base):
+    conditional = gp.ConditionalGPRegressor(model, running, len(base), 0, 1e-12)
+joint_samples = conditional.sample_joint_posterior(query).detach()
+out["pending"] = {
+    "running": running.tolist(), "base": base.tolist(),
+    "fantasy": conditional.get_fantasy_samples().tolist(),
+    "query": joint_samples[:, :, -1].tolist(),
+    "q_log_ei": acqf._compute_mean_max_utility((joint_samples-0.1).clamp_min(1e-12).log()).tolist(),
 }
 rng = np.random.default_rng(1064)
 fits = []

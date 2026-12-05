@@ -2,7 +2,7 @@ classdef GPSampler < optuna.BaseSampler
     %GPSAMPLER Matérn-5/2 ARD Bayesian optimization for CAE objectives.
     %   Supports mixed stable search spaces, single-objective expected
     %   improvement, multi-objective expected hypervolume improvement,
-    %   soft constraints c<=0, and pending-trial repulsion. The hot loop is
+    %   soft constraints c<=0, and pending-trial conditional acquisition. The hot loop is
     %   MATLAB-native and does not require Statistics or Optimization Toolbox.
 
     properties (SetAccess=private)
@@ -149,8 +149,7 @@ classdef GPSampler < optuna.BaseSampler
                 obj.recordState(study,trial.Number);
                 return
             end
-            [observations,objectives,numbers,pending,constraints, ...
-                constraintPresent]=obj.observations(study,searchSpace,trial.Number);
+            [observations,objectives,numbers,pending]=obj.observations(study,searchSpace,trial.Number);
             finished=~pending;
             if sum(finished)<obj.NStartupTrials || ...
                     size(objectives,1)<obj.NStartupTrials
@@ -159,14 +158,14 @@ classdef GPSampler < optuna.BaseSampler
                 return
             end
             values=obj.sampleRelative(study,searchSpace,observations, ...
-                objectives,numbers,pending,constraints,constraintPresent);
+                objectives,numbers,pending);
             trial.setRelativeParameters(searchSpace,values,"gp");
             if isscalar(study.Directions)
                 acquisition="expected_improvement";
             else
                 acquisition="expected_hypervolume_improvement";
             end
-            trial.setInternalAttribute("gp_sampling_mode","matern52_ard");
+            trial.setInternalAttribute("gp_sampling_mode",obj.Kernel.id);
             trial.setInternalAttribute("gp_acquisition",acquisition);
             trial.setInternalAttribute("gp_pending_count",sum(pending));
             obj.recordState(study,trial.Number);
@@ -690,14 +689,13 @@ classdef GPSampler < optuna.BaseSampler
         end
 
         function values=sampleRelative(obj,study,searchSpace,observations, ...
-                objectives,trialNumbers,pending,constraints,constraintPresent)
+                objectives,trialNumbers,pending)
             finished=~pending;
             x=observations(finished,:);
             signs=ones(1,size(objectives,2));
             signs(string(study.Directions)=="minimize")=-1;
             y=objectives(finished,:).*signs;
             categorical=obj.categoricalMask(searchSpace);
-            candidates=obj.candidatePool(x,categorical,searchSpace);
             objectiveModels=cell(1,size(y,2));
             if numel(obj.ObjectiveTheta)~=size(y,2)
                 obj.ObjectiveTheta=cell(size(y,2),1);
@@ -707,12 +705,10 @@ classdef GPSampler < optuna.BaseSampler
                     optuna.internal.GaussianProcess.fit(x,y(:,objective),categorical, ...
                     obj.DeterministicObjective,obj.ObjectiveTheta{objective},obj.Kernel);
             end
-            [~,constraintModels]=obj.probabilityFeasible( ...
-                zeros(0,size(x,2)),x,constraints(finished,:), ...
-                constraintPresent(finished),categorical);
-            obj.ConstraintTheta=cellfun(@(model)model.theta,constraintModels,UniformOutput=false);
-            feasible=obj.feasibleMask(study,trialNumbers(finished));
+            [constraintModels,feasible]=obj.fitConstraints(study,trialNumbers(finished),x,categorical);
             standardized=optuna.internal.GaussianProcess.standardize(y);
+            running=observations(pending,:);
+            warmStarts=obj.warmStarts(x,standardized,feasible);
             threshold=-inf;
             lower=[];
             upper=[];
@@ -720,14 +716,13 @@ classdef GPSampler < optuna.BaseSampler
             if any(feasible)
                 if size(y,2)==1
                     threshold=max(standardized(feasible,1));
-                else
+                elseif isempty(running)
                     [lower,upper]=optuna.internal.GPAcquisition.boxes(standardized(feasible,:));
                     qmcSeed=randi(obj.Stream,2^30)-1;
                     uniforms=optuna.internal.gpSobol(size(y,2),obj.MonteCarloSamples,qmcSeed);
                     draws=sqrt(2)*erfinv(2*min(max(uniforms,eps),1-eps)-1);
                 end
             end
-            running=observations(pending,:);
             if isempty(running)
                 acquisition=@(points)obj.nativeAcquisition(points,objectiveModels,threshold, ...
                     constraintModels,lower,upper,draws);
@@ -741,8 +736,9 @@ classdef GPSampler < optuna.BaseSampler
                 acquisition=optuna.internal.GPAcquisition.pendingUtility(objectiveModels, ...
                     constraintModels,standardized(feasible,:),threshold,running,base);
             end
+            candidates=obj.candidatePool(searchSpace);
             values=obj.decodePoint(obj.optimizeNativeAcquisition( ...
-                acquisition,candidates,searchSpace),searchSpace);
+                acquisition,candidates,warmStarts,searchSpace),searchSpace);
         end
 
         function score=nativeAcquisition(obj,points,models,threshold, ...
@@ -768,55 +764,76 @@ classdef GPSampler < optuna.BaseSampler
                 model=constraintModels{constraint};
                 [mu,variance]=gp(model,points);
                 threshold=-model.center/max(model.scale,1e-10);
-                score=score+optuna.internal.GPAcquisition.logPI(-mu,variance,-threshold);
+                score=score+optuna.internal.GPAcquisition.logPI(mu,variance,threshold);
             end
         end
 
-        function candidates=candidatePool( ...
-                obj,observations,categorical,searchSpace)
+        function candidates=candidatePool(obj,searchSpace)
             count=obj.CandidateCount;
-            dimensions=size(observations,2);
             qmcSeed=randi(obj.Stream,double(intmax("int32")))-1;
-            candidates=optuna.internal.gpSobol(dimensions,count,qmcSeed);
-            candidates=obj.quantizeCategorical( ...
-                candidates,categorical,searchSpace);
-            if ~isempty(observations)
-                candidates=[candidates;observations];
+            candidates=optuna.internal.gpSobol(numel(searchSpace),count,qmcSeed);
+            for axis=1:numel(searchSpace)
+                distribution=searchSpace(axis).distribution;
+                if distribution.kind=="categorical"
+                    candidates(:,axis)=floor(candidates(:,axis)*numel(distribution.choices));
+                elseif isfinite(distribution.step)
+                    raw=obj.decodeNumeric(candidates(:,axis),distribution);
+                    candidates(:,axis)=obj.encodeNumeric(raw,distribution);
+                end
             end
-            candidates=unique(candidates,"rows","stable");
         end
 
-        function point=optimizeNativeAcquisition(obj,acquisition,candidates,searchSpace)
+        function starts=warmStarts(obj,x,y,feasible)
+            x=x(feasible,:);
+            y=y(feasible,:);
+            starts=zeros(0,size(x,2));
+            if isempty(x) || obj.LocalSearchCount<2, return, end
+            if size(y,2)==1
+                [~,best]=max(y);
+                starts=x(best,:);
+            else
+                pareto=true(size(y,1),1);
+                for index=1:size(y,1)
+                    pareto(index)=~any(all(y>=y(index,:),2) & any(y>y(index,:),2));
+                end
+                indices=find(pareto);
+                order=randperm(obj.Stream,numel(indices));
+                count=min(numel(indices),floor(obj.LocalSearchCount/2));
+                starts=x(indices(order(1:count)),:);
+            end
+        end
+
+        function point=optimizeNativeAcquisition(obj,acquisition,candidates,warmStarts,searchSpace)
             scores=acquisition(candidates);
             [best,first]=max(scores);
             point=candidates(first,:);
             weights=exp(scores-best);
             weights(first)=0;
             starts=first;
-            for index=2:obj.LocalSearchCount
+            for index=2:obj.LocalSearchCount-size(warmStarts,1)
                 total=sum(weights);
                 if total<=0 || ~isfinite(total), break, end
                 chosen=find(cumsum(weights)>rand(obj.Stream)*total,1);
                 starts(end+1)=chosen;
                 weights(chosen)=0;
             end
+            starts=[candidates(starts,:);warmStarts];
             grids=cell(1,numel(searchSpace));
             continuous=true(size(grids));
             for axis=1:numel(grids)
                 distribution=searchSpace(axis).distribution;
                 if distribution.kind=="categorical"
-                    grids{axis}=linspace(0,1,numel(distribution.choices));
+                    grids{axis}=0:numel(distribution.choices)-1;
                 elseif isfinite(distribution.step)
                     raw=distribution.low:distribution.step:distribution.high;
-                    if distribution.log, raw=log(raw); end
-                    grids{axis}=(raw-raw(1))/max(raw(end)-raw(1),eps);
+                    grids{axis}=obj.encodeNumeric(raw,distribution);
                 end
                 continuous(axis)=isempty(grids{axis});
             end
             if obj.LocalSearchCount==0, return, end
-            for start=starts
-                anchor=candidates(start,:);
-                score=scores(start);
+            for start=1:size(starts,1)
+                anchor=starts(start,:);
+                score=acquisition(anchor);
                 for sweep=1:25
                     previous=score;
                     if any(continuous)
@@ -857,57 +874,35 @@ classdef GPSampler < optuna.BaseSampler
             gradient=(scores(dims+2:end)-scores(2:dims+1))./(upper-lower);
         end
 
-        function [probability,models]=probabilityFeasible( ...
-                obj,candidates,x,constraints,present,categorical)
-            probability=ones(size(candidates,1),1);
-            models=cell(0,1);
-            if isempty(constraints) || ~any(present)
-                return
-            end
-            counts=sum(isfinite(constraints),2);
-            expected=max(counts(present));
-            if any(counts(present)~=expected)
-                error("optuna:ConstraintShape", ...
-                    "Trials with different numbers of constraints cannot be compared.");
-            end
-            models=cell(expected,1);
-            if numel(obj.ConstraintTheta)~=expected
-                obj.ConstraintTheta=cell(expected,1);
-            end
-            for constraint=1:expected
-                rows=present & isfinite(constraints(:,constraint));
-                [models{constraint},theta]=optuna.internal. ...
-                    GaussianProcess.fit(x(rows,:),constraints(rows,constraint), ...
-                    categorical,obj.DeterministicObjective, ...
-                    obj.ConstraintTheta{constraint},obj.Kernel);
-                models{constraint}.theta=theta;
-                [meanValue,stdValue]=optuna.internal. ...
-                    GaussianProcess.predict(models{constraint},candidates);
-                z=(0-meanValue)./max(stdValue,1e-12);
-                probability=probability.*(0.5*erfc(-z/sqrt(2)));
-            end
-            probability=max(probability,realmin("double"));
-        end
-
-        function feasible=feasibleMask(~,study,trialNumbers)
+        function [models,feasible]=fitConstraints(obj,study,trialNumbers,x,categorical)
             feasible=true(numel(trialNumbers),1);
+            models=cell(0,1);
             if ~study.hasConstraintRecords(), return, end
-            feasible(:)=false;
-            expected=NaN;
-            for index=1:numel(trialNumbers)
-                [present,values]=study.constraintRecord(trialNumbers(index));
-                if ~present, continue, end
-                if isnan(expected), expected=numel(values); end
-                if numel(values)~=expected
+            [~,~,names]=study.constraintRecord(trialNumbers(1));
+            names=sort(names);
+            values=zeros(numel(trialNumbers),numel(names));
+            for row=1:numel(trialNumbers)
+                [~,raw,keys]=study.constraintRecord(trialNumbers(row));
+                [keys,order]=sort(keys);
+                if ~isequal(names,keys)
                     error("optuna:ConstraintShape", ...
-                        "Trials with different numbers of constraints cannot be compared.");
+                        "GP requires the same constraint names on all completed trials.");
                 end
-                feasible(index)=all(values<=0);
+                values(row,:)=raw(order);
+            end
+            feasible=all(values<=0,2);
+            models=cell(numel(names),1);
+            if numel(obj.ConstraintTheta)~=numel(names)
+                obj.ConstraintTheta=cell(numel(names),1);
+            end
+            for col=1:numel(names)
+                [models{col},obj.ConstraintTheta{col}]=optuna.internal.GaussianProcess.fit( ...
+                    x,-values(:,col),categorical,obj.DeterministicObjective, ...
+                    obj.ConstraintTheta{col},obj.Kernel);
             end
         end
 
-        function [x,y,numbers,pending,constraints,present]= ...
-                observations(obj,study,searchSpace,excludedNumber)
+        function [x,y,numbers,pending]=observations(obj,study,searchSpace,excludedNumber)
             states=study.TrialTable.State;
             rows=find(states=="COMPLETE" | states=="RUNNING");
             rows=rows(study.TrialTable.TrialNumber(rows)~=excludedNumber);
@@ -915,37 +910,21 @@ classdef GPSampler < optuna.BaseSampler
             pending=states(rows)=="RUNNING";
             x=zeros(numel(rows),numel(searchSpace));
             y=NaN(numel(rows),numel(study.Directions));
-            constraintCells=cell(numel(rows),1);
-            present=false(numel(rows),1);
-            maximumConstraints=0;
-            for index=1:numel(rows)
-                x(index,:)=obj.encodeTrial(study,numbers(index),searchSpace);
-                if ~pending(index)
+            for row=1:numel(rows)
+                x(row,:)=obj.encodeTrial(study,numbers(row),searchSpace);
+                if ~pending(row)
                     for objective=1:numel(study.Directions)
-                        mask=study.ObjectiveTable.TrialNumber==numbers(index) & ...
+                        mask=study.ObjectiveTable.TrialNumber==numbers(row) & ...
                             study.ObjectiveTable.ObjectiveIndex==objective;
                         if sum(mask)==1
-                            y(index,objective)=study.ObjectiveTable.Value(mask);
+                            y(row,objective)=study.ObjectiveTable.Value(mask);
                         end
                     end
-                    [present(index),constraintCells{index}]= ...
-                        study.constraintRecord(numbers(index));
-                    maximumConstraints=max(maximumConstraints, ...
-                        numel(constraintCells{index}));
                 end
             end
-            constraints=NaN(numel(rows),maximumConstraints);
-            for index=1:numel(rows)
-                if present(index) && ~isempty(constraintCells{index})
-                    constraints(index,1:numel(constraintCells{index}))= ...
-                        constraintCells{index};
-                end
-            end
-            completeRows=~pending & all(isfinite(y),2);
-            keep=pending | completeRows;
+            keep=pending | all(~isnan(y),2);
             x=x(keep,:); y=y(keep,:); numbers=numbers(keep);
-            pending=pending(keep); constraints=constraints(keep,:);
-            present=present(keep);
+            pending=pending(keep);
         end
 
         function encoded=encodeTrial(obj,study,trialNumber,searchSpace)
@@ -967,51 +946,60 @@ classdef GPSampler < optuna.BaseSampler
             end
         end
 
-        function encoded=encodeValue(~,value,distribution)
+        function encoded=encodeValue(obj,value,distribution)
             if distribution.kind=="categorical"
-                tokens=optuna.internal.DistributionCodec. ...
-                    choiceTokens(distribution.choices);
+                tokens=optuna.internal.DistributionCodec.choiceTokens(distribution.choices);
                 token=optuna.internal.DistributionCodec.choiceToken(value);
                 index=find(tokens==token,1);
                 if isempty(index)
                     error("optuna:GPObservations", ...
                         "Observed categorical value is outside its distribution.");
                 end
-                encoded=(index-1)/max(1,numel(tokens)-1);
-            elseif distribution.log
-                encoded=(log(double(value))-log(distribution.low))/ ...
-                    (log(distribution.high)-log(distribution.low));
+                encoded=index-1;
             else
-                encoded=(double(value)-distribution.low)/ ...
-                    (distribution.high-distribution.low);
+                encoded=obj.encodeNumeric(double(value),distribution);
             end
-            encoded=min(max(encoded,0),1);
         end
 
-        function values=decodePoint(~,point,searchSpace)
+        function encoded=encodeNumeric(obj,raw,distribution)
+            [low,high]=obj.normalizedBounds(distribution);
+            if distribution.log, raw=log(raw); end
+            if high==low
+                encoded=0.5*ones(size(raw));
+            else
+                encoded=min(max((raw-low)/(high-low),0),1);
+            end
+        end
+
+        function raw=decodeNumeric(obj,unit,distribution)
+            [low,high]=obj.normalizedBounds(distribution);
+            raw=low+unit*(high-low);
+            if distribution.log, raw=exp(raw); end
+            if isfinite(distribution.step)
+                raw=distribution.low+floor((raw-distribution.low)/distribution.step+0.5)*distribution.step;
+            end
+            raw=min(max(raw,distribution.low),distribution.high);
+        end
+
+        function [low,high]=normalizedBounds(~,distribution)
+            low=distribution.low;
+            high=distribution.high;
+            if isfinite(distribution.step)
+                low=low-0.5*distribution.step;
+                high=high+0.5*distribution.step;
+            end
+            if distribution.log, low=log(low); high=log(high); end
+        end
+
+        function values=decodePoint(obj,point,searchSpace)
             values=cell(1,numel(searchSpace));
             for dimension=1:numel(searchSpace)
                 distribution=searchSpace(dimension).distribution;
-                unit=min(max(point(dimension),0),1);
                 if distribution.kind=="categorical"
-                    count=numel(distribution.choices);
-                    index=min(max(round(unit*max(1,count-1))+1,1),count);
-                    values{dimension}=optuna.internal. ...
-                        DistributionCodec.choiceAt(distribution.choices,index);
+                    values{dimension}=optuna.internal.DistributionCodec.choiceAt( ...
+                        distribution.choices,round(point(dimension))+1);
                 else
-                    if distribution.log
-                        value=exp(log(distribution.low)+unit* ...
-                            (log(distribution.high)-log(distribution.low)));
-                    else
-                        value=distribution.low+unit* ...
-                            (distribution.high-distribution.low);
-                    end
-                    if isfinite(distribution.step)
-                        value=distribution.low+round( ...
-                            (value-distribution.low)/distribution.step)* ...
-                            distribution.step;
-                    end
-                    value=min(max(value,distribution.low),distribution.high);
+                    value=obj.decodeNumeric(point(dimension),distribution);
                     if distribution.kind=="integer", value=round(value); end
                     values{dimension}=value;
                 end
@@ -1022,17 +1010,6 @@ classdef GPSampler < optuna.BaseSampler
             mask=false(1,numel(searchSpace));
             for index=1:numel(searchSpace)
                 mask(index)=searchSpace(index).distribution.kind=="categorical";
-            end
-        end
-
-        function candidates=quantizeCategorical( ...
-                ~,candidates,categorical,searchSpace)
-            for dimension=find(categorical)
-                levelCount=numel(searchSpace(dimension).distribution.choices);
-                levels=linspace(0,1,levelCount)';
-                indices=min(floor(candidates(:,dimension)*numel(levels))+1, ...
-                    numel(levels));
-                candidates(:,dimension)=levels(indices);
             end
         end
 
