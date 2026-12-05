@@ -1,5 +1,6 @@
 #include "mex.h"
 #include "optuna_kernels.hpp"
+#include "optuna_qmc.hpp"
 #ifndef _OPENMP
 #error "Optuna shared kernels require the OpenMP-enabled host compiler"
 #endif
@@ -2237,27 +2238,58 @@ void ApiInfo(int nlhs, mxArray* plhs[], int nrhs) {
 
 void OptunaSobolPoints(int nlhs, mxArray* plhs[], int nrhs,
                        const mxArray* prhs[]) {
-    CheckArity(nrhs, 3, nlhs, 1,
-               "points = optuna_mex('optuna.sobol.points', directions, sample_ids)");
+    const bool scrambled = nrhs == 4;
+    CheckArity(nrhs, scrambled ? 4 : 3, nlhs, 1,
+               "points = optuna_mex('optuna.sobol.points', directions_or_bases, sample_ids [, seed])");
     const mxArray* direction_value = prhs[1];
     const mxArray* sample_value = prhs[2];
-    if (!mxIsUint32(direction_value) || mxIsComplex(direction_value) ||
-        mxGetNumberOfDimensions(direction_value) != 2 ||
-        mxGetN(direction_value) != 32)
+    if (!mxIsUint32(direction_value) || mxIsComplex(direction_value) || mxIsSparse(direction_value) ||
+        mxGetNumberOfDimensions(direction_value) != 2)
+        BadArgument("directions or bases must be a full uint32 matrix");
+    if (!mxIsUint32(sample_value) || mxIsComplex(sample_value) || mxIsSparse(sample_value))
+        BadArgument("sample_ids must be a full uint32 array");
+    const auto columns = mxGetN(direction_value);
+    const bool halton = scrambled && columns == 1;
+    if (!halton && columns != 32)
         BadArgument("directions must be a dimension-by-32 uint32 matrix");
-    if (!mxIsUint32(sample_value) || mxIsComplex(sample_value))
-        BadArgument("sample_ids must be a uint32 array");
     const std::size_t dimension = mxGetM(direction_value);
     const std::size_t count = mxGetNumberOfElements(sample_value);
-    if (dimension == 0 || dimension > 21201)
-        BadArgument("Sobol dimension must be between 1 and 21201");
-    const auto* directions = static_cast<const std::uint32_t*>(
-        mxGetData(direction_value));
-    const auto* sample_ids = static_cast<const std::uint32_t*>(
-        mxGetData(sample_value));
+    if (dimension == 0 || (!halton && dimension > 21201))
+        BadArgument("invalid QMC dimension");
+    const auto* directions = static_cast<const std::uint32_t*>(mxGetData(direction_value));
+    const auto* sample_ids = static_cast<const std::uint32_t*>(mxGetData(sample_value));
+    std::uint32_t seed = 0;
+    if (scrambled) {
+        if (!mxIsUint32(prhs[3]) || mxIsSparse(prhs[3]) ||
+            mxGetNumberOfElements(prhs[3]) != 1)
+            BadArgument("seed must be a uint32 scalar");
+        seed = *static_cast<const std::uint32_t*>(mxGetData(prhs[3]));
+    }
+    std::vector<std::uint32_t> shifts(dimension, 0);
+    std::vector<std::uint32_t> scrambled_directions;
+    double scale = 1.0 / 4294967296.0;
+    if (halton) {
+        if (std::any_of(directions, directions + dimension,
+                        [](std::uint32_t base) { return base < 2; }))
+            BadArgument("Halton bases must be at least 2");
+    } else if (scrambled) {
+        constexpr auto bits = optuna_qmc::sobol_bits;
+        for (std::size_t row = 0; row < count; ++row) {
+            if (sample_ids[row] >= (std::uint32_t{1} << bits))
+                BadArgument("scrambled Sobol sample IDs must be less than 2^30");
+        }
+        scrambled_directions.resize(dimension * bits);
+        optuna_qmc::scramble_sobol(directions, dimension, seed,
+                                   scrambled_directions.data(), shifts.data());
+        directions = scrambled_directions.data();
+        scale = 1.0 / (std::uint32_t{1} << bits);
+    }
     plhs[0] = mxCreateDoubleMatrix(count, dimension, mxREAL);
     double* points = mxGetDoubles(plhs[0]);
-    constexpr double scale = 1.0 / 4294967296.0;
+    if (halton) {
+        optuna_qmc::scrambled_halton(directions, dimension, sample_ids, count, seed, points);
+        return;
+    }
     for (std::size_t dim = 0; dim < dimension; ++dim) {
         std::uint32_t previous_sample = 0;
         std::uint32_t previous_integer = 0;
@@ -2280,7 +2312,7 @@ void OptunaSobolPoints(int nlhs, mxArray* plhs[], int nrhs,
                     static_cast<std::size_t>(bit) * dimension];
             } else {
                 std::uint32_t gray = sample ^ (sample >> 1U);
-                integer = 0;
+                integer = shifts[dim];
                 unsigned bit = 0;
                 while (gray != 0) {
                     if ((gray & 1U) != 0)

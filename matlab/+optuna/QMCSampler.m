@@ -262,82 +262,43 @@ classdef QMCSampler < optuna.BaseSampler
 
         function points=generatePoints(obj,dimension,sampleIds)
             sampleIds=reshape(double(sampleIds),[],1);
-            points=zeros(numel(sampleIds),dimension);
-            if obj.Scramble
-                % Optuna 5 delegates scrambled Sobol/Halton generation to
-                % scipy.stats.qmc.  Its seeded PCG64 scrambling is part of
-                % the observable proposal sequence, so use that same oracle
-                % instead of maintaining a second scramble implementation.
-                points=obj.scipyScrambledPoints(dimension,sampleIds);
-                return
-            end
-            if obj.QMCType~="sobol"
-                for row=1:numel(sampleIds)
-                    points(row,:)=obj.haltonPoint( ...
-                        dimension,sampleIds(row),obj.Scramble,obj.Seed);
-                end
-                return
-            end
-            if dimension>obj.MaxSobolDimension
+            if obj.QMCType=="sobol" && dimension>obj.MaxSobolDimension
                 error("optuna:QMCDimension", ...
                     "The MATLAB-native Sobol implementation supports at most %d dimensions.", ...
                     obj.MaxSobolDimension);
             end
-            directions=obj.sobolDirections(dimension);
-            points=optuna.internal.NativeKernels.call( ...
-                "optuna.sobol.points",directions,uint32(sampleIds));
-        end
-
-        function points=scipyScrambledPoints(obj,dimension,sampleIds)
             if isempty(sampleIds)
                 points=zeros(0,dimension);
                 return
             end
-            if any(sampleIds<0 | sampleIds~=floor(sampleIds))
-                error("optuna:QMCIndex", ...
-                    "QMC sample IDs must be nonnegative integers.");
-            end
-            try
-                arguments=pyargs("d",int32(dimension), ...
-                    "scramble",true,"seed",int64(obj.Seed));
-                maximum=max(sampleIds);
+            if obj.Scramble
+                limit=2^31;
                 if obj.QMCType=="sobol"
-                    engine=py.scipy.stats.qmc.Sobol(arguments);
-                    exponent=ceil(log2(maximum+1));
-                    generated=double(engine.random_base2(int32(exponent)));
-                else
-                    engine=py.scipy.stats.qmc.Halton(arguments);
-                    generated=double(engine.random(int64(maximum+1)));
+                    limit=2^30;
                 end
-                points=generated(sampleIds+1,:);
-            catch exception
-                cause=MException("optuna:QMCSciPy", ...
-                    "Scrambled QMCSampler requires the configured Python " + ...
-                    "environment with scipy.stats.qmc (Optuna 5.0 oracle).");
-                cause=addCause(cause,exception);
-                throw(cause);
+                if any(~isfinite(sampleIds) | sampleIds<0 | ...
+                        sampleIds~=floor(sampleIds) | sampleIds>=limit)
+                    error("optuna:QMCIndex", ...
+                        "Scrambled %s sample IDs must be integers in [0,%g).", ...
+                        obj.QMCType,limit);
+                end
+                if obj.QMCType=="sobol"
+                    data=obj.sobolDirections(dimension);
+                else
+                    data=uint32(optuna.QMCSampler.firstPrimes(dimension).');
+                end
+                points=optuna.internal.NativeKernels.call( ...
+                    "optuna.sobol.points",data,uint32(sampleIds),uint32(obj.Seed));
+            elseif obj.QMCType=="halton"
+                bases=optuna.QMCSampler.firstPrimes(dimension);
+                points=zeros(numel(sampleIds),dimension);
+                for row=1:numel(sampleIds)
+                    points(row,:)=obj.haltonPoint(bases,sampleIds(row));
+                end
+            else
+                points=optuna.internal.NativeKernels.call( ...
+                    "optuna.sobol.points",obj.sobolDirections(dimension),uint32(sampleIds));
             end
-        end
-
-        function point=sobolPoint(obj,dimension,sampleId,scrambled,seed)
-            if dimension>obj.MaxSobolDimension
-                error("optuna:QMCDimension", ...
-                    "The MATLAB-native Sobol implementation supports at most %d dimensions.", ...
-                    obj.MaxSobolDimension);
-            end
-            directions=obj.sobolDirections(dimension);
-            shift=zeros(1,dimension,"uint32");
-            if scrambled
-                [directions,shift]=obj.scrambleSobolDirections( ...
-                    directions,seed);
-            end
-            gray=bitxor(uint32(sampleId),bitshift(uint32(sampleId),-1));
-            integers=shift;
-            activeBits=find(bitget(gray,1:32));
-            for bit=reshape(activeBits,1,[])
-                integers=bitxor(integers,directions(:,bit).');
-            end
-            point=double(integers)/2^32;
         end
 
         function directions=sobolDirections(~,dimension)
@@ -381,59 +342,15 @@ classdef QMCSampler < optuna.BaseSampler
             directions=cached(1:dimension,:);
         end
 
-        function [directions,shift]=scrambleSobolDirections(~,directions,seed)
-            % Matousek linear-matrix scramble plus a digital XOR shift.
-            dimension=size(directions,1);
-            stream=RandStream("mt19937ar","Seed",seed);
-            shift=zeros(1,dimension,"uint32");
-            for dim=1:dimension
-                shiftBits=rand(stream,1,32)>=0.5;
-                shift(dim)=optuna.QMCSampler.packBits(shiftBits);
-                lower=false(32,32);
-                for row=1:32
-                    lower(row,1:row)=rand(stream,1,row)>=0.5;
-                    lower(row,row)=true;
-                end
-                for column=1:32
-                    % LMS is triangular in significance order (MSB first).
-                    input=logical(bitget( ...
-                        directions(dim,column),32:-1:1));
-                    output=false(1,32);
-                    for row=1:32
-                        output(row)=mod(sum( ...
-                            lower(row,1:row) & input(1:row)),2)==1;
-                    end
-                    directions(dim,column)= ...
-                        optuna.QMCSampler.packBits(fliplr(output));
-                end
-            end
-        end
-
-        function point=haltonPoint(~,dimension,sampleId,scrambled,seed)
-            bases=optuna.QMCSampler.firstPrimes(dimension);
-            point=zeros(1,dimension);
-            stream=RandStream("mt19937ar","Seed",seed);
-            for dim=1:dimension
-                permutations=cell(1,0);
-                if scrambled
-                    count=ceil(54/log2(bases(dim)))-1;
-                    permutations=cell(1,count);
-                    for digit=1:count
-                        permutations{digit}=randperm(stream,bases(dim))-1;
-                    end
-                end
+        function point=haltonPoint(~,bases,sampleId)
+            point=zeros(1,numel(bases));
+            for dim=1:numel(bases)
                 index=sampleId;
                 factor=1/bases(dim);
-                digit=1;
-                while index>0 || (scrambled && digit<=numel(permutations))
-                    remainder=mod(index,bases(dim));
-                    if scrambled
-                        remainder=permutations{digit}(remainder+1);
-                    end
-                    point(dim)=point(dim)+factor*remainder;
+                while index>0
+                    point(dim)=point(dim)+factor*mod(index,bases(dim));
                     index=floor(index/bases(dim));
                     factor=factor/bases(dim);
-                    digit=digit+1;
                 end
             end
         end
@@ -547,15 +464,6 @@ classdef QMCSampler < optuna.BaseSampler
                     primes(found)=candidate;
                 end
                 candidate=candidate+1;
-            end
-        end
-
-        function value=packBits(bits)
-            value=uint32(0);
-            for bit=1:min(32,numel(bits))
-                if bits(bit)
-                    value=bitor(value,bitshift(uint32(1),bit-1));
-                end
             end
         end
     end
