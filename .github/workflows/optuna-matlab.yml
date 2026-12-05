@@ -126,9 +126,11 @@ jobs:
             assertSuccess(gpResults);
             assert(~any([gpResults.Incomplete]));
             qmcResults=runtests(fullfile(gpTests,'test_qmc_live_upstream.m'));
-            qmcReceipt=struct(source_sha=getenv('GITHUB_SHA'),total=numel(qmcResults),
-              passed=nnz([qmcResults.Passed]),failed=nnz([qmcResults.Failed]),
-              incomplete=nnz([qmcResults.Incomplete]));
+            qmcReceipt.source_sha=getenv('GITHUB_SHA');
+            qmcReceipt.total=numel(qmcResults);
+            qmcReceipt.passed=nnz([qmcResults.Passed]);
+            qmcReceipt.failed=nnz([qmcResults.Failed]);
+            qmcReceipt.incomplete=nnz([qmcResults.Incomplete]);
             writelines(string(jsonencode(qmcReceipt)),fullfile(pwd,'build-optuna-native','qmc-validation.json'));
             assert(numel(qmcResults)==3 && all([qmcResults.Passed]));
 
@@ -237,9 +239,11 @@ jobs:
             assertSuccess(gpResults);
             assert(~any([gpResults.Incomplete]));
             qmcResults=runtests(fullfile(gpTests,'test_qmc_live_upstream.m'));
-            qmcReceipt=struct(source_sha=getenv('GITHUB_SHA'),total=numel(qmcResults),
-              passed=nnz([qmcResults.Passed]),failed=nnz([qmcResults.Failed]),
-              incomplete=nnz([qmcResults.Incomplete]));
+            qmcReceipt.source_sha=getenv('GITHUB_SHA');
+            qmcReceipt.total=numel(qmcResults);
+            qmcReceipt.passed=nnz([qmcResults.Passed]);
+            qmcReceipt.failed=nnz([qmcResults.Failed]);
+            qmcReceipt.incomplete=nnz([qmcResults.Incomplete]);
             writelines(string(jsonencode(qmcReceipt)),fullfile(pwd,'build-optuna-linux','qmc-validation.json'));
             assert(numel(qmcResults)==3 && all([qmcResults.Passed]));
 
