@@ -83,7 +83,8 @@ end
 
 %% Python-backed features
 % Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native pruners
-% run without Python. GP, scrambled QMC, upstream importance, storage
+% and native GP run without Python. The optional upstream-python GP backend,
+% scrambled QMC, upstream importance, storage
 % bridges and upstream visualization use Python 3.12 with pinned Optuna.
 
 function value = conditionalLoss(trial)

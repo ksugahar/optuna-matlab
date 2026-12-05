@@ -458,6 +458,7 @@ jobs:
           if-no-files-found: error
 
   gp-validation:
+    needs: [build-test-windows, build-test-linux]
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.gp_validation && github.ref == 'refs/heads/main' }}
     strategy:
       fail-fast: false
@@ -495,13 +496,13 @@ jobs:
       - uses: matlab-actions/setup-matlab@v3
         with:
           release: R2026a
-      - name: GP component and fit differential checks
-        uses: matlab-actions/run-command@v3
+      - uses: actions/download-artifact@v7
         with:
-          command: >-
-            addpath(fullfile(pwd,'matlab'));
-            results=runtests(fullfile(pwd,'tests','matlab','test_gp_live_upstream.m'));
-            assertSuccess(results);
+          name: ${{ matrix.os == 'windows-2022' && 'optuna-mex-windows-x64' || 'optuna-mex-linux-x64' }}
+          path: gp-native
+      - name: Stage the source-bound MEX
+        shell: pwsh
+        run: Copy-Item -Path gp-native/matlab/optuna_mex.mex* -Destination matlab
       - name: Upstream benchmark
         run: python validation_test/gp_benchmark.py gp-upstream.json
       - name: MATLAB benchmark

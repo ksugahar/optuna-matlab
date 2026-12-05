@@ -32,20 +32,36 @@ for iteration = 1:15000
         direction = -projected;
     end
     stepLength = 1;
-    accepted = false;
-    for attempt = 1:20
-        next = min(max(x+stepLength*direction,lo),hi);
-        displacement = next-x;
-        [nextValue,nextGradient] = objective(next);
-        if isfinite(nextValue) && nextValue <= value+1e-4*(gradient'*displacement)
-            accepted = true;
-            break
+    if iteration==1, stepLength=min(1,1/norm(direction)); end
+    lowerStep = 0;
+    upperStep = inf;
+    initialSlope=gradient'*direction;
+    accepted=false;
+    for attempt=1:20
+        next=min(max(x+stepLength*direction,lo),hi);
+        displacement=next-x;
+        [nextValue,nextGradient]=objective(next);
+        if ~isfinite(nextValue) || nextValue>value+1e-4*(gradient'*displacement)
+            upperStep=stepLength;
+        else
+            active=next>lo & next<hi;
+            nextSlope=nextGradient(active)'*direction(active);
+            if abs(nextSlope)<=-0.9*initialSlope
+                accepted=true;
+                break
+            elseif nextSlope>=0
+                upperStep=stepLength;
+            else
+                lowerStep=stepLength;
+            end
         end
-        stepLength = stepLength/2;
+        if isfinite(upperStep)
+            stepLength=(lowerStep+upperStep)/2;
+        else
+            stepLength=2*stepLength;
+        end
     end
-    if ~accepted
-        return
-    end
+    if ~accepted, return, end
     change = nextGradient-gradient;
     if change'*displacement > eps*norm(change)*norm(displacement)
         steps = [steps(:,max(1,end-8):end),displacement];

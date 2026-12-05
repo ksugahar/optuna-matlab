@@ -34,7 +34,10 @@ classdef GaussianProcess
             if ~success && ~isequal(start,defaults)
                 [theta, success] = optuna.internal.gpQuasiNewton(objective,defaults,lo,hi,1e-2);
             end
-            if ~success
+            if success
+                % Polish to reduce fit-quality drift across line searches.
+                theta = optuna.internal.gpQuasiNewton(objective,theta,lo,hi,1e-5);
+            else
                 theta = defaults;
             end
             [~, ~, factor, alpha] = optuna.internal.GaussianProcess.loss( ...
@@ -79,7 +82,8 @@ classdef GaussianProcess
                 return
             end
             alpha = factor'\(factor\y);
-            value = 0.5*(y'*alpha)+sum(log(diag(factor)))+0.5*numel(y)*log(2*pi) ...
+            % The upstream objective omits the additive Gaussian constant.
+            value = 0.5*(y'*alpha)+sum(log(diag(factor))) ...
                 - prior - 0.1*log(noise)+30*noise;
             if nargout > 1
                 inverseFactor = factor\eye(size(factor));

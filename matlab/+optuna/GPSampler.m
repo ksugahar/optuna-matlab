@@ -723,8 +723,7 @@ classdef GPSampler < optuna.BaseSampler
                 else
                     [lower,upper]=optuna.internal.GPAcquisition.boxes(standardized(feasible,:));
                     qmcSeed=randi(obj.Stream,2^30)-1;
-                    qmc=optuna.QMCSampler(QMCType="sobol",Scramble=true,Seed=qmcSeed);
-                    uniforms=qmc.unitPoints(size(y,2),obj.MonteCarloSamples);
+                    uniforms=optuna.internal.gpSobol(size(y,2),obj.MonteCarloSamples,qmcSeed);
                     draws=sqrt(2)*erfinv(2*min(max(uniforms,eps),1-eps)-1);
                 end
             end
@@ -736,8 +735,7 @@ classdef GPSampler < optuna.BaseSampler
                 base=cell(1,numel(objectiveModels)+numel(constraintModels));
                 seed=randi(obj.Stream,2^30)-1;
                 for index=1:numel(base)
-                    qmc=optuna.QMCSampler(QMCType="sobol",Scramble=true,Seed=seed+index-1);
-                    uniform=qmc.unitPoints(size(running,1)+1,obj.MonteCarloSamples);
+                    uniform=optuna.internal.gpSobol(size(running,1)+1,obj.MonteCarloSamples,seed+index-1);
                     base{index}=sqrt(2)*erfinv(2*min(max(uniform,eps),1-eps)-1);
                 end
                 acquisition=optuna.internal.GPAcquisition.pendingUtility(objectiveModels, ...
@@ -778,23 +776,8 @@ classdef GPSampler < optuna.BaseSampler
                 obj,observations,categorical,searchSpace)
             count=obj.CandidateCount;
             dimensions=size(observations,2);
-            % Match Optuna's 2048-point QMC preliminary search where the
-            % native Sobol table covers the requested dimensionality.
-            if dimensions<=32
-                qmcSeed=randi(obj.Stream,2^30)-1;
-                qmc=optuna.QMCSampler(QMCType="sobol", ...
-                    Scramble=true,Seed=qmcSeed);
-                candidates=qmc.unitPoints(dimensions,count);
-            else
-                % Explicit bounded fallback above the native direction
-                % table: randomized Latin hypercube, not iid sampling.
-                candidates=zeros(count,dimensions);
-                for dimension=1:dimensions
-                    order=randperm(obj.Stream,count)';
-                    candidates(:,dimension)=((order-1)+ ...
-                        rand(obj.Stream,count,1))/count;
-                end
-            end
+            qmcSeed=randi(obj.Stream,double(intmax("int32")))-1;
+            candidates=optuna.internal.gpSobol(dimensions,count,qmcSeed);
             candidates=obj.quantizeCategorical( ...
                 candidates,categorical,searchSpace);
             if ~isempty(observations)

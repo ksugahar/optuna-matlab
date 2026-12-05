@@ -116,7 +116,7 @@ budget) and the Study Dashboard after the run all worked. Running from the
 toolbar, live updates during a run and multi-objective TPE were not checked
 online.
 
-GP, scrambled QMC, importance and other Python-backed features need their
+the optional Python GP backend, scrambled QMC, importance and other Python-backed features need their
 separate Python dependencies and were not included in these checks; the
 Simulink blocks reject GP and scrambled QMC by design.
 
@@ -137,7 +137,7 @@ optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 first-maximum selection in double precision, linked into the plain MATLAB MEX
 gateway `optuna_mex`. The release is one MATLAB add-on (`.mltbx`) on GitHub Releases. It carries the
 MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III, unscrambled QMC and native
-pruners run without Python. GP, scrambled QMC, importance, storage bridges
+pruners run without Python. the optional Python GP backend, scrambled QMC, importance, storage bridges
 and upstream visualization use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
@@ -270,10 +270,8 @@ wired Scope/XY telemetry is genuinely useful.
 
 Both block interfaces require MATLAB/MEX sampling at step time. Their `auto`
 route uses TPE for small fixed-numeric budgets where batch routing selects GP.
-Explicit GP and scrambled QMC (the short-name `qmc` route) are rejected, including
-legacy blocks and resumed GP/QMC studies: they call Python per trial. Use those
-samplers in a batch study instead. The block does not silently substitute
-unscrambled QMC or the non-oracle MATLAB GP backend. User objective callbacks
+Explicit GP uses the native backend. The Python GP backend and scrambled QMC
+(the short-name `qmc` route) are rejected at step time. User objective callbacks
 remain responsible for obeying the same step-time boundary.
 
 `optuna_teaching.slx` and
@@ -285,8 +283,7 @@ require Global Optimization Toolbox or Simulink Design Optimization.
 The MATLAB distribution includes `optuna_mex.mexw64` for Windows x64 and
 `optuna_mex.mexa64` for Linux x64. Native Random/TPE/evolutionary/pruner workflows do not
 start Python. Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) for features intentionally
-executed through pinned upstream Python packages, including checked GP
-acquisition, scrambled QMC, and parameter importance.
+executed through pinned upstream Python packages, including scrambled QMC, parameter importance, and the optional Python GP backend.
 
 The native sampler surface includes unified scalar and multi-objective TPE,
 automatic multivariate selection, concurrent-RUNNING constant liar, named
@@ -295,6 +292,25 @@ CMA-ES modes, and deterministic unscrambled Sobol generation through 21,201
 dimensions. The Sobol path uses a
 checked binary conversion of SciPy 1.17.1's Joe--Kuo criterion-6 direction
 numbers and does not import Python or SciPy at MATLAB runtime.
+
+### Gaussian-process sampling
+
+`optuna.GPSampler` defaults to the MATLAB-native backend with an ARD Matérn-5/2
+kernel. This backend supports single- and multi-objective studies, named
+constraints, and mixed search spaces without starting Python.
+Set `Backend="upstream-python"` to run the pinned upstream sampler in batch studies.
+
+```matlab
+sampler = optuna.GPSampler(Seed=42, Kernel=optuna.gp.Matern32Kernel());
+study = optuna.Study(Sampler=sampler, AutoSave=false);
+```
+
+Matérn-5/2 is the kernel used for the upstream differential checks. Matérn-3/2,
+`optuna.gp.SquaredExponentialKernel`, and user-defined kernels are optuna-matlab
+extensions. A custom kernel subclasses the value class `optuna.gp.BaseKernel`,
+provides a stable `id`, implements covariance evaluation and hyperparameter
+gradients, and can override the defaults for starting values, bounds, and
+priors. The kernel identifier must match when resuming a native GP study.
 
 HDF5/table persistence remains a MATLAB extension. `optuna.RDBStorage`
 writes a study straight into an upstream Optuna storage through the pinned
