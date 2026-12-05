@@ -71,5 +71,5 @@ if options.normalize && ~isempty(values)
         values = values/total;
     end
 end
-result = table(names(:),values(:),"VariableNames",{"Parameter","Importance"});
+result = table(names(:),values(:),'VariableNames',{'Parameter','Importance'});
 end
