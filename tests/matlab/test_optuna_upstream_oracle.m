@@ -829,12 +829,12 @@ end
 
 function testStudyManagementMatchesUpstream(testCase)
 expected=testCase.TestData.Oracle.study_management;
-source=string(tempname("C:\temp"))+".h5";
-target=string(tempname("C:\temp"))+".h5";
-multiTarget=string(tempname("C:\temp"))+".h5";
-emptyTarget=string(tempname("C:\temp"))+".h5";
-defaultTarget=string(tempname("C:\temp"))+".h5";
-constraintTarget=string(tempname("C:\temp"))+".h5";
+source=string(tempname)+".h5";
+target=string(tempname)+".h5";
+multiTarget=string(tempname)+".h5";
+emptyTarget=string(tempname)+".h5";
+defaultTarget=string(tempname)+".h5";
+constraintTarget=string(tempname)+".h5";
 cleanup=onCleanup(@()cleanupStudyFiles( ...
     [source,target,multiTarget,emptyTarget,defaultTarget,constraintTarget]));
 study=optuna.create_study(study_name="alpha", ...
@@ -1266,7 +1266,7 @@ end
 
 function testArtifactPublicContractMatchesUpstream(testCase)
 expected=testCase.TestData.Oracle.artifacts;
-tempDirectory=string(tempname("C:\temp"));
+tempDirectory=string(tempname);
 mkdir(tempDirectory);
 cleanup=onCleanup(@()rmdir(tempDirectory,"s"));
 source=fullfile(tempDirectory,"oracle.txt");
@@ -1375,7 +1375,7 @@ expected=testCase.TestData.Oracle.grpc_storage;
 socket=java.net.ServerSocket(0);
 port=double(socket.getLocalPort());
 socket.close();
-databasePath=string(tempname("C:\temp"))+".db";
+databasePath=string(tempname)+".db";
 url="sqlite:///"+replace(databasePath,"\","/");
 backend=optuna.RDBStorage(url);
 lastwarn("");
@@ -1409,7 +1409,7 @@ verifyEqualWithPrecision(testCase,baseBackend.Abstract, ...
 verifyEqualWithPrecision(testCase,baseLog.Abstract, ...
     logical(expected.base_log_storage_is_abstract));
 
-path=string(tempname("C:\temp"))+".log";
+path=string(tempname)+".log";
 cleanup=onCleanup(@()cleanupStudyFiles(path));
 backend=optuna.JournalFileBackend(path);
 logs={struct("operation",1,"worker","alpha"), ...
@@ -1424,7 +1424,7 @@ verifyEqualWithPrecision(testCase,selected{1},expected.selected_logs);
 lockClasses=["JournalFileOpenLock","JournalFileSymlinkLock"];
 lockFields=["open","symlink"];
 for index=1:numel(lockClasses)
-    target=string(tempname("C:\temp"))+".log";
+    target=string(tempname)+".log";
     fileId=fopen(target,"a");
     fclose(fileId);
     lock=feval("optuna."+lockClasses(index),target);
@@ -1443,7 +1443,7 @@ end
 
 function testJournalStorageMatchesUpstream(testCase)
 expected=testCase.TestData.Oracle.journal_storage.storage;
-path=string(tempname("C:\temp"))+".log";
+path=string(tempname)+".log";
 cleanup=onCleanup(@()cleanupStudyFiles(path));
 storage=optuna.JournalStorage( ...
     optuna.JournalFileBackend(path));
@@ -2665,7 +2665,7 @@ end
 
 function testGPTableResumeReplaysUpstreamHistory(testCase)
 expected=liveUpstream("_gp_trials");
-path=string(tempname("C:\temp"))+".h5";
+path=string(tempname)+".h5";
 cleanup=onCleanup(@()cleanupStudyFiles(path));
 study=optuna.Study(StoragePath=path,Sampler= ...
     optuna.GPSampler(Seed=53,NStartupTrials=10));

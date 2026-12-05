@@ -11,7 +11,7 @@ end
 function testAllExercisesBuildAndUpdateCleanly(testCase)
 exercises = ["quadratic","pareto","reliability"];
 for exercise = exercises
-    folder = string(tempname("C:\temp"));
+    folder = string(tempname);
     mkdir(folder);
     cleanup = onCleanup(@()rmdir(folder, "s"));
     path = folder + "/teaching_" + exercise + ".slx";
@@ -87,7 +87,7 @@ clear cleanup
 end
 
 function testMaskIterationNeedsNoRewiring(testCase)
-folder = string(tempname("C:\temp"));
+folder = string(tempname);
 mkdir(folder);
 modelPath = folder + "/iteration.slx";
 studyA = folder + "/study-a.h5";
@@ -137,7 +137,7 @@ clear cleanup
 end
 
 function [out, review, cleanup] = runExercise(exercise)
-folder = string(tempname("C:\temp"));
+folder = string(tempname);
 mkdir(folder);
 path = folder + "/run_" + exercise + ".slx";
 optuna.simulink.buildOptunaTeachingModel( ...

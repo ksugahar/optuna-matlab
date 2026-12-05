@@ -78,7 +78,7 @@ end
 end
 
 function testDefineByRunAndPersistence(testCase)
-path = string(tempname("C:\temp")) + ".h5";
+path = string(tempname) + ".h5";
 cleanup = onCleanup(@() deleteIfPresent(path));
 study = optuna.Study(Name="table-study", StoragePath=path, ...
     Sampler=optuna.RandomSampler(7));
@@ -120,7 +120,7 @@ end
 
 function testSamplerStateReplacementPreservesStorageContract(testCase)
 % MATLAB-only persistence contract, not an upstream behavioral oracle.
-path=string(tempname("C:/temp"))+".h5";
+path=string(tempname)+".h5";
 cleanup=onCleanup(@()deleteIfPresent(path));
 study=optuna.Study(StoragePath=path,AutoSave=false);
 study.recordSamplerState("a","v1",1,2,struct("payload",1));
@@ -175,7 +175,7 @@ verifyFalse(testCase,ismethod(trial,"set_system_attr"));
 end
 
 function testStudyUserAttributesPersist(testCase)
-path = string(tempname("C:\temp")) + ".h5";
+path = string(tempname) + ".h5";
 cleanup = onCleanup(@() deleteIfPresent(path));
 study = optuna.Study(StoragePath=path, AutoSave=true);
 study.set_user_attr("owner", "optuna");
@@ -262,7 +262,7 @@ if ~hasSimulink
     return
 end
 modelName = "optuna_cae_contract";
-modelFile = "C:\temp\optuna_cae_contract.slx";
+modelFile = fullfile(string(tempdir), modelName + ".slx");
 cleanup = onCleanup(@() closeAndDelete(modelName, modelFile));
 buildRunnerFixture(modelName, 0.2);
 save_system(modelName, modelFile);
@@ -338,7 +338,7 @@ closeIfLoaded(modelName);
 end
 
 function testCmaPartialGenerationSurvivesStudyReload(testCase)
-path = string(tempname("C:\temp")) + ".h5";
+path = string(tempname) + ".h5";
 cleanup = onCleanup(@() deleteIfPresent(path));
 continuous = optuna.Study(Sampler=optuna.CmaEsSampler( ...
     Seed=53, NStartupTrials=1, PopulationSize=4), AutoSave=false);
@@ -370,7 +370,7 @@ deleteIfPresent(path);
 end
 
 function testMultiObjectiveParetoFrontAndPersistence(testCase)
-path=string(tempname("C:\temp"))+".h5"; cleanup=onCleanup(@()deleteIfPresent(path));
+path=string(tempname)+".h5"; cleanup=onCleanup(@()deleteIfPresent(path));
 study=optuna.create_study(directions=["minimize","minimize"], ...
     storage=path, sampler=optuna.RandomSampler(2));
 values=[0 3;1 2;2 1;3 3];
@@ -388,7 +388,7 @@ end
 
 function testSimulinkRunnerParallelTrials(testCase)
 if isempty(ver("parallel")), testCase.assumeFail("Parallel Computing Toolbox is unavailable."); end
-name="optuna_parallel_gate"; file="C:\temp\optuna_parallel_gate.slx";
+name="optuna_parallel_gate"; file=fullfile(string(tempdir), name + ".slx");
 cleanup=onCleanup(@()closeAndDelete(name,file));
 buildRunnerFixture(name,0.2);
 save_system(name,file); close_system(name,0);
@@ -412,7 +412,7 @@ if isa(pool, "parallel.ThreadPool")
     testCase.assumeFail("Steady-state Simulink execution requires a process pool.");
 end
 name = "optuna_parallel_failure_gate";
-file = "C:\temp\optuna_parallel_failure_gate.slx";
+file = fullfile(string(tempdir), name + ".slx");
 cleanup = onCleanup(@()closeAndDelete(name, file));
 buildRunnerFixture(name, 0.1);
 save_system(name, file);
@@ -439,7 +439,7 @@ closeAndDelete(name, file);
 end
 
 function testConstraintTablePersists(testCase)
-path=string(tempname("C:\temp"))+".h5";
+path=string(tempname)+".h5";
 cleanup=onCleanup(@()deleteIfPresent(path));
 sampler=optuna.TPESampler(Seed=31,NStartupTrials=1, ...
     ConstraintsFcn=@(trial)trial.Params.x-0.25);
