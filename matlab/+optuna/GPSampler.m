@@ -805,14 +805,22 @@ classdef GPSampler < optuna.BaseSampler
             point=candidates(first,:);
             weights=exp(scores-best);
             weights(first)=0;
-            starts=first;
-            for index=2:obj.LocalSearchCount-size(warmStarts,1)
-                total=sum(weights);
-                if total<=0 || ~isfinite(total), break, end
-                chosen=find(cumsum(weights)>rand(obj.Stream)*total,1);
-                starts(end+1)=chosen;
-                weights(chosen)=0;
+            additional=min(max(0,obj.LocalSearchCount-size(warmStarts,1)-1),nnz(weights>0));
+            selected=zeros(1,0);
+            if isfinite(sum(weights))
+                while numel(selected)<additional
+                    weights(selected)=0;
+                    cumulative=cumsum(weights);
+                    cumulative=cumulative/cumulative(end);
+                    draws=rand(obj.Stream,1,additional-numel(selected));
+                    chosen=zeros(size(draws));
+                    for index=1:numel(draws)
+                        chosen(index)=find(cumulative>draws(index),1);
+                    end
+                    selected=[selected,unique(chosen,"stable")];
+                end
             end
+            starts=[first,selected];
             starts=[candidates(starts,:);warmStarts];
             grids=cell(1,numel(searchSpace));
             continuous=true(size(grids));

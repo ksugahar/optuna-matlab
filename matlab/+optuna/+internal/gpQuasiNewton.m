@@ -28,46 +28,23 @@ for iteration = 1:maxIterations
         direction = direction+steps(:,k)*(coefficients(k)-beta);
     end
     direction = -direction;
-    direction(~free) = 0;
+    direction(~free | (x==lo & direction<0) | (x==hi & direction>0)) = 0;
     if gradient'*direction >= 0
         direction = -projected;
     end
-    stepLength = 1;
-    if iteration==1, stepLength=min(1,1/norm(direction)); end
-    if all(isinf(lo) & isinf(hi))
-        [next,nextValue,nextGradient,accepted]=optuna.internal.gpFitLineSearch( ...
-            objective,x,value,gradient,direction,stepLength);
-        displacement=next-x;
-    else
-        lowerStep = 0;
-        upperStep = inf;
-        initialSlope=gradient'*direction;
-        accepted=false;
-        for attempt=1:20
-            next=min(max(x+stepLength*direction,lo),hi);
-            displacement=next-x;
-            [nextValue,nextGradient]=objective(next);
-            if ~isfinite(nextValue) || nextValue>value+1e-4*(gradient'*displacement)
-                upperStep=stepLength;
-            else
-                active=next>lo & next<hi;
-                nextSlope=nextGradient(active)'*direction(active);
-                if abs(nextSlope)<=-0.9*initialSlope
-                    accepted=true;
-                    break
-                elseif nextSlope>=0
-                    upperStep=stepLength;
-                else
-                    lowerStep=stepLength;
-                end
-            end
-            if isfinite(upperStep)
-                stepLength=(lowerStep+upperStep)/2;
-            else
-                stepLength=2*stepLength;
-            end
-        end
+    positive=direction>0;
+    negative=direction<0;
+    maxStep=min([1e10;(hi(positive)-x(positive))./direction(positive); ...
+        (lo(negative)-x(negative))./direction(negative)]);
+    if maxStep<=0, return, end
+    stepLength=min(1,maxStep);
+    if iteration==1 && ~all(isfinite(lo) & isfinite(hi))
+        stepLength=min(stepLength,1/norm(direction));
     end
+    [next,nextValue,nextGradient,accepted]=optuna.internal.gpLineSearch( ...
+        objective,x,value,gradient,direction,stepLength,maxStep);
+    next=min(max(next,lo),hi);
+    displacement=next-x;
     if ~accepted, return, end
     change = nextGradient-gradient;
     if change'*displacement > eps*norm(change)*norm(displacement)

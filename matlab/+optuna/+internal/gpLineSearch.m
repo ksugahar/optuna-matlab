@@ -1,5 +1,5 @@
-function [point,value,gradient,accepted]=gpFitLineSearch(objective,x,f,g,d,step)
-%GPFITLINESEARCH More-Thuente search used by SciPy's L-BFGS-B.
+function [point,value,gradient,accepted]=gpLineSearch(objective,x,f,g,d,step,maxStep)
+%GPLINESEARCH More-Thuente search used by SciPy's L-BFGS-B.
 % Based on scipy/optimize/_dcsrch.py (BSD); thresholds from L-BFGS-B lnsrlb.
 initialSlope=g'*d;
 sufficientSlope=1e-3*initialSlope;
@@ -7,7 +7,7 @@ best=[0,f,initialSlope];
 other=best;
 bracketed=false;
 stageOne=true;
-width=1e10;
+width=maxStep;
 previousWidth=2*width;
 bounds=[0,5*step];
 accepted=false;
@@ -24,7 +24,8 @@ for evaluation=1:20
         step=(best(1)+step)/2;
         continue
     end
-    if trialValue<=sufficientValue && abs(slope)<=-0.9*initialSlope
+    if trialValue<=sufficientValue && (abs(slope)<=-0.9*initialSlope || ...
+            (step==maxStep && slope<=sufficientSlope))
         point=trial;
         value=trialValue;
         gradient=trialGradient;
@@ -65,7 +66,7 @@ for evaluation=1:20
     else
         bounds=step+[1.1,4]*(step-best(1));
     end
-    step=min(max(step,0),1e10);
+    step=min(max(step,0),maxStep);
     if bracketed && (step<=bounds(1) || step>=bounds(2) || ...
             diff(bounds)<=0.1*bounds(2))
         step=best(1);
