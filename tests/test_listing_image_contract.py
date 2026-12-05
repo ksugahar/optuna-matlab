@@ -1,4 +1,4 @@
-"""Guards: the listing image stays referenced and public files omit local provenance."""
+"""Guard README image references and scan public files for local provenance."""
 
 import base64
 from io import BytesIO
@@ -12,6 +12,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "matlab/doc/simulink-block-results.png"
+MOTPE_IMAGE = "matlab/doc/motpe-pareto-front.png"
 PRIVATE = re.compile(
     rb"(?i)(?<![\w/])(?:[ws]:[\\/]|c:[\\/](?:temp|users)\b|/User[s]/|/hom[e]/|"
     rb"t[0-9]{4}\b|chatgpt\.com/(?:c|g/[^/]+/c)/|"
@@ -61,6 +62,11 @@ def public_metadata(label, data):
 def test_readme_references_listing_image():
     assert (ROOT / IMAGE).is_file()
     assert re.search(r"!\[[^\]]+\]\(" + re.escape(IMAGE) + r"\)", (ROOT / "README.md").read_text(encoding="utf-8"))
+
+
+def test_readme_references_motpe_image():
+    assert (ROOT / MOTPE_IMAGE).is_file()
+    assert re.search(r"!\[[^\]]+\]\(" + re.escape(MOTPE_IMAGE) + r"\)", (ROOT / "README.md").read_text(encoding="utf-8"))
 
 
 def test_public_files_omit_local_provenance():

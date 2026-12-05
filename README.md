@@ -34,6 +34,34 @@ With Simulink installed, try the bundled study block with `optuna_tune_simulink(
 For a multi-objective example, run `optuna_pareto_example()`.
 The add-on supports desktop MATLAB on Windows x64 and Linux x64, and MATLAB Online.
 
+### Multi-objective TPE
+
+This seeded MATLAB study minimizes both `f1 = x^2 + y^2` and
+`f2 = (x-2)^2 + y^2` over `x` in [-1, 3] and `y` in [-1, 1].
+The analytic Pareto front occurs at `y = 0` for `0 <= x <= 2`.
+
+![Multi-objective TPE trial objectives with the nondominated trials highlighted and the analytic Pareto front overlaid](matlab/doc/motpe-pareto-front.png)
+
+Light markers show all 80 trial outcomes. Blue markers highlight the
+nondominated trials returned by `study.best_trials`. The line shows the
+analytic front.
+
+```matlab
+study = optuna.create_study(directions=["minimize","minimize"], ...
+    sampler=optuna.TPESampler(Seed=20261205));
+study.optimize(@objectives, 80);
+front = study.best_trials;
+
+function values = objectives(trial)
+x = trial.suggest_float("x", -1, 3);
+y = trial.suggest_float("y", -1, 1);
+values = [x^2 + y^2, (x-2)^2 + y^2];
+end
+```
+
+[The figure generator](tools/generate_motpe_pareto_image.m) runs this study
+against the CI-built Linux add-on and renders the plot.
+
 ### MATLAB Online
 
 1. Download the `.mltbx` from [GitHub Releases](https://github.com/ksugahar/optuna-matlab/releases).
