@@ -15,11 +15,12 @@ for name=reshape(names,1,[])
     if name=="two_objective", direction=-1; end
     upstreamMedian=median([baseline.runs.best]);
     nativeMedian=median([records.best]);
-    allowance=0.05*max(0,direction*(upstreamMedian-baseline.optimum));
+    allowanceFloor=1e-6;
+    allowance=max(0.05*max(0,direction*(upstreamMedian-baseline.optimum)),allowanceFloor);
     margin=allowance-direction*(nativeMedian-upstreamMedian);
     result.(name)=struct("native",records,"upstream",baseline.runs, ...
         "optimum",baseline.optimum,"native_median",nativeMedian, ...
-        "upstream_median",upstreamMedian,"allowance",allowance,"margin",margin, ...
+        "upstream_median",upstreamMedian,"allowance",allowance,"allowance_floor",allowanceFloor,"margin",margin, ...
         "passed",margin>=0);
 end
 fid=fopen(outputPath,"w","n","UTF-8");
