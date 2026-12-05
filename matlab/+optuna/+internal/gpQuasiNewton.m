@@ -42,7 +42,7 @@ for iteration = 1:maxIterations
     if maxStep<=0, return, end
     stepLength=min(1,maxStep);
     if iteration==1 && ~all(isfinite(lo) & isfinite(hi))
-        stepLength=min(stepLength,1/norm(direction));
+        stepLength=min(maxStep,1/norm(direction));
     end
     [next,nextValue,nextGradient,accepted]=optuna.internal.gpLineSearch( ...
         objective,x,value,gradient,direction,stepLength,maxStep);
