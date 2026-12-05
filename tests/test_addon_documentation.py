@@ -17,7 +17,8 @@ def check_package(package):
     assert set(paths) == {
         PurePosixPath("doc/motpe-pareto-front.png"),
         PurePosixPath("doc/simulink-block-results.png"),
-    }
+        PurePosixPath("doc/toolbox-preview.png"),
+    }, f"Unexpected README image links: {paths}"
     for path in paths:
         assert package.read(f"fsroot/{path}") == (ROOT / "matlab" / path).read_bytes()
 
@@ -27,6 +28,7 @@ def check_package(package):
     assert "optional upstream-python GP backend" in python
     assert not re.search(r"(?<!upstream-python )\bGP\b", python)
     assert "Python 3.12 with pinned Optuna" in python
+
 
 if __name__ == "__main__":
     with ZipFile(sys.argv[1]) as archive:
