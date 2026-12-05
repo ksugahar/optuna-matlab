@@ -71,10 +71,26 @@ MEX files with `mex`.
 A MATLAB Online smoke check on 2026-12-05 installed the CI-built add-on, loaded the
 Linux MEX, and completed both examples. The 15-trial example returned
 `9.25874e-06` (unseeded, so results vary); the seeded TPE example returned
-`0.00605574`. This confirms installation and these native optimization paths;
-it does not qualify all Simulink or optional Python-backed features online.
+`0.00605574`. This confirms installation and these native optimization paths.
+
+A second MATLAB Online check on 2026-12-05 (R2026b Update 2, no Python
+configured) ran the Simulink study block with TPE:
+
+```matlab
+count = optuna_tune_simulink()   % 12
+```
+
+It also built the `quadratic` teaching model with
+`optuna.simulink.buildOptunaTeachingModel`, ran it with `sim`, and reviewed the
+saved study with `optuna.simulink.reviewOptunaStudy`: 12 trials (7 complete,
+5 pruned, 0 failed), HDF5 storage, the mask (TPE, median pruner, 12-trial
+budget) and the Study Dashboard after the run all worked. Running from the
+toolbar, live updates during a run and multi-objective TPE were not checked
+online.
+
 GP, scrambled QMC, importance and other Python-backed features need their
-separate Python dependencies and were not included in this check.
+separate Python dependencies and were not included in these checks; the
+Simulink blocks reject GP and scrambled QMC by design.
 
 Optionally inspect the installed binary's SHA-256:
 
