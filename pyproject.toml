@@ -21,11 +21,11 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-# Required only by MATLAB features whose upstream the pinned Optuna release behavior is
-# deliberately executed through Python: GP acquisition, scrambled QMC,
-# parameter-importance/terminator evaluators, storage transports,
-# visualization, and lazy integrations. Native Random/TPE/evolutionary/pruner
-# use does not import Python at run time. Target-specific Optuna integration
+# Required only by MATLAB features deliberately executed through the pinned
+# upstream Optuna release: storage transports, lazy integrations and the
+# optional Backend="upstream-python" GP sampler. Samplers (including GP and
+# scrambled QMC), pruners, importance, terminators and figures are native and
+# do not import Python at run time. Target-specific Optuna integration
 # dependencies remain optional exactly as they are upstream.
 upstream = [
     "optuna==5.1.0",
