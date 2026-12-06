@@ -351,7 +351,7 @@ err=o.error_evaluator;
 if isempty(improvement), improvement=optuna.RegretBoundEvaluator(); end
 if isempty(err)
     if isa(improvement,"optuna.BestValueStagnationEvaluator")
-        err=optuna.StaticErrorEvaluator(constant=0);
+        err=optuna.StaticErrorEvaluator(0);
     else
         err=optuna.CrossValidationErrorEvaluator();
     end

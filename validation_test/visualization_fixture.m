@@ -27,19 +27,34 @@ for i=1:numel(rows)
     end
 end
 target=@(t)t.Values(2);
-figures=struct();
-figures.edf=optuna.plot_edf(multi,target=target,target_name="Benefit");
-figures.hypervolume_history=optuna.plot_hypervolume_history(multi,[10,0]);
-figures.intermediate_values=optuna.plot_intermediate_values(single);
-figures.optimization_history=optuna.plot_optimization_history(single);
-figures.param_importances=optuna.plot_param_importances(single);
-figures.pareto_front=optuna.plot_pareto_front(multi);
-figures.slice=optuna.plot_slice(multi,"group",target=target,target_name="Benefit");
-figures.terminator_improvement=optuna.plot_terminator_improvement(single,plot_error=true, ...
+builders=struct();
+builders.edf=@()optuna.plot_edf(multi,target=target,target_name="Benefit");
+builders.hypervolume_history=@()optuna.plot_hypervolume_history(multi,[10,0]);
+builders.intermediate_values=@()optuna.plot_intermediate_values(single);
+builders.optimization_history=@()optuna.plot_optimization_history(single);
+builders.param_importances=@()optuna.plot_param_importances(single);
+builders.pareto_front=@()optuna.plot_pareto_front(multi);
+builders.slice=@()optuna.plot_slice(multi,"group",target=target,target_name="Benefit");
+builders.terminator_improvement=@()optuna.plot_terminator_improvement(single,plot_error=true, ...
     improvement_evaluator=optuna.BestValueStagnationEvaluator(10),min_n_trials=1);
-figures.timeline=optuna.plot_timeline(single,n_recent_trials=8);
-figures.contour=optuna.plot_contour(single,["group","x"]);
-figures.rank=optuna.plot_rank(single,["group","x"]);
-figures.parallel_coordinate=optuna.plot_parallel_coordinate(multi,["group","x"]);
+builders.timeline=@()optuna.plot_timeline(single,n_recent_trials=8);
+builders.contour=@()optuna.plot_contour(single,["group","x"]);
+builders.rank=@()optuna.plot_rank(single,["group","x"]);
+builders.parallel_coordinate=@()optuna.plot_parallel_coordinate(multi,["group","x"]);
+figures=struct();
+failures=strings(0,1);
+for name=reshape(string(fieldnames(builders)),1,[])
+    draw=builders.(name);
+    try
+        figures.(name)=draw();
+    catch problem
+        failures(end+1,1)=name+newline+string(getReport(problem,"extended"));
+    end
+end
+if ~isempty(failures)
+    items=struct2cell(figures);
+    close([items{:}]);
+    error("optuna:VisualizationFixture","%s",strjoin(failures,newline));
+end
 assert(optuna.is_available());
 end
