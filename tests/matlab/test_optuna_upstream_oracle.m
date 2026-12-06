@@ -1119,44 +1119,30 @@ for index=1:numel(expected.single_x)
         params=struct("x",double(expected.single_x(index))), ...
         distributions=struct("x",optuna.FloatDistribution(0,1))));
 end
-backends=string(fieldnames(expected.backends));
-for backendIndex=1:numel(backends)
-    backend=backends(backendIndex);
-    contract=expected.backends.(backend);
-    verifyEqualWithPrecision(testCase,optuna.is_available(Backend=backend), ...
-        logical(contract.is_available),backend);
-    names=string(fieldnames(contract.functions));
-    for nameIndex=1:numel(names)
-        name=names(nameIndex);
-        functionContract=contract.functions.(name);
-        operation=str2func("optuna."+name);
-        study=single;
-        arguments={"Backend",backend};
-        if name=="plot_hypervolume_history"
-            study=multi;
-            arguments=[arguments,{"reference_point",[5,5]}];
-        elseif name=="plot_pareto_front"
-            study=multi;
-        end
-        if logical(functionContract.available)
-            result=operation(study,arguments{:});
-            resultType=py.builtins.type(result);
-            verifyEqualWithPrecision(testCase,string(py.builtins.getattr( ...
-                resultType,"__name__")),string(functionContract.type), ...
-                backend+":"+name);
-            verifyEqualWithPrecision(testCase,string(py.builtins.getattr( ...
-                resultType,"__module__")),string(functionContract.module), ...
-                backend+":"+name);
-        else
-            verifyError(testCase,@()operation(study,arguments{:}), ...
-                "optuna:VisualizationUnavailable",backend+":"+name);
-        end
+% The frozen fixture still supplies both historical export lists and trials.
+% Native graphics replaced the upstream backend-specific result classes.
+names=unique([string(fieldnames(expected.backends.plotly.functions)); ...
+    string(fieldnames(expected.backends.matplotlib.functions))]);
+verifyTrue(testCase,optuna.is_available());
+verifyNumElements(testCase,names,12);
+visible=get(groot,"DefaultFigureVisible");
+restoreVisibility=onCleanup(@() set(groot,"DefaultFigureVisible",visible));
+set(groot,"DefaultFigureVisible","off");
+for name=reshape(names,1,[])
+    operation=str2func("optuna."+name);
+    study=single;
+    plotOptions={};
+    if name=="plot_hypervolume_history"
+        study=multi;
+        plotOptions={"reference_point",[5,5]};
+    elseif name=="plot_pareto_front"
+        study=multi;
+    elseif name=="plot_terminator_improvement"
+        plotOptions={"improvement_evaluator",optuna.BestValueStagnationEvaluator()};
     end
-end
-try
-    pyplot=py.importlib.import_module("matplotlib.pyplot");
-    pyplot.close("all");
-catch
+    result=operation(study,plotOptions{:});
+    verifyClass(testCase,result,"matlab.ui.Figure",name);
+    if isgraphics(result,"figure"), close(result); end
 end
 end
 
