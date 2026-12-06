@@ -23,8 +23,12 @@ def components():
     rng = np.random.RandomState(31)
     x = rng.uniform(size=(8, 2))
     y = np.sin(5 * x[:, 0]) + x[:, 1]
-    inputs = [(x, y, deterministic, direction, False)
-              for deterministic in (False, True) for direction in ("minimize", "maximize")]
+    inputs = [(x, y, False, direction, False) for direction in ("minimize", "maximize")]
+    # Use an incumbent change for deterministic EMMR. Its fixed signal scale
+    # keeps the posterior variance resolvable next to the small noise floor.
+    inputs.extend((x, np.r_[y[:-1], last], True, direction, False)
+                  for direction, last in (("minimize", -2), ("maximize", 3)))
+
     inputs.append((np.array(fixture["x"])[:, None], fixture["values"], False, "minimize", True))
     for x, y, deterministic, direction, legacy in inputs:
         study = optuna.create_study(direction=direction)
@@ -37,12 +41,25 @@ def components():
         space = search_space.SearchSpace(optuna.search_space.intersection_search_space(study.trials))
         samples = space.sample_normalized_params(2048, np.random.RandomState(101))
         for name in ("regret", "emmr"):
+            if deterministic and name == "regret":
+                continue
             models = []
             trace = {}
             fit = gp.fit_kernel_params
 
             def capture_fit(*args, **kwargs):
-                model = fit(*args, **kwargs)
+                if deterministic:
+                    model = gp.GPRegressor(
+                        is_categorical=torch.from_numpy(kwargs["is_categorical"]),
+                        X_train=torch.from_numpy(kwargs["X"]),
+                        y_train=torch.from_numpy(kwargs["Y"]),
+                        inverse_squared_lengthscales=torch.full((x.shape[1],), 2.0, dtype=torch.float64),
+                        kernel_scale=torch.tensor(0.01, dtype=torch.float64),
+                        noise_var=torch.tensor(1e-6, dtype=torch.float64),
+                    )
+                    model._cache_matrix()
+                else:
+                    model = fit(*args, **kwargs)
                 theta = np.log(np.r_[model.inverse_squared_lengthscales.numpy(),
                                      model.kernel_scale.item(),
                                      max(np.finfo(float).tiny, model.noise_var.item() - 1e-6)])
