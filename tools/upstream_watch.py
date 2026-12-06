@@ -21,8 +21,8 @@ Exit status (each outcome is distinct; none of them means "no update" except 0):
     4  incomplete        the file list is partial or missing; the report says so
     5  error             network, HTTP or response-format failure
 
-The scheduled workflow maps 1 to a warning on a successful run and fails on
-3, 4 and 5 (see .github/workflows/optuna-matlab-upstream-watch.yml).
+The scheduled workflow fails on 1, 3, 4 and 5 (1 so that GitHub notifies about
+a new release) (see .github/workflows/optuna-matlab-upstream-watch.yml).
 """
 import argparse
 import json

@@ -253,11 +253,11 @@ def test_main_writes_reports_and_summary_with_distinct_exit(tmp_path, monkeypatc
 
 
 @pytest.mark.parametrize("code, ok, annotation", [
-    (0, True, None), (1, True, "::warning title=Upstream Optuna update::"),
+    (0, True, None), (1, False, "::error title=Upstream Optuna update::"),
     (3, False, "::error title=Pin tag missing::"), (4, False, "::error title=Incomplete comparison::"),
     (5, False, "::error title=Upstream watch failed::"), (2, False, "::error title=Upstream watch failed::"),
 ])
-def test_workflow_maps_update_to_warning_and_failures_to_failed_runs(code, ok, annotation):
+def test_workflow_fails_on_update_and_on_watch_failures(code, ok, annotation):
     steps = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["watch"]["steps"]
     script = next(step["run"] for step in steps if step.get("name") == "Report the outcome")
     bash = shutil.which("bash")
