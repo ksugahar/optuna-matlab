@@ -1,5 +1,5 @@
 classdef TerminatorGP
-    % Terminator-specific GP equations from Optuna 5.1.0 (MIT).
+    % Terminator-specific GP equations from the pinned Optuna release (MIT).
     methods (Static)
         function [x,y,distributions,categorical] = observations(trials,direction)
             if isa(trials,"optuna.Study"), trials=trials.get_trials(); end

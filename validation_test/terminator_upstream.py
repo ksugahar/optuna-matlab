@@ -120,7 +120,8 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=("components", "trajectories"))
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    assert optuna.__version__ == "5.1.0"
+    pin_path = Path(__file__).resolve().parents[1] / "upstream.json"
+    assert optuna.__version__ == json.loads(pin_path.read_text(encoding="utf-8"))["optuna"]
     optuna.logging.set_verbosity(optuna.logging.ERROR)
     torch.set_num_threads(1)
     result = components() if args.mode == "components" else trajectories()
