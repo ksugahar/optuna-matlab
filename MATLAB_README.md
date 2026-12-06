@@ -23,9 +23,9 @@ in NATIVE_BUILD.md. TPE density, candidate scoring and maximum selection run in
 the shared C++/OpenMP kernels; random consumption, candidate generation and
 study management execute in ordered host code. The native gateway runs on the
 CPU and requires neither a GPU nor Parallel Computing Toolbox. Random, TPE, CMA-ES, NSGA-II/III,
-Sobol and Halton QMC and native pruners run without Python. The optional Python GP backend,
-importance, storage bridges and upstream visualization use Python 3.12
-with pinned Optuna and their feature dependencies.
+GP (Matérn-5/2 ARD), scrambled and unscrambled Sobol and Halton QMC, pruners, parameter
+importance, terminators and figures run without Python. Storage bridges, integrations and the
+optional upstream-python GP backend use Python 3.12 with pinned Optuna and their feature dependencies.
 
 `optuna.SimulinkRunner` is part of this standalone distribution. It uses
 `Simulink.SimulationInput` and the public `sim`/`parsim` APIs without loading
@@ -33,10 +33,10 @@ external solver. Application-specific adapters are not
 part of that generic contract.
 
 The Optuna S-Function uses MATLAB/MEX samplers at step time. `auto` selects TPE
-instead of batch GP for small fixed-numeric budgets. Explicit GP and scrambled
-QMC are rejected, also when restored from a saved study; their batch APIs remain
-available. Neither an unscrambled sequence nor a different GP algorithm is
-silently substituted. Objective callbacks must also respect the step-time rule.
+instead of batch GP for small fixed-numeric budgets. Native GP and scrambled QMC
+are accepted. GP with the upstream-python backend is rejected, also when restored
+from a saved study; its batch API remains available. A different GP algorithm is
+never silently substituted. Objective callbacks must also respect the step-time rule.
 
 See the [compatibility coverage in the README](README.md) and the machine-readable
 `optuna_api_coverage.json` ledger. Comparisons use stored fixtures generated

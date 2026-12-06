@@ -119,7 +119,7 @@ jobs:
           RELEASE_EXISTS: ${{ steps.audit.outputs.release_exists }}
           ASSET_EXISTS: ${{ steps.audit.outputs.github_asset_exists }}
         run: |
-          printf 'Unofficial MATLAB/Simulink port of Optuna, developed by Preferred Networks, Inc. and the Optuna community. Windows x64 and Linux x64, MATLAB R2026a or later. Native Random/TPE/CMA-ES/NSGA-II/III, unscrambled QMC and pruners run without Python. GP, scrambled QMC, importance, storage bridges and upstream visualization use Python 3.12 with pinned Optuna. Install: open the .mltbx in MATLAB, or run matlab.addons.install on it. See the tagged package documentation for qualification scope.\n\n.mltbx SHA256: `%s`\n' "$MLTBX_SHA256" > release-notes.txt
+          printf 'Unofficial MATLAB/Simulink port of Optuna, developed by Preferred Networks, Inc. and the Optuna community. Windows x64 and Linux x64, MATLAB R2026a or later. Native Random/TPE/CMA-ES/NSGA-II/III, GP, QMC, pruners, importance, terminators and figures run without Python. Storage bridges, integrations and the optional upstream-python GP backend use Python 3.12 with pinned Optuna. Install: open the .mltbx in MATLAB, or run matlab.addons.install on it. See the tagged package documentation for qualification scope.\n\n.mltbx SHA256: `%s`\n' "$MLTBX_SHA256" > release-notes.txt
           if [ "$RELEASE_EXISTS" == "false" ]; then
             gh release create "$TAG_NAME" "dist/$MLTBX_NAME" --verify-tag \
               --title "$VERSION" --notes-file release-notes.txt

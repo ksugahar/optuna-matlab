@@ -99,17 +99,9 @@ assert(string(failure.stage) == "postprocess");
 
 blockStudyFile = fullfile(scratchDirectory, "block-study.h5");
 new_system(blockModelName);
-for pythonSampler="qmc"
-    rejected=false;
-    try
-        optuna.simulink.buildOptunaStudyBlock(blockModelName, ...
-            Sampler=pythonSampler,Save=false);
-    catch exception
-        assert(string(exception.identifier)=="optuna:simulink:OptunaPythonSampler");
-        rejected=true;
-    end
-    assert(rejected,"A Python sampler must not enter the step-time block.");
-end
+qmcBlock=optuna.simulink.buildOptunaStudyBlock(blockModelName,Sampler="qmc",Save=false);
+assert(string(get_param(qmcBlock,"sampler_name"))=="qmc");
+delete_block(qmcBlock);
 gpBlock=optuna.simulink.buildOptunaStudyBlock(blockModelName,Sampler="gp",Save=false);
 assert(string(get_param(gpBlock,"sampler_name"))=="gp");
 delete_block(gpBlock);
