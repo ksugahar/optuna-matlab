@@ -136,7 +136,9 @@ assert(isempty(failures),"%s",strjoin(failures,newline));
     end
 
     function checkText(quantity,actual,expected)
-        assert(isequal(string(actual(:)),string(expected(:))),"%s %s differs.",name,quantity);
+        actual=string(actual);
+        expected=string(expected);
+        assert(isequal(actual(:),expected(:)),"%s %s differs.",name,quantity);
         results(end+1)=struct(plot=name,quantity=quantity,count=numel(actual),max_relative_error=0);
     end
 end
