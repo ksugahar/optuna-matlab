@@ -1,3 +1,4 @@
-function value=plot_contour(study,varargin)
-value=optuna.internal.upstreamVisualization("plot_contour",study,varargin{:});
+function figureHandle=plot_contour(study,varargin)
+%PLOT_CONTOUR Draw contour with native MATLAB graphics.
+figureHandle=optuna.internal.visualization("contour",study,varargin{:});
 end

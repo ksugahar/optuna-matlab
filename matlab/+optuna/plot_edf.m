@@ -1,3 +1,4 @@
-function value=plot_edf(study,varargin)
-value=optuna.internal.upstreamVisualization("plot_edf",study,varargin{:});
+function figureHandle=plot_edf(study,varargin)
+%PLOT_EDF Draw edf with native MATLAB graphics.
+figureHandle=optuna.internal.visualization("edf",study,varargin{:});
 end

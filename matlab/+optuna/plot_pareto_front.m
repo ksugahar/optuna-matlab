@@ -1,4 +1,4 @@
-function value=plot_pareto_front(study,varargin)
-value=optuna.internal.upstreamVisualization( ...
-    "plot_pareto_front",study,varargin{:});
+function figureHandle=plot_pareto_front(study,varargin)
+%PLOT_PARETO_FRONT Draw pareto front with native MATLAB graphics.
+figureHandle=optuna.internal.visualization("pareto_front",study,varargin{:});
 end

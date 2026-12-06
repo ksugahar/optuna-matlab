@@ -1,4 +1,4 @@
-function value=plot_parallel_coordinate(study,varargin)
-value=optuna.internal.upstreamVisualization( ...
-    "plot_parallel_coordinate",study,varargin{:});
+function figureHandle=plot_parallel_coordinate(study,varargin)
+%PLOT_PARALLEL_COORDINATE Draw parallel coordinate with native MATLAB graphics.
+figureHandle=optuna.internal.visualization("parallel_coordinate",study,varargin{:});
 end

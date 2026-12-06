@@ -32,7 +32,7 @@ cmaBest = cma.bestSolution();
 fprintf("Best CMA-ES objective: %.6f\n",cmaBest.value);
 
 %% Fit a native Gaussian process
-% GP uses a Matérn-5/2 kernel with automatic relevance determination (ARD).
+% GP uses a Matﾃｩrn-5/2 kernel with automatic relevance determination (ARD).
 % The default backend fits the model and suggests parameters without Python.
 gp = optuna.create_study(sampler=optuna.GPSampler(Seed=42,NStartupTrials=4));
 gp.optimize(@continuousLoss,8);
@@ -93,8 +93,8 @@ end
 
 %% Python-backed features
 % Native Random, TPE, CMA-ES, NSGA-II/III, GP, Sobol and Halton QMC, pruners,
-% parameter importance, and terminator evaluators run without Python. Storage bridges, upstream
-% visualization and the optional upstream-python GP backend use Python 3.12
+% parameter importance, terminator evaluators, and native MATLAB figures run without Python.
+% Storage bridges and the optional upstream-python GP backend use Python 3.12
 % with pinned Optuna.
 
 function value = conditionalLoss(trial)

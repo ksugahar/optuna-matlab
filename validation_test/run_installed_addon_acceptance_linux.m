@@ -69,6 +69,27 @@ assert(height(terminatorTrials)==3);
 emmr = optuna.EMMREvaluator(seed=23);
 assert(isfinite(emmr.evaluate(terminatorStudy.get_trials(),"minimize")));
 delete(terminatorStudy);
+previousVisibility=get(groot,"DefaultFigureVisible");
+visibility=onCleanup(@() set(groot,"DefaultFigureVisible",previousVisibility));
+set(groot,"DefaultFigureVisible","off");
+plotRows=struct("state",{},"x",{},"group",{},"value",{},"benefit",{}, ...
+    "constraint",{},"steps",{},"start",{},"end_time",{});
+xValues=[.1,1,10];
+groups=["z","a"];
+for i=1:12
+    x=xValues(mod(i-1,3)+1);
+    group=groups(mod(floor((i-1)/3),2)+1);
+    score=(log10(x)-1)^2+double(group=="a")+1;
+    start=datetime(2025,1,2,3,4,5)+seconds(5*i);
+    finish=start+seconds(2);
+    plotRows(end+1)=struct(state="COMPLETE",x=x,group=group,value=score, ...
+        benefit=mod(i,4)+1,constraint=-1,steps=[score+.5,score], ...
+        start=string(start,"yyyy-MM-dd'T'HH:mm:ss"),end_time=string(finish,"yyyy-MM-dd'T'HH:mm:ss"));
+end
+plotFigures=struct2cell(visualization_fixture(plotRows));
+assert(numel(plotFigures)==12 && all(cellfun(@(f)isa(f,"matlab.ui.Figure"),plotFigures)));
+close([plotFigures{:}]);
+clear visibility
 pythonAfter = pyenv;
 assert(string(pythonAfter.Status)=="NotLoaded" && ...
     isequal(pythonBefore.Executable,pythonAfter.Executable));
@@ -84,7 +105,7 @@ assert(~any(string(after.Identifier) == id), 'The add-on is still installed.');
 receipt = struct(source_sha=string(build.source_sha), matlab=string(version), ...
     mltbx_sha256=string(getenv('EXPECTED_MLTBX_SHA256')), mex_sha256=string(build.mex_sha256), ...
     trials=4, gp_single_trials=6, gp_multi_trials=6, qmc_trials=qmcTrials, importance_evaluators=3, python_loaded=false, ...
-    terminator_trials=height(terminatorTrials), oracle_tests=numel(results), uninstalled=true);
+    terminator_trials=height(terminatorTrials), visualization_plots=numel(plotFigures), oracle_tests=numel(results), uninstalled=true);
 writelines(string(jsonencode(receipt, PrettyPrint=true)), evidence);
 end
 

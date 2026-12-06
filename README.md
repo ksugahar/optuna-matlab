@@ -137,8 +137,8 @@ optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 first-maximum selection in double precision, linked into the plain MATLAB MEX
 gateway `optuna_mex`. The release is one MATLAB add-on (`.mltbx`) on GitHub Releases. It carries the
 MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III,
-GP (Matérn-5/2 ARD), Sobol and Halton QMC, parameter importance and pruners run without Python. The optional upstream-python GP backend, storage bridges
-and upstream visualization use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
+GP (Matﾃｩrn-5/2 ARD), Sobol and Halton QMC, parameter importance, pruners, and native MATLAB figures run without Python. The optional upstream-python GP backend and storage bridges
+use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
 
@@ -226,9 +226,8 @@ python -m pip install "optuna==<pinned version in upstream.json>"
 
 Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) when the optional upstream-python GP backend,
 storage transports,
-visualization, or lazy integration exports need the pinned upstream Python,
-SciPy, and PyTorch stack. Individual visualization and integration targets
-retain the same optional third-party dependencies as upstream Optuna.
+or lazy integration exports need the pinned upstream Python, SciPy, and PyTorch stack.
+Integration targets retain the same optional third-party dependencies as upstream Optuna.
 
 After installing the add-on, use the upstream-shaped API:
 
@@ -296,7 +295,7 @@ numbers and does not import Python or SciPy at MATLAB runtime.
 ### Gaussian-process sampling
 
 `optuna.GPSampler` defaults to the MATLAB-native backend. It uses the upstream
-Matérn-5/2 ARD kernel for single- and multi-objective studies, named constraints,
+Matﾃｩrn-5/2 ARD kernel for single- and multi-objective studies, named constraints,
 and mixed search spaces without starting Python. Set `Backend="upstream-python"`
 to run the pinned upstream sampler in batch studies.
 

@@ -1,3 +1,4 @@
-function value=plot_slice(study,varargin)
-value=optuna.internal.upstreamVisualization("plot_slice",study,varargin{:});
+function figureHandle=plot_slice(study,varargin)
+%PLOT_SLICE Draw slice with native MATLAB graphics.
+figureHandle=optuna.internal.visualization("slice",study,varargin{:});
 end

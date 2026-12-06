@@ -1,7 +1,4 @@
-function value=is_available(options)
-arguments
-    options.Backend (1,1) string = "plotly"
-end
-value=optuna.internal.upstreamVisualization( ...
-    "is_available",[],"Backend",options.Backend);
+function value=is_available()
+%IS_AVAILABLE Native MATLAB visualization is available.
+value=true;
 end

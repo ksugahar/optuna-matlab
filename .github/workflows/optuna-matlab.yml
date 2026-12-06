@@ -119,6 +119,22 @@ jobs:
         with:
           command: buildOptunaMex(string(getenv('OPTUNA_CI_PYTHON')),fullfile(pwd,'build-optuna-native'));
 
+      - name: Generate live visualization references
+        run: python validation_test/visualization_upstream.py build-optuna-native/visualization-upstream.json
+
+      - name: Verify native figures against pinned upstream
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath('validation_test'); run_visualization_checks("build-optuna-native");
+
+      - name: Upload native figure PNGs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: visualization-png-${{ runner.os }}
+          path: build-optuna-native/visualization-png/*.png
+          if-no-files-found: ignore
+
       - name: Generate live importance references
         run: python validation_test/importance_upstream.py build-optuna-native/importance-upstream.json
 
@@ -246,6 +262,22 @@ jobs:
         env:
           LC_ALL: C
         run: python tools/build_native_linux_receipt.py
+
+      - name: Generate live visualization references
+        run: python validation_test/visualization_upstream.py build-optuna-linux/visualization-upstream.json
+
+      - name: Verify native figures against pinned upstream
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath('validation_test'); run_visualization_checks("build-optuna-linux");
+
+      - name: Upload native figure PNGs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: visualization-png-${{ runner.os }}
+          path: build-optuna-linux/visualization-png/*.png
+          if-no-files-found: ignore
 
       - name: Generate live importance references
         run: python validation_test/importance_upstream.py build-optuna-linux/importance-upstream.json

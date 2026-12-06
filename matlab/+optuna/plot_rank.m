@@ -1,3 +1,4 @@
-function value=plot_rank(study,varargin)
-value=optuna.internal.upstreamVisualization("plot_rank",study,varargin{:});
+function figureHandle=plot_rank(study,varargin)
+%PLOT_RANK Draw rank with native MATLAB graphics.
+figureHandle=optuna.internal.visualization("rank",study,varargin{:});
 end
