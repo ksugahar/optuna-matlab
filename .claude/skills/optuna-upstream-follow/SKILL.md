@@ -29,45 +29,22 @@ value.
 
 ## 1. Prepare
 
-- Work on a branch from the current `main`, in a clean checkout.
-- Create an isolated venv with the exact new versions: `optuna==<new>`, the
-  matching `optuna-mcp`, and the NumPy version you record. Never use a shared
-  runtime.
+- Work on `main` in your own persistent checkout: `git pull --rebase`, small
+  commits, push yourself. No branch, pull request or history rewrite.
+- Oracle generation uses an isolated venv with the exact new versions:
+  `optuna==<new>`, the matching `optuna-mcp`, and the generation dependencies
+  recorded in `upstream.json`. Never use a shared runtime.
 - Record the interpreter, all package versions and the source SHA for every
   generation run.
 
-## 2. Make the pin a single source (before the first move only)
+## 2. Move the pin
 
-The pin is written out in many places, and the oracle files, producers and
-the API coverage file carry the version in their names (`optuna50_*`). Before
-the first move, rename them to version-neutral names in a separate reviewed
-commit that changes no expected values:
-
-- Fixtures and producers stay byte-identical wherever possible. Change only
-  file names and the live locators that point at them.
-- Update every live locator in the same commit. That includes the source
-  identity contract (`oracles/README.md` and `tests/test_density_oracle_provenance.py`),
-  the distribution contract, `oracles/evidence_manifest.json`,
-  `tools/verify_publication.py` and its tests, `tools/build_native.py`,
-  `tools/generate_optuna_api_coverage.py`, `tools/generate_optuna_test_manifest.py`,
-  the test manifest, the MATLAB consumers in `tests/matlab/` and
-  `validation_test/`, and `matlab/` metadata. Use `git grep optuna50_` to find
-  them.
-- Keep the TPE selection/model producer/fixture pair (`oracles/generate_optuna_tpe_oracle.py`
-  and `oracles/optuna_tpe_oracle.json`) as the reference inputs. The
-  producer writes the fixture by a hard-coded file name, and its
-  LF-normalized bytes are hashed into that fixture. Renaming it now would
-  either change those bytes or leave it writing to an obsolete name. Rename
-  the pair in the approved regeneration (step 3), and update its embedded
-  hash and all its locators together then.
-- Recorded provenance is immutable. Do not rewrite historical command paths,
-  recorded versions or hashes in fixtures, evidence or review records.
-- Rebuild the installed evidence ledger, package the `.mltbx` and run
-  `tools/verify_publication.py --check-addon` on it. The README and source
-  contract alone do not prove the rename.
-
-Make one value the source of the pin, and have the other active pins read it
-or be checked against it by a contract.
+`upstream.json` is the single source of the pin and of the generation
+environment. The fixtures, producers and the API coverage file have
+version-neutral names, and the other active pins read `upstream.json` or are
+checked against it by a contract. Change the pin only there. If the new
+release needs a newer generation environment, change it in the same file and
+keep the upstream and environment effects apart in the oracle review (step 3).
 
 ## 3. Regenerate the oracles
 
@@ -98,7 +75,7 @@ package shares is implemented to match the new oracle.
 ## 5. Set the release version
 
 Set the package version to the pinned upstream Optuna version
-(`major.minor.patch`) and update the CHANGELOG before qualification.
+(`major.minor.patch`; File Exchange accepts only three parts) and update the CHANGELOG before qualification.
 The release workflow binds the `pyproject.toml` version, the
 `v<version>` tag, the successful main CI run and the add-on's
 native receipt to one source SHA. A version bump after qualification would
@@ -107,52 +84,53 @@ change that SHA and the add-on, so the qualified add-on could not be published.
 After the bump, `git grep` for the old version must find no active pins or
 locators. Recorded provenance and the CHANGELOG may still name it.
 
-## 6. Development qualification on the PR candidate
+## 6. Checks before each push
 
-Run these on the PR head SHA from step 5. If the candidate changes, run them
-again on the new head.
+Size the checks to the change.
 
-1. Source contracts: `python -m pytest tests -q` with the new pin.
-2. MATLAB oracle tests against the new fixtures:
-   `tests/matlab/test_optuna_upstream_oracle.m` and
-   `tests/matlab/test_optuna_mcp_oracle.m`.
-3. Native development builds (CPU only):
-   - Windows: build the CPU kernel archive and the plain MEX once with
-     `tools/build_native.ps1`, then run `tests/matlab/test_optuna_native_cpu.m`
-     and `validation_test/optimization/validate_optuna_tpe_selection.m`
-     against the new oracle.
-
-   These builds find problems early. They do not qualify the release add-on.
-   Record the SHA they ran on.
+1. Source contracts: `python -m pytest tests -q` with the new pin, and
+   `git diff --check`.
+2. Every new or renamed MATLAB test function is listed in
+   `oracles/optuna_test_manifest.json` (`testOraclePolicyManifestIsComplete`
+   enforces this). Before changing a behaviour, `git grep` the repository for
+   tests and texts that assume the old behaviour and change them in the same
+   commit.
+3. On a Windows MATLAB host, run only the suites whose code or fixtures
+   changed, with the MEX from the latest successful CI artifact, for example
+   `tests/matlab/test_optuna_upstream_oracle.m`,
+   `tests/matlab/test_optuna_mcp_oracle.m` and the sampler, pruner,
+   importance, terminator or visualization suites the port touched. CI is not
+   the debugger.
 
 If a result differs from the new oracle, stop. Find the cause in the upstream
 diff or in this package. Never widen a tolerance or edit an expected value to
 make a test pass. Changing a tolerance or another acceptance criterion needs
 the user's approval and two independent checks.
 
-## 7. Review, merge and official qualification
+## 7. Qualify one main SHA and release
 
-1. An independent reviewer checks the exact PR head SHA before merge. The
-   review covers oracle independence: the expected values come from
-   upstream, not from this package's own output.
-2. Merge the PR. Check that the tree of the resulting `main` commit equals
-   the reviewed tree (`git rev-parse <main>^{tree}` against the reviewed
-   head's tree). If it differs, review the difference before going on.
-3. Dispatch the native CI (`.github/workflows/optuna-matlab.yml`, which runs
-   only by `workflow_dispatch` on `main`) on that main SHA. Its build job
-   produces the formal `.mltbx`. The installed add-on job installs that
-   exact add-on and checks its SHA-256. Only this add-on is a release
-   candidate. When the main SHA differs from the SHA of
-   the development builds in step 6, record both.
-4. Tag exactly the main SHA whose native CI passed as
-   `v<version>`, and release it through
-   `release-optuna-matlab.yml`. The release verifier requires a successful
-   main run for the tag SHA. Do not add commits between that run and the tag.
+1. After the version bump (step 5) is pushed, dispatch the native CI once on
+   that `main` SHA with both validation suites:
+   `gh workflow run optuna-matlab --ref main -f gp_validation=true -f terminator_validation=true`.
+   All jobs must pass, including the GP differential, fit-quality and
+   end-to-end benchmark (C1-C3) on Windows and Linux and the installed add-on
+   jobs. Its build job produces the formal `.mltbx`; the installed add-on job
+   checks that exact file's SHA-256. Only this add-on is a release candidate.
+2. A test failure is fixed forward: a new `main` SHA and a new dispatch. Do
+   not rerun a deterministic failure to make it pass.
+3. An agent other than the implementer verifies the candidate: the oracle
+   differences are explained per fixture and come from upstream, not from this
+   package; the run and the `.mltbx` hash belong to the candidate SHA.
+4. With the user's approval, tag exactly that SHA as `v<version>` and release
+   it through `release-optuna-matlab.yml`. The release verifier requires a
+   successful main run for the tag SHA. Do not add commits between that run
+   and the tag.
 5. The release is complete when the user approves the `github-release`
-   deployment and the published `.mltbx` downloaded from the GitHub Release
-   has the SHA-256 recorded by the native CI for the tag SHA. Record the tag,
-   source SHA, CI and release run IDs and the asset hash in the release status
-   file.
+   deployment, the published `.mltbx` downloaded from the GitHub Release has
+   the SHA-256 recorded by the native CI for the tag SHA, and the File
+   Exchange listing shows the new version. Never
+   delete the GitHub Release that File Exchange tracks. Record the tag, source
+   SHA, CI and release run IDs and the asset hash in the release status file.
 
 Consumer integrations and host deployment are separate from release
 qualification. Deployment to hosts needs the user's approval.
