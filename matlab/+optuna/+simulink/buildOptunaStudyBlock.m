@@ -28,10 +28,6 @@ arguments
     options.Save (1,1) logical = true
 end
 
-if options.Sampler=="qmc"
-    error("optuna:simulink:OptunaPythonSampler", ...
-        "Scrambled QMC use Python per trial. Use them in a batch study.");
-end
 [rootName, parentPath] = normalizeParent(parent);
 optuna.simulink.makeOptunaMonitorBusObject();
 if ~bdIsLoaded(rootName)
@@ -144,7 +140,7 @@ mask.addParameter(Type="checkbox", Name="live_visualization", ...
     Prompt="External MATLAB monitor", Value=liveValue);
 mask.addParameter(Type="popup", Name="sampler_name", Prompt="Sampler", ...
     TypeOptions={"auto","random","tpe","cmaes","nsgaii", ...
-    "nsgaiii","bruteforce","gp"}, Value=options.Sampler,Evaluate="off");
+    "nsgaiii","bruteforce","gp","qmc"}, Value=options.Sampler,Evaluate="off");
 mask.addParameter(Type="edit", Name="seed", ...
     Prompt="Sampler seed ([] = fresh)", Value=seedExpression, ...
     Evaluate="on");

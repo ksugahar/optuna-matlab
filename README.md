@@ -118,8 +118,8 @@ online.
 
 The optional Python GP backend and other Python-backed features need their
 separate Python dependencies and were not included in these checks; the
-Simulink blocks accept native GP and reject the Python GP backend and the
-short-name `qmc` sampler at step time.
+Simulink blocks accept native GP and scrambled QMC. At step time they reject
+the upstream-python GP backend.
 
 Optionally inspect the installed binary's SHA-256:
 
@@ -274,8 +274,8 @@ wired Scope/XY telemetry is genuinely useful.
 Both block interfaces require MATLAB/MEX sampling at step time. Their `auto`
 route uses TPE for small fixed-numeric budgets where batch routing selects GP.
 Explicit GP uses the native backend by default. At step time the block runtime
-rejects the Python GP backend and the short-name `qmc` route, which selects
-scrambled QMC. Scrambled QMC runs natively in MATLAB studies outside the blocks.
+rejects the upstream-python GP backend. The short-name `qmc` route uses
+native scrambled Sobol QMC.
 User objective callbacks remain responsible for obeying the same step-time boundary.
 
 `optuna_teaching.slx` and

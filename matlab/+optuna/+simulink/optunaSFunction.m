@@ -465,9 +465,9 @@ if selectedName == "auto"
         spec, numel(directions), nTrials);
 end
 % Also reject Python samplers restored from a checkpoint or legacy block.
-if selectedName=="qmc" || (selectedName=="gp" && spec.backend~="matlab-native")
+if selectedName=="gp" && spec.backend~="matlab-native"
     error('optuna:simulink:OptunaPythonSampler', ...
-        'GP and scrambled QMC use Python per trial. Run that study outside Simulink.');
+        'The upstream-python GP backend uses Python per trial. Run that study outside Simulink.');
 end
 if spec.has_constraints && selectedName == "cmaes"
     error('optuna:simulink:OptunaSampler', ...

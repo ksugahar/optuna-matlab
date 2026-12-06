@@ -156,15 +156,7 @@ function testBuilderExposesLargeNativeSamplerChoices(testCase)
 m="optuna_large_sampler_choices";
 cleanup=onCleanup(@()closeModel(m));
 new_system(m);
-for choice="qmc"
-    verifyError(testCase,@()optuna.simulink.buildOptunaBlock(m, ...
-        ObjectiveFcn="optuna_quadratic",Sampler=choice,Save=false), ...
-        "optuna:simulink:OptunaPythonSampler");
-    verifyError(testCase,@()optuna.simulink.buildOptunaStudyBlock(m, ...
-        ObjectiveFcn="optuna_quadratic",Sampler=choice,Save=false), ...
-        "optuna:simulink:OptunaPythonSampler");
-end
-for choice=["nsgaiii","bruteforce","gp"]
+for choice=["nsgaiii","bruteforce","gp","qmc"]
     path=optuna.simulink.buildOptunaBlock(m, ...
         ObjectiveFcn="optuna_quadratic",NumTrials=2, ...
         Sampler=choice,Save=false);
@@ -172,12 +164,36 @@ for choice=["nsgaiii","bruteforce","gp"]
     parameter=Simulink.Mask.get(path).getParameter("sampler_name");
     options=string(parameter.TypeOptions);
     verifyTrue(testCase,all(ismember( ...
-        ["nsgaiii","bruteforce"],options)));
-    verifyTrue(testCase,ismember("gp",options));
-    verifyFalse(testCase,ismember("qmc",options));
+        ["nsgaiii","bruteforce","gp","qmc"],options)));
     delete_block(path);
 end
 clear cleanup; closeModel(m);
+end
+
+function testQMCBlockMatchesBatchStudy(testCase)
+m="optuna_qmc_block_test";
+cleanup=onCleanup(@()closeModel(m));
+directory=string(tempname());
+mkdir(directory);
+directoryCleanup=onCleanup(@()rmdir(directory,"s"));
+new_system(m);
+storage=fullfile(directory,"study.h5");
+seed=53;
+numTrials=9;
+block=optuna.simulink.buildOptunaStudyBlock(m, ...
+    ObjectiveFcn="optuna_quadratic",NumTrials=numTrials, ...
+    SampleTime_s=0.1,Sampler="qmc",Seed=seed,StoragePath=storage,Save=false);
+verifyEqual(testCase,string(get_param(block,"sampler_name")),"qmc");
+add_block("simulink/Sources/Constant",m+"/Start",Value="1");
+add_line(m,"Start/1","Optuna Study/1");
+sim(m,StopTime="1",ReturnWorkspaceOutputs="on");
+
+blockStudy=optuna.loadStudy(storage=storage);
+batchStudy=optuna.createStudy(AutoSave=false, ...
+    Sampler=optuna.QMCSampler(QMCType="sobol",Scramble=true,Seed=seed));
+batchStudy.optimize(@optuna_quadratic,numTrials);
+verifyEqual(testCase,blockStudy.TrialTable.State,repmat("COMPLETE",numTrials,1));
+verifyEqual(testCase,blockStudy.TrialTable.Params,batchStudy.TrialTable.Params);
 end
 
 function testSessionModeSupportsPauseResumeSelectAndApply(testCase)
@@ -280,7 +296,7 @@ for objectives=[1,2]
         sim(m,StopTime="0",ReturnWorkspaceOutputs="on");
     catch exception
         failed=true;
-        verifyTrue(testCase,contains(getReport(exception),"use Python per trial"));
+        verifyTrue(testCase,contains(getReport(exception),"upstream-python GP backend uses Python per trial"));
     end
     verifyTrue(testCase,failed,"Python GP must fail before a trial is run.");
     clear cleanup directoryCleanup
