@@ -248,7 +248,13 @@ values=dim.Values(dim.Present);
 if dim.IsLog, values=log10(values); end
 limits=[min(values),max(values)];
 padding=0.05*diff(limits);
-grid=linspace(limits(1)-padding,limits(2)+padding,n);
+first=limits(1)-padding;
+last=limits(2)+padding;
+% Upstream builds NumPy linspace as start + arange * step. Reproducing
+% this order also preserves first-minimum ties when snapping trial points.
+grid=(0:n-1)*((last-first)/(n-1));
+grid=grid+first;
+grid(end)=last;
 if dim.IsLog, grid=10.^grid; end
 end
 
