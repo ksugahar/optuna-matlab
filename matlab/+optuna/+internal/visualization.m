@@ -190,7 +190,9 @@ else
     end
 end
 x=[numbers{:}]; y=[rejected{:}]; visible=~isnan(y);
-if any(visible), scatter(ax,x(visible),y(visible),DisplayName="Infeasible Trial"); end
+if any(visible)
+    scatter(ax,x(visible),y(visible),DisplayName="Infeasible Trial",HandleVisibility="off");
+end
 if ~isempty(ax.Children), showLegend(ax); end
 end
 
@@ -213,7 +215,6 @@ for t=reshape(trials,1,[])
     values=sortrows(t.IntermediateValues,"Step");
     plot(ax,values.Step,values.Value,"-o",DisplayName="Trial"+t.Number);
 end
-if ~isempty(ax.Children), showLegend(ax); end
 end
 
 function [trials,points,signs]=objectivePoints(study)

@@ -15,9 +15,10 @@ for i=1:numel(rows)
         pair=[r.value,r.benefit];
     end
     params=struct(x=r.x,group=string(r.group));
-    intermediate=table([0;2],r.steps(:),VariableNames={'Step','Value'});
     start=datetime(r.start,InputFormat="yyyy-MM-dd'T'HH:mm:ss");
     finish=datetime(r.end_time,InputFormat="yyyy-MM-dd'T'HH:mm:ss");
+    intermediate=table([0;2],r.steps(:),[start;finish], ...
+        VariableNames={'Step','Value','Timestamp'});
     for study=[single,multi]
         if study==single, objectives=values; else, objectives=pair; end
         study.add_trial(optuna.create_trial(state=string(r.state),values=objectives, ...

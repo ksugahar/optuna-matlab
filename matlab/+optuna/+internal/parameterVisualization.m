@@ -56,7 +56,7 @@ else
     ax=singleAxes(fig,targetAxes);
     title(ax,o.title,Interpreter="none");
 end
-if kind=="rank", [ranks,colors]=rankColors(objective); end
+if kind=="rank", [ranks,colors,palette]=rankColors(objective); end
 for row=1:rows
     for column=1:columns
         if rows*columns>1, ax=nexttile(layout); end
@@ -74,6 +74,7 @@ for row=1:rows
             else
                 scatterPair(ax,x,y,feasible,trials,colors);
                 ax.UserData=struct(Ranks=ranks,TrialNumbers=[trials.Number]);
+                if row==1 && column==columns, drawRankScale(ax,objective,palette); end
             end
             formatAxis(ax,y,"y");
         end
@@ -94,16 +95,25 @@ present=arrayfun(@(t)isfield(t.Params,field),trials);
 params=arrayfun(@(t)t.Params.(field),trials(present),UniformOutput=false);
 dist=trials(find(present,1)).Distributions.(field);
 isCat=string(dist.kind)=="categorical";
+choices={}; numericCategories=false;
+if isCat
+    choices=dist.choices;
+    if ~iscell(choices)
+        choices=arrayfun(@(i)choices(i),1:numel(choices),UniformOutput=false);
+    end
+    numericCategories=all(cellfun(@(v)isnumeric(v) && isscalar(v),choices));
+    isCat=~numericCategories || ismember(kind,["slice","parallel_coordinate"]);
+end
 d=struct(Name=name,Values=nan(size(trials)),Labels=strings(1,0), ...
-    IsLog=logical(dist.log),IsCategorical=isCat,Present=present);
+    IsLog=logical(dist.log),IsCategorical=isCat,Present=present,NumericCategories=numericCategories);
 if isCat
     text=string(cellfun(@categoryText,params,UniformOutput=false));
     if kind=="slice"
-        d.Labels=string(cellfun(@sliceCategoryText,dist.choices,UniformOutput=false));
+        d.Labels=string(cellfun(@sliceCategoryText,choices,UniformOutput=false));
         text=string(cellfun(@sliceCategoryText,params,UniformOutput=false));
     elseif kind=="parallel_coordinate"
         d.Labels=unique(text,"stable");
-        if all(cellfun(@isnumeric,params))
+        if numericCategories
             numeric=cellfun(@double,params);
             [~,order]=sort(numeric);
             d.Labels=unique(text(order),"stable");
@@ -173,7 +183,7 @@ for i=1:2
     h=scatter(ax,x.Values(indices),y(indices),32,"filled",DisplayName=names(i));
     h.UserData=[trials(indices).Number];
 end
-if any(groups{2}), legend(ax,"show",Interpreter="none"); end
+
 end
 
 function scatterPair(ax,x,y,feasible,trials,colors)
@@ -242,7 +252,7 @@ grid=linspace(limits(1)-padding,limits(2)+padding,n);
 if dim.IsLog, grid=10.^grid; end
 end
 
-function [ranks,colors]=rankColors(y)
+function [ranks,colors,palette]=rankColors(y)
 [~,~,groups]=unique(y);
 counts=accumarray(groups,1);
 groupRanks=cumsum(counts)-(counts+1)/2;
@@ -250,11 +260,29 @@ ranks=groupRanks(groups);
 if numel(y)==1, unit=.5; else, unit=ranks/(numel(y)-1); end
 palette=[49 54 149;69 117 180;116 173 209;171 217 233;224 243 248; ...
     255 255 191;254 224 144;253 174 97;244 109 67;215 48 39;165 0 38];
-colors=round(interp1(linspace(0,1,size(palette,1)),palette,unit))/255;
+palette=palette/255;
+rgb=255*interp1(linspace(0,1,size(palette,1)),palette,unit);
+lower=floor(rgb);
+rounded=lower+(rgb-lower>.5 | (rgb-lower==.5 & mod(lower,2)==1));
+colors=rounded/255;
+end
+
+function drawRankScale(ax,objective,palette)
+ticks=0:.25:1;
+sorted=sort(objective);
+locations=1+ticks*(numel(sorted)-1);
+lower=floor(locations); upper=ceil(locations);
+a=reshape(sorted(lower),1,[]); b=reshape(sorted(upper),1,[]);
+q=a+(b-a).*(locations-lower);
+colormap(ax,interp1(linspace(0,1,size(palette,1)),palette,linspace(0,1,256)));
+clim(ax,[0,1]);
+scale=colorbar(ax);
+scale.Ticks=ticks;
+scale.TickLabels=["min.","25%","50%","75%","max."]+" ("+compose("%3g",q)+")";
 end
 
 function drawParallel(ax,study,trials,values,dims,feasible,o,multi)
-if isempty(trials), return; end
+if isempty(trials) || isempty(dims), return; end
 nObjectives=size(values,2);
 names=o.target_name;
 if multi
@@ -287,31 +315,59 @@ unit=(raw-minimum)./span;
 unit(:,span==0)=.5;
 if multi
     score=paretoRanks(values.*(1-2*(study.Directions=="maximize")));
-    [~,order]=sort(score,"descend");
 else
     score=values(:,1);
-    order=1:numel(trials);
 end
 hasConstraints=arrayfun(@(t)~isempty(t.Constraints),trials);
+numericCategories=cellfun(@(d)d.NumericCategories,dims);
+if any(numericCategories)
+    [~,permutation]=sortrows(raw,nObjectives+find(numericCategories));
+    raw=raw(permutation,:); unit=unit(permutation,:);
+    score=score(permutation); trials=trials(permutation);
+    feasible=feasible(permutation); hasConstraints=hasConstraints(permutation);
+end
+if multi
+    [~,order]=sort(score,"descend");
+else
+    order=1:numel(trials);
+end
 if any(hasConstraints), feasible=feasible & hasConstraints; end
 colorRange=[min(score),max(score)];
 if multi, colorRange=[-.5,max(score)+.5]; end
-if diff(colorRange)==0
-    colorValue=repmat(.5,size(score));
-else
-    colorValue=(score-colorRange(1))/diff(colorRange);
-end
-if multi || ~isempty(o.target) || study.Directions(1)=="minimize"
+if diff(colorRange)==0, colorRange=colorRange+[-.5,.5]; end
+colorValue=(score-colorRange(1))/diff(colorRange);
+reverse=multi || ~isempty(o.target) || study.Directions(1)=="minimize";
+if reverse
     colorValue=1-colorValue;
 end
 palette=[247 251 255;222 235 247;198 219 239;158 202 225;107 174 214; ...
     66 146 198;33 113 181;8 81 156;8 48 107]/255;
 rgb=interp1(linspace(0,1,size(palette,1)),palette,colorValue);
-rgb(~feasible,:)=.8;
 wasHeld=ishold(ax); hold(ax,"on");
-for i=reshape(order,1,[])
-    line(ax,0:size(raw,2)-1,unit(i,:),Color=rgb(i,:),UserData=trials(i).Number);
+for i=1:size(raw,2)
+    line(ax,[i-1,i-1],[0,1],Color=[.65 .65 .65],HandleVisibility="off");
 end
+styles=[":","-"];
+for i=reshape(order,1,[])
+    line(ax,0:size(raw,2)-1,unit(i,:),Color=rgb(i,:), ...
+        LineStyle=styles(1+feasible(i)),UserData=trials(i).Number,HandleVisibility="off");
+end
+if any(hasConstraints)
+    line(ax,NaN,NaN,Color=[.18 .23 .32],LineStyle="-",DisplayName="Feasible");
+    line(ax,NaN,NaN,Color=[.18 .23 .32],LineStyle=":",DisplayName="Infeasible");
+    legend(ax,"show",Interpreter="none");
+end
+colormap(ax,interp1(linspace(0,1,size(palette,1)),palette, ...
+    linspace(double(reverse),double(~reverse),256)));
+clim(ax,colorRange);
+scale=colorbar(ax);
+scale.Label.String=o.target_name;
+scale.Label.Interpreter="none";
+if multi
+    scale.Label.String="Pareto Rank";
+    scale.Ticks=0:max(score);
+end
+xlim(ax,[-.2,size(raw,2)-.8]);
 xticks(ax,0:numel(names)-1); xticklabels(ax,names);
 ax.TickLabelInterpreter="none";
 ax.YTick=[];

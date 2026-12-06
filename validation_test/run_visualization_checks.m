@@ -58,6 +58,7 @@ for i=1:numel(names)
                 check("improvement",segments(k).YData,expected.traces(k).y);
             end
             actual=getTrace(ax,"Error");
+            check("error trial",actual.XData,expected.traces(end).x);
             check("error",actual.YData,expected.traces(end).y);
         case "timeline"
             lines=findall(ax,Type="line");
@@ -68,7 +69,7 @@ for i=1:numel(names)
                 checkText("state",actual.DisplayName,bar.label);
                 check("start and end",posixtime(actual.XData), ...
                     posixtime(datetime([string(bar.start),string(bar.end_time)], ...
-                    InputFormat="yyyy-MM-dd'T'HH:mm:ss")));
+                    InputFormat="yyyy-MM-dd'T'HH:mm:ss",TimeZone="local")));
             end
         case "contour"
             checkText("title",ax.Title.String,expected.title);
@@ -133,7 +134,7 @@ end
 end
 
 function actual=getTrace(ax,label)
-actual=findobj(ax,"-property","DisplayName","DisplayName",label);
+actual=findall(ax,"-property","DisplayName","DisplayName",label);
 assert(isscalar(actual),"Expected exactly one trace named %s.",label);
 end
 
