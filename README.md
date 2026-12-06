@@ -118,7 +118,8 @@ online.
 
 The optional Python GP backend and other Python-backed features need their
 separate Python dependencies and were not included in these checks; the
-Simulink blocks reject GP and scrambled QMC by design.
+Simulink blocks accept native GP and reject the Python GP backend and the
+short-name `qmc` sampler at step time.
 
 Optionally inspect the installed binary's SHA-256:
 
@@ -136,9 +137,12 @@ optuna-matlab is CPU-only and MATLAB-only. One shared native kernel library
 (C++ with OpenMP) implements the TPE Parzen densities, candidate scoring and
 first-maximum selection in double precision, linked into the plain MATLAB MEX
 gateway `optuna_mex`. The release is one MATLAB add-on (`.mltbx`) on GitHub Releases. It carries the
-MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Native Random, TPE, CMA-ES, NSGA-II/III,
-GP (Matﾃｩrn-5/2 ARD), Sobol and Halton QMC, parameter importance, pruners, and native MATLAB figures run without Python. The optional upstream-python GP backend and storage bridges
-use Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
+MATLAB/Simulink tree and MEX binaries for Windows x64 and Linux x64. Random, TPE,
+CMA-ES, NSGA-II/III, GP (Matérn-5/2 ARD), unscrambled and scrambled Sobol and
+Halton QMC, parameter importance, pruners, terminators, and all 12 `plot_*`
+functions run without Python. Python-backed storages and transports, upstream
+integrations, and the optional `Backend="upstream-python"` GP backend use
+Python 3.12 with pinned Optuna. No CUDA runtime, GPU code path or device selection exists,
 and the package depends on no NVIDIA library. See
 [NATIVE_BUILD.md](NATIVE_BUILD.md) for the build and its tested scope.
 
@@ -269,9 +273,10 @@ wired Scope/XY telemetry is genuinely useful.
 
 Both block interfaces require MATLAB/MEX sampling at step time. Their `auto`
 route uses TPE for small fixed-numeric budgets where batch routing selects GP.
-Explicit GP uses the native backend. The Python GP backend and scrambled QMC
-(the short-name `qmc` route) are rejected at step time. User objective callbacks
-remain responsible for obeying the same step-time boundary.
+Explicit GP uses the native backend by default. At step time the block runtime
+rejects the Python GP backend and the short-name `qmc` route, which selects
+scrambled QMC. Scrambled QMC runs natively in MATLAB studies outside the blocks.
+User objective callbacks remain responsible for obeying the same step-time boundary.
 
 `optuna_teaching.slx` and
 `optuna.simulink.buildOptunaTeachingModel` provide known-optimum, Pareto, and
@@ -280,9 +285,10 @@ pruned/failed student exercises. See
 require Global Optimization Toolbox or Simulink Design Optimization.
 
 The MATLAB distribution includes `optuna_mex.mexw64` for Windows x64 and
-`optuna_mex.mexa64` for Linux x64. Native Random/TPE/evolutionary/pruner workflows do not
-start Python. Install the pinned upstream Python stack (the `upstream` list in `pyproject.toml`; the Optuna version is in `upstream.json`) for features intentionally
-executed through pinned upstream Python packages, including the optional Python GP backend.
+`optuna_mex.mexa64` for Linux x64. Install the pinned upstream Python stack (the
+`upstream` list in `pyproject.toml` and the Optuna version in `upstream.json`) for
+Python-backed storages and transports, upstream integrations, and the optional
+Python GP backend.
 
 The native sampler surface includes unified scalar and multi-objective TPE,
 automatic multivariate selection, concurrent-RUNNING constant liar, named
@@ -393,95 +399,4 @@ regenerate expectations.
 
 ## QMC third-party notices
 
-The native scrambling implementation follows NumPy, PCG and SciPy.
-
-```text
-Copyright (c) 2005-2025, NumPy Developers.
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-    * Redistributions of source code must retain the above copyright
-       notice, this list of conditions and the following disclaimer.
-
-    * Redistributions in binary form must reproduce the above
-       copyright notice, this list of conditions and the following
-       disclaimer in the documentation and/or other materials provided
-       with the distribution.
-
-    * Neither the name of the NumPy Developers nor the names of any
-       contributors may be used to endorse or promote products derived
-       from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions
-are met:
-
-1. Redistributions of source code must retain the above copyright
-   notice, this list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above
-   copyright notice, this list of conditions and the following
-   disclaimer in the documentation and/or other materials provided
-   with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived
-   from this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-*
-
-Relicensed MIT in May 2019
-
-The MIT License
-
-PCG Random Number Generation for C.
-
-Copyright 2014 Melissa O'Neill <oneill@pcg-random.org>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the "Software"),
-to deal in the Software without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, sublicense,
-and/or sell copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
+The native scrambling implementation follows NumPy, PCG and SciPy. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for their licenses.
