@@ -377,3 +377,60 @@ if isfile(path)
     delete(path);
 end
 end
+
+function testCheckpointCadence(testCase)
+path = temporaryPath(testCase);
+study = optuna.Study(StoragePath=path, SaveEvery=10, ...
+    Sampler=optuna.RandomSampler(19));
+lastBytes = checkpointBytes(path);
+writes = 0;
+study.optimize(@(trial) trial.Number, 25, Callbacks=@checkCheckpoint);
+verifyEqual(testCase, writes, 2);
+verifyNotEqual(testCase, checkpointBytes(path), lastBytes);
+verifyEqual(testCase, height(optuna.load_study(storage=path).TrialTable), 25);
+
+    function checkCheckpoint(~, trial)
+        bytes = checkpointBytes(path);
+        if ~isequal(bytes,lastBytes)
+            writes = writes + 1;
+            lastBytes = bytes;
+        end
+        persisted = optuna.load_study(storage=path);
+        verifyEqual(testCase, height(persisted.TrialTable), ...
+            10*floor((trial.Number+1)/10));
+    end
+end
+
+function testCheckpointOnObjectiveError(testCase)
+path = temporaryPath(testCase);
+study = optuna.Study(StoragePath=path, SaveEvery=10);
+verifyError(testCase, @() study.optimize(@failAfterThirteen, 25), ...
+    "optuna:test:Interrupted");
+persisted = optuna.load_study(storage=path);
+verifyEqual(testCase, persisted.TrialTable.TrialNumber, (0:13)');
+verifyEqual(testCase, persisted.TrialTable.State(1:13), repmat("COMPLETE",13,1));
+verifyEqual(testCase, persisted.TrialTable.State(14), "FAIL");
+end
+
+function result = failAfterThirteen(trial)
+if trial.Number == 13
+    error("optuna:test:Interrupted", "Simulated interrupted optimization.");
+end
+result = trial.Number;
+end
+
+function bytes = checkpointBytes(path)
+file = fopen(path,"rb");
+cleanup = onCleanup(@() fclose(file));
+bytes = fread(file,Inf,"*uint8");
+end
+
+function testAskDoesNotCheckpoint(testCase)
+path = temporaryPath(testCase);
+study = optuna.Study(StoragePath=path);
+before = checkpointBytes(path);
+study.ask();
+verifyEqual(testCase, checkpointBytes(path), before);
+persisted = optuna.load_study(storage=path);
+verifyEmpty(testCase, persisted.TrialTable);
+end

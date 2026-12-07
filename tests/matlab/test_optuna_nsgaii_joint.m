@@ -149,6 +149,7 @@ end
 anchor = continuous.ask();
 anchor.suggestFloat("x",-2,2);
 anchor.suggestCategorical("material",["air","steel","magnet"]);
+continuous.save();
 copyfile(primaryPath,clonePath,"f");
 
 expected = continuous.ask();

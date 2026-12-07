@@ -32,6 +32,14 @@ classdef JournalStorage < optuna.RDBStorage
             obj.LogStorage=log_storage;
         end
 
+        function key=transferIdentity(obj)
+            if isa(obj.LogStorage,"optuna.JournalFileStorage")
+                key="journal://"+string(java.io.File(char(obj.LogStorage.FilePath)).getCanonicalPath());
+            else
+                key=obj.LogStorage.url+"|"+obj.LogStorage.prefix;
+            end
+        end
+
         function restore_replay_result(obj,snapshot)
             arguments
                 obj

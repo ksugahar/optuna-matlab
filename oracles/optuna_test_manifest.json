@@ -2,6 +2,62 @@
   "entries": [
     {
       "classification": "upstream-python",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "validation_test/storage_transfer_upstream.py",
+      "scope": "Whole-study transfers compared with pinned upstream storage",
+      "test": "testWholeStudySQLiteMatchesUpstream"
+    },
+    {
+      "classification": "upstream-python",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "validation_test/storage_transfer_upstream.py",
+      "scope": "Whole-study transfers compared with pinned upstream storage",
+      "test": "testLoadUpstreamStudyIntoMemory"
+    },
+    {
+      "classification": "upstream-python",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "validation_test/storage_transfer_upstream.py",
+      "scope": "Whole-study transfers compared with pinned upstream storage",
+      "test": "testWholeStudyHdf5DatabaseRoundTrip"
+    },
+    {
+      "classification": "upstream-python",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "validation_test/storage_transfer_upstream.py",
+      "scope": "Whole-study transfers compared with pinned upstream storage",
+      "test": "testWholeStudyJournalMatchesUpstream"
+    },
+    {
+      "classification": "upstream-python",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "validation_test/storage_transfer_upstream.py",
+      "scope": "Whole-study transfers compared with pinned upstream storage",
+      "test": "testWholeStudyUpdatesUnfinishedTrialInPlace"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": null,
+      "scope": "MATLAB HDF5 checkpoint cadence",
+      "test": "testCheckpointCadence"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": null,
+      "scope": "MATLAB HDF5 checkpoint cadence",
+      "test": "testCheckpointOnObjectiveError"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": null,
+      "scope": "MATLAB HDF5 checkpoint cadence",
+      "test": "testAskDoesNotCheckpoint"
+    },
+    {
+      "classification": "upstream-python",
       "file": "test_optuna_core_parity.m",
       "oracle": "optuna_oracle.json",
       "scope": "shared Optuna 5.1.0 behavior",

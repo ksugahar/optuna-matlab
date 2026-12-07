@@ -158,6 +158,9 @@ for index=1:numel(entries)
     verifyTrue(testCase,ismember(string(entries(index).classification),allowed));
     if string(entries(index).classification)=="upstream-python"
         expectedOracle="optuna_oracle.json";
+        if string(entries(index).file)=="test_optuna_storage_bridge.m"
+            expectedOracle="validation_test/storage_transfer_upstream.py";
+        end
         if string(entries(index).file)=="test_optuna_native_cpu.m" && ...
                 string(entries(index).test)=="testDensityMatchesUpstream"
             expectedOracle="optuna_density_oracle.json";

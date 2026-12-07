@@ -79,6 +79,7 @@ for index = 1:numel(fixed)
 end
 
 study = buildStudy(options, searchable);
+checkpoint = onCleanup(@() study.flushAutoSave());
 distributions = arrayfun(@(p) p.distribution(), searchable, ...
     UniformOutput=false);
 names = [searchable.Name];
@@ -231,7 +232,8 @@ else
             "Storage '%s' already exists and Resume=false.", ...
             options.StoragePath);
     end
-    settings = [settings, {"StoragePath", options.StoragePath}];
+    settings = [settings, {"StoragePath", options.StoragePath, ...
+        "AutoSave", options.AutoSave, "SaveEvery", options.SaveEvery}];
 end
 if options.Pruner ~= "none"
     settings = [settings, {"Pruner", ...

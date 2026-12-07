@@ -1,36 +1,25 @@
 function copy_study(options)
-%COPY_STUDY Copy one HDF5-backed study to another storage file.
+%COPY_STUDY Copy one study between HDF5 and upstream storage backends.
 arguments
     options.from_study_name (1,1) string
-    options.from_storage (1,1) string
-    options.to_storage (1,1) string
+    options.from_storage
+    options.to_storage
     options.to_study_name (1,1) string = string(missing)
 end
-optuna.Study.requireHdf5Path(options.to_storage);
+target=optuna.internal.studyStorage(options.to_storage);
 source=optuna.load_study(study_name=options.from_study_name, ...
     storage=options.from_storage);
-targetName=options.to_study_name;
-if ismissing(targetName), targetName=source.Name; end
-if isfile(options.to_storage) || isfile(options.to_storage+".bak")
-    error("optuna:DuplicatedStudy", ...
-        "Destination storage '%s' already exists.",options.to_storage);
+name=options.to_study_name;
+if ismissing(name), name=source.Name; end
+if isa(target,"optuna.RDBStorage")
+    if ~isa(options.to_storage,"optuna.RDBStorage")
+        connection=onCleanup(@() target.dispose());
+    end
+    source.saveDatabase(target,name,false);
+    return
 end
-StudyData=optuna.Study.readStorageFile(source.StoragePath);
-StudyData.Name=targetName;
-folder=fileparts(options.to_storage);
-if strlength(folder)==0
-    folder=string(pwd);
-elseif ~isfolder(folder)
-    mkdir(folder);
+if isfile(target) || isfile(target+".bak")
+    error("optuna:DuplicatedStudy", "Destination storage '%s' already exists.",target);
 end
-temporary=string(tempname(folder))+".h5";
-cleanup=onCleanup(@()removeTemporary(temporary));
-optuna.Study.writeStorageFile(temporary,StudyData);
-optuna.Study(StoragePath=temporary,AutoSave=false);
-movefile(temporary,options.to_storage,"f");
-clear cleanup
-end
-
-function removeTemporary(path)
-if isfile(path), delete(path); end
+source.saveHdf5(target,name);
 end

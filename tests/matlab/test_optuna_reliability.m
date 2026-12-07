@@ -109,6 +109,7 @@ study = optuna.Study(Name="recoverable", ...
 trial = study.ask();
 trial.suggestFloat("x", -1, 1);
 study.tell(trial, 0.25);
+study.save();
 
 verifyTrue(testCase, isfile(storagePath));
 verifyTrue(testCase, isfile(storagePath + ".bak"));
@@ -141,6 +142,7 @@ study = optuna.Study(StoragePath=storagePath, ...
 trial = study.ask();
 study.tell(trial,0);
 study.recordConstraints(trial,zeros(1,0));
+study.save();
 reloaded = optuna.Study(StoragePath=storagePath, ...
     Sampler=optuna.NSGAIISampler(PopulationSize=2), ...
     AutoSave=false);
@@ -198,6 +200,7 @@ for index = 1:5
     persisted.tell(persistedTrial, persistedValue);
 end
 
+persisted.save();
 [reloadedSampler, ~] = makeSampler(samplerName, 17);
 reloaded = optuna.Study(Directions=directions, ...
     StoragePath=storagePath, Sampler=reloadedSampler, AutoSave=false);

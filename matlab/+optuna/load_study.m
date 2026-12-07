@@ -1,20 +1,39 @@
 function study=load_study(options)
-%LOAD_STUDY Load one HDF5-backed Optuna-compatible study.
+%LOAD_STUDY Load an HDF5 or upstream database study.
 arguments
     options.study_name (1,1) string = ""
-    options.storage (1,1) string
+    options.storage
     options.sampler = []
     options.pruner = []
 end
-if ~isfile(options.storage) && ~isfile(options.storage+".bak")
-    error("optuna:StudyNotFound", ...
-        "Study storage '%s' does not exist.",options.storage);
+storage=optuna.internal.studyStorage(options.storage);
+name=options.study_name;
+if isa(storage,"optuna.RDBStorage")
+    if ~isa(options.storage,"optuna.RDBStorage")
+        connection=onCleanup(@() storage.dispose());
+    end
+    if strlength(name)==0
+        studies=storage.get_all_studies();
+        if numel(studies)~=1
+            error("optuna:StudyNotFound", "Specify a study name for this storage.");
+        end
+        name=studies(1).study_name;
+    end
+    id=storage.get_study_id_from_name(name);
+    study=optuna.Study(Name=name, Directions=storage.get_study_directions(id), ...
+        Sampler=options.sampler, Pruner=options.pruner, AutoSave=false);
+    [trials,originalNames]=storage.get_all_trials(id);
+    [userAttrs,systemAttrs,metricNames]=storage.transferStudyAttributes(id);
+    study.restoreDatabase(trials,originalNames,userAttrs,systemAttrs,metricNames);
+    return
 end
-study=optuna.Study(Name=options.study_name, ...
-    StoragePath=options.storage,Sampler=options.sampler, ...
+if ~isfile(storage) && ~isfile(storage+".bak")
+    error("optuna:StudyNotFound", "Study storage '%s' does not exist.",storage);
+end
+study=optuna.Study(Name=name, StoragePath=storage,Sampler=options.sampler, ...
     Pruner=options.pruner);
-if strlength(options.study_name)>0 && study.Name~=options.study_name
+if strlength(name)>0 && study.Name~=name
     error("optuna:StudyNotFound", ...
-        "Storage contains study '%s', not '%s'.",study.Name,options.study_name);
+        "Storage contains study '%s', not '%s'.",study.Name,name);
 end
 end

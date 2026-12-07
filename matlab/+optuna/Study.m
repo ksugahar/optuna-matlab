@@ -8,6 +8,7 @@ classdef Study < handle
         Sampler
         Pruner
         AutoSave (1,1) logical = true
+        SaveEvery (1,1) double {mustBeInteger,mustBePositive} = 10
         UserAttrTable table
         SystemAttrTable table
         ConstraintTable table
@@ -30,6 +31,8 @@ classdef Study < handle
     end
 
     properties (Access=private)
+        DatabaseTargets string = strings(1,0)
+        FinishedSinceSave (1,1) double = 0
         NextTrialNumber (1,1) double = 0
         StopRequested (1,1) logical = false
         InOptimize (1,1) logical = false
@@ -116,6 +119,7 @@ classdef Study < handle
                 options.Sampler = []
                 options.Pruner = []
                 options.AutoSave (1,1) logical = true
+                options.SaveEvery (1,1) double {mustBeInteger,mustBePositive} = 10
                 options.ProgressFcn = []
             end
             obj.Name = options.Name;
@@ -131,6 +135,7 @@ classdef Study < handle
             obj.StoragePath = options.StoragePath;
             optuna.Study.requireHdf5Path(obj.StoragePath);
             obj.AutoSave = options.AutoSave;
+            obj.SaveEvery = options.SaveEvery;
             if ~isempty(options.ProgressFcn) && ~isa(options.ProgressFcn, "function_handle")
                 error("optuna:ProgressFcn", ...
                     "ProgressFcn must be a function handle.");
@@ -212,9 +217,7 @@ classdef Study < handle
             if ~isempty(waiting) || ~isempty(fieldnames(fixedDistributions))
                 obj.updateTrialSnapshot(trial);
             end
-            if obj.AutoSave && strlength(obj.StoragePath)>0
-                obj.save();
-            end
+
             if ~isempty(obj.ProgressFcn)
                 obj.reportProgress("TRIAL_STARTED", trial);
             end
@@ -312,7 +315,6 @@ classdef Study < handle
                 obj.UserAttrTable(end+1,:)={number,attrNames(index), ...
                     string(jsonencode(options.UserAttrs.(attrNames(index))))};
             end
-            obj.persist();
         end
 
         function enqueue_trial(obj,params,options)
@@ -458,7 +460,6 @@ classdef Study < handle
             end
             key = matlab.lang.makeValidName(name);
             obj.UserAttrs.(key) = value;
-            obj.persist();
         end
 
         function set_user_attr(obj, name, value)
@@ -476,7 +477,6 @@ classdef Study < handle
                 value
             end
             obj.SystemAttrs.(matlab.lang.makeValidName(name))=value;
-            obj.persist();
         end
 
         function value = internalAttributes(obj)
@@ -491,7 +491,6 @@ classdef Study < handle
                     "Metric names must be unique, nonempty, and match Directions.");
             end
             obj.MetricNames=names;
-            obj.persist();
         end
 
         function set_metric_names(obj,names)
@@ -749,8 +748,26 @@ classdef Study < handle
                 timeoutSeconds, Message=options.Message);
         end
 
-        function save(obj)
-            if strlength(obj.StoragePath) == 0
+        function save(obj,options)
+            arguments
+                obj
+                options.Storage = []
+            end
+            if ~isempty(options.Storage)
+                if ~isscalar(options.Storage) || ~ismember(string(class(options.Storage)), ...
+                        ["optuna.RDBStorage","optuna.JournalStorage"])
+                    error("optuna:Storage", "Storage must be an RDBStorage or JournalStorage object.");
+                end
+                obj.saveDatabase(options.Storage,obj.Name,true);
+                return
+            end
+            obj.saveHdf5(obj.StoragePath,obj.Name);
+        end
+    end
+
+    methods (Hidden)
+        function saveHdf5(obj,path,name)
+            if strlength(path) == 0
                 error("optuna:Storage", "StoragePath is empty.");
             end
             % Version 6 flattens per-trial snapshots, avoiding thousands of
@@ -772,7 +789,7 @@ classdef Study < handle
             StudyData = struct( ...
                 "Schema", obj.StorageSchema, ...
                 "Version", obj.StorageVersion, ...
-                "Name", obj.Name, ...
+                "Name", name, ...
                 "Directions", obj.Directions, ...
                 "NextTrialNumber", obj.NextTrialNumber, ...
                 "TrialTable", storedTrials, ...
@@ -789,18 +806,74 @@ classdef Study < handle
                 "ObjectiveTable", obj.ObjectiveTable, ...
                 "SamplerStateTable", obj.SamplerStateTable, ...
                 "QueueParamTable",obj.QueueParamTable);
-            folder = fileparts(obj.StoragePath);
+            folder = fileparts(path);
             if strlength(folder) > 0 && ~isfolder(folder)
                 mkdir(folder);
             end
-            [targetPath, folder] = obj.resolvedStoragePath();
+            targetPath = path;
+            if strlength(folder) == 0
+                folder = string(pwd);
+                targetPath = fullfile(folder,path);
+            end
             temporaryPath = string(tempname(folder)) + ".h5";
             cleanup = onCleanup(@() obj.removeTemporaryFile(temporaryPath));
             optuna.Study.writeStorageFile(temporaryPath, StudyData);
             obj.readStudyData(temporaryPath);
             obj.replaceStorageFile(temporaryPath, targetPath, ...
                 targetPath + ".bak");
+            if path == obj.StoragePath
+                obj.FinishedSinceSave = 0;
+            end
             clear cleanup
+        end
+
+        function saveDatabase(obj,storage,name,append)
+            key=storage.transferIdentity() + "|" + name;
+            create=~append || ~ismember(key,obj.DatabaseTargets);
+            snapshot=optuna.export_study(obj);
+            for index=1:numel(snapshot.trials)
+                trial=snapshot.trials{index};
+                queued=obj.QueueParamTable(obj.QueueParamTable.TrialNumber==trial.number,:);
+                if ~isempty(queued)
+                    trial.queued=queued;
+                    snapshot.trials{index}=trial;
+                end
+            end
+            storage.writeStudySnapshot(name,obj.Directions,obj.UserAttrs, ...
+                obj.SystemAttrs,obj.MetricNames,obj.get_trials(),snapshot.trials, ...
+                create,@rememberTarget);
+
+            function rememberTarget()
+                if append
+                    obj.DatabaseTargets(end+1)=key;
+                end
+            end
+        end
+
+        function restoreDatabase(obj,trials,originalNames,userAttrs,systemAttrs,metricNames)
+            obj.UserAttrs=userAttrs;
+            obj.SystemAttrs=systemAttrs;
+            if ~isempty(metricNames)
+                obj.setMetricNames(metricNames);
+            end
+            for index=1:numel(trials)
+                if trials(index).Number~=index-1
+                    error("optuna:StorageTrial", "Upstream trial numbers must be consecutive.");
+                end
+                names=originalNames{index};
+                obj.addTrial(trials(index),OriginalNames=names.Params, ...
+                    OriginalUserAttrNames=names.User,OriginalSystemAttrNames=names.System);
+                fixed=trials(index).SystemAttrs;
+                if trials(index).State=="WAITING" && isfield(fixed,"fixed_params")
+                    for key=reshape(string(fieldnames(fixed.fixed_params)),1,[])
+                        obj.QueueParamTable(end+1,:)={index-1,key,{fixed.fixed_params.(key)}};
+                    end
+                end
+            end
+        end
+
+        function flushAutoSave(obj)
+            obj.persist();
         end
     end
 
@@ -1691,13 +1764,15 @@ classdef Study < handle
                 duration=seconds(endTime-startTime);
             end
             scalarValue=NaN;
-            if frozen.State=="COMPLETE", scalarValue=frozen.Values(1); end
+            if ismember(frozen.State,["COMPLETE","PRUNED"])
+                scalarValue=frozen.Values(1);
+            end
             startSerial=datenum(startTime); %#ok<DATNM>
             endSerial=datenum(endTime); %#ok<DATNM>
             obj.appendTrialRecord(number,frozen.State,scalarValue, ...
                 startSerial,endSerial,duration,frozen.Params, ...
                 frozen.IntermediateValues,frozen.ErrorMessage);
-            if frozen.State=="COMPLETE"
+            if frozen.State=="COMPLETE" || numel(frozen.Values)>1
                 count=numel(frozen.Values);
                 newRows=numel(obj.ObjectiveTrialNumberData)+(1:count);
                 obj.ObjectiveTrialNumberData(newRows,1)=number;
@@ -1756,7 +1831,6 @@ classdef Study < handle
                 end
                 obj.IntermediateTableDirty=true;
             end
-            obj.persist();
         end
 
         function add_trial(obj,frozen)
@@ -1864,9 +1938,7 @@ classdef Study < handle
             obj.TrialParamsData{trialRow}=trial.Params;
             obj.TrialIntermediateData{trialRow}=trial.IntermediateValues;
             obj.TrialTableDirty=true;
-            if obj.AutoSave && strlength(obj.StoragePath)>0
-                obj.save();
-            end
+
         end
 
         function recordIntermediate(obj, trial, value, step)
@@ -1888,7 +1960,6 @@ classdef Study < handle
             obj.IntermediateIndex.append(trial.Number,row);
             obj.IntermediateTableDirty=true;
             obj.updateTrialSnapshot(trial);
-            obj.persist();
         end
 
         function recordUserAttribute(obj, trial, name, value)
@@ -1901,7 +1972,6 @@ classdef Study < handle
             end
             obj.UserAttrTable(end+1,:) = {trial.Number, name, string(jsonencode(value))};
             obj.UserAttrIndex.append(trial.Number,height(obj.UserAttrTable));
-            obj.persist();
         end
 
         function recordSystemAttribute(obj,trial,name,value)
@@ -1916,7 +1986,6 @@ classdef Study < handle
                 string(jsonencode(value))};
             obj.SystemAttrIndex.append( ...
                 trial.Number,height(obj.SystemAttrTable));
-            obj.persist();
         end
 
         function recordConstraints(obj, trial, values)
@@ -1953,7 +2022,6 @@ classdef Study < handle
                 end
             end
             trial.setConstraints(values);
-            obj.persist();
         end
 
         function recordConstraint(obj,trial,name,value)
@@ -1975,7 +2043,6 @@ classdef Study < handle
             obj.ConstraintCountTable.Count( ...
                 obj.ConstraintCountTable.TrialNumber==trial.Number)=index;
             obj.ConstraintIndex.append(trial.Number,height(obj.ConstraintTable));
-            obj.persist();
         end
 
         function values = constraintsForTrial(obj, trialNumber)
@@ -2083,19 +2150,19 @@ classdef Study < handle
             obj.TrialParamsData{rows}=trial.Params;
             obj.TrialIntermediateData{rows}=trial.IntermediateValues;
             obj.TrialTableDirty=true;
+            obj.FinishedSinceSave = obj.FinishedSinceSave + 1;
             if obj.SamplerHasAfterTrial
                 try
                     obj.Sampler.afterTrial(obj, trial);
                 catch exception
                     % Optuna commits the requested trial state in a finally
                     % block even when sampler post-processing raises.
-                    obj.persist();
+                    obj.checkpointFinishedTrials();
                     rethrow(exception)
                 end
             end
-            if obj.AutoSave && strlength(obj.StoragePath)>0
-                obj.save();
-            end
+
+            obj.checkpointFinishedTrials();
             if ~isempty(obj.ProgressFcn)
                 obj.reportProgress("TRIAL_FINISHED", trial);
             end
@@ -2106,6 +2173,12 @@ classdef Study < handle
             obj.TrialParamsData{rows}=trial.Params;
             obj.TrialIntermediateData{rows}=trial.IntermediateValues;
             obj.TrialTableDirty=true;
+        end
+
+        function checkpointFinishedTrials(obj)
+            if obj.FinishedSinceSave >= obj.SaveEvery
+                obj.flushAutoSave();
+            end
         end
 
         function persist(obj)
@@ -2334,6 +2407,7 @@ classdef Study < handle
         function finishOptimize(obj)
             obj.InOptimize=false;
             obj.StopRequested=false;
+            obj.flushAutoSave();
         end
 
         function attrs=attributesForTrial(~,source,trialNumber,index)

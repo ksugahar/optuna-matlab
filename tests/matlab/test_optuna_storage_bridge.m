@@ -4,7 +4,7 @@ end
 
 function testMatlabHandoffPreservesNamesAttributesAndConstraints(testCase)
 root=fileparts(fileparts(fileparts(mfilename("fullpath"))));
-addpath(fullfile(root,'matlab'));
+ensureSource(root);
 study=optuna.Study(Name="bridge-demo", ...
     Sampler=optuna.RandomSampler(31),AutoSave=false);
 study.set_metric_names("loss");
@@ -40,5 +40,180 @@ end
 function deleteIfPresent(path)
 if isfile(path)
     delete(path);
+end
+end
+
+function testWholeStudySQLiteMatchesUpstream(testCase)
+[study,location] = databaseFixture(testCase);
+storage = optuna.RDBStorage(location);
+cleanup=onCleanup(@() storage.dispose());
+study.save(Storage=storage);
+compareUpstream(testCase,study,readUpstream("sqlite",location,study.Name,"read"));
+study.tell(study.ask(),[4,5]);
+study.save(Storage=storage);
+study.save(Storage=storage);
+compareUpstream(testCase,study,readUpstream("sqlite",location,study.Name,"read"));
+end
+
+function testLoadUpstreamStudyIntoMemory(testCase)
+[~,location] = databaseFixture(testCase);
+name = "python-study";
+expected = readUpstream("sqlite",location,name,"write");
+study = optuna.load_study(study_name=name,storage=location);
+verifyEqual(testCase,study.StoragePath,"");
+verifyFalse(testCase,study.AutoSave);
+compareUpstream(testCase,study,expected);
+verifyEqual(testCase,study.ask().Number,1);
+end
+
+function testWholeStudyHdf5DatabaseRoundTrip(testCase)
+[study,location,folder] = databaseFixture(testCase);
+source=fullfile(folder,"source.h5");
+target=fullfile(folder,"target.h5");
+study.saveHdf5(source,study.Name);
+optuna.copy_study(from_study_name=study.Name,from_storage=source,to_storage=location);
+expected = readUpstream("sqlite",location,study.Name,"read");
+compareUpstream(testCase,study,expected);
+optuna.copy_study(from_study_name=study.Name,from_storage=location,to_storage=target);
+restored=optuna.load_study(storage=target);
+compareUpstream(testCase,restored,expected);
+verifyEqual(testCase,restored.ParamTable,study.ParamTable);
+verifyEqual(testCase,restored.ObjectiveTable,study.ObjectiveTable);
+verifyEqual(testCase,restored.IntermediateTable,study.IntermediateTable);
+verifyEqual(testCase,restored.SystemAttrTable,study.SystemAttrTable);
+verifyEqual(testCase,restored.TrialTable.ErrorMessage,study.TrialTable.ErrorMessage);
+end
+
+function testWholeStudyJournalMatchesUpstream(testCase)
+[study,~,folder] = databaseFixture(testCase);
+path=fullfile(folder,"study.log");
+storage=optuna.JournalStorage(optuna.JournalFileStorage(path));
+study.save(Storage=storage);
+expected=readUpstream("journal",path,study.Name,"read");
+compareUpstream(testCase,study,expected);
+loaded=optuna.load_study(study_name=study.Name,storage=storage);
+compareUpstream(testCase,loaded,expected);
+end
+
+function testWholeStudyUpdatesUnfinishedTrialInPlace(testCase)
+[~,location] = databaseFixture(testCase);
+study=optuna.Study(Name="out-of-order",Sampler=optuna.RandomSampler(2));
+first=study.ask();
+second=study.ask();
+study.tell(second,7);
+storage=optuna.RDBStorage(location);
+cleanup=onCleanup(@() storage.dispose());
+study.save(Storage=storage);
+partial=readUpstream("sqlite",location,study.Name,"read");
+verifyEqual(testCase,string({partial.trials.state}),["RUNNING","COMPLETE"]);
+first.suggest_float("x",-2,2);
+first.report(2,0);
+first.set_user_attr("updated",true);
+study.tell(first,3);
+study.save(Storage=storage);
+study.save(Storage=storage);
+compareUpstream(testCase,study,readUpstream("sqlite",location,study.Name,"read"));
+end
+
+function [study,location,folder] = databaseFixture(testCase)
+root=fileparts(fileparts(fileparts(mfilename("fullpath"))));
+ensureSource(root);
+if pyenv().Status == "NotLoaded"
+    executable=string(getenv("OPTUNA_CI_PYTHON"));
+    if strlength(executable)>0
+        pyenv(Version=executable,ExecutionMode="InProcess");
+    end
+end
+upstream=py.importlib.import_module("optuna");
+verifyEqual(testCase,string(py.builtins.getattr(upstream,"__version__")),optuna.version());
+folder=string(testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder);
+location="sqlite:///"+replace(fullfile(folder,"study.db"),"\","/");
+study=optuna.Study(Name="matlab-study",Directions=["minimize","maximize"], ...
+    Sampler=optuna.RandomSampler(3),AutoSave=false);
+study.set_metric_names(["loss","quality"]);
+study.set_user_attr("origin","matlab");
+study.setInternalAttribute("source_id",7);
+trial=study.ask();
+trial.suggest_float("float",-2,2);
+trial.suggest_float("log",0.01,4,Log=true);
+trial.suggest_float("step",0,4,Step=0.5);
+trial.suggest_int("size",1,5,Step=2);
+trial.suggest_categorical("kind",["air","steel"]);
+trial.set_user_attr("worker",2);
+trial.setInternalAttribute("worker_id",4);
+study.recordConstraints(trial,[-0.5,0]);
+study.tell(trial,[1,2]);
+stamp=datetime("now",TimeZone="local");
+intermediate=table(0,1.5,stamp,VariableNames=["Step","Value","Timestamp"]);
+study.add_trial(optuna.FrozenTrial(State="PRUNED",Values=1.5, ...
+    IntermediateValues=intermediate));
+study.fail(study.ask(),"fixture failure");
+end
+
+function ensureSource(root)
+if ~strcmpi(which("optuna.Study"),fullfile(root,"matlab","+optuna","Study.m"))
+    addpath(fullfile(root,"matlab"));
+end
+end
+
+function data=readUpstream(backend,location,name,action)
+root=fileparts(fileparts(fileparts(mfilename("fullpath"))));
+result=pyrunfile(fullfile(root,"validation_test","storage_transfer_upstream.py"), ...
+    "result",backend=char(backend),location=char(location), ...
+    name=char(name),action=char(action));
+data=jsondecode(char(result));
+end
+
+function compareUpstream(testCase,study,expected)
+verifyEqual(testCase,study.Name,string(expected.name));
+verifyEqual(testCase,study.Directions,reshape(string(expected.directions),1,[]));
+compareJson(testCase,study.UserAttrs,expected.user_attrs);
+verifyEqual(testCase,study.MetricNames,reshape(string(expected.metric_names),1,[]));
+compareJson(testCase,study.SystemAttrs,expected.system_attrs);
+trials=study.get_trials();
+verifyNumElements(testCase,trials,numel(expected.trials));
+for index=1:numel(trials)
+    actual=trials(index);
+    target=expected.trials(index);
+    verifyEqual(testCase,actual.Number,target.number);
+    verifyEqual(testCase,actual.State,string(target.state));
+    if isempty(target.values)
+        verifyTrue(testCase,all(isnan(actual.Values)));
+    else
+        verifyEqual(testCase,actual.Values,reshape(target.values,1,[]));
+    end
+    compareJson(testCase,actual.Params,target.params);
+    for key=reshape(string(fieldnames(target.distributions)),1,[])
+        actualDist=jsondecode(char(optuna.distribution_to_json(actual.Distributions.(key))));
+        compareJson(testCase,actualDist,target.distributions.(key));
+    end
+    verifyEqual(testCase,height(actual.IntermediateValues),size(target.intermediate,1));
+    if ~isempty(target.intermediate)
+        verifyEqual(testCase,[actual.IntermediateValues.Step,actual.IntermediateValues.Value], ...
+            target.intermediate);
+    end
+    compareJson(testCase,actual.UserAttrs,target.user_attrs);
+    system=actual.SystemAttrs;
+    if actual.ConstraintPresent
+        system.constraints=actual.Constraints;
+    end
+    compareJson(testCase,system,target.system_attrs);
+    compareTimestamp(testCase,actual.DatetimeStart,target.start);
+    compareTimestamp(testCase,actual.DatetimeComplete,target.complete);
+end
+end
+
+function compareJson(testCase,actual,expected)
+verifyEqual(testCase,jsondecode(jsonencode(actual)),expected);
+end
+
+function compareTimestamp(testCase,actual,expected)
+if isempty(expected)
+    verifyTrue(testCase,isnat(actual));
+else
+    parsed=datetime(string(expected),"InputFormat","yyyy-MM-dd'T'HH:mm:ss.SSSSSS");
+    parsed.TimeZone=actual.TimeZone;
+    % Study stores MATLAB serial dates, whose granularity is about 10 us.
+    verifyEqual(testCase,seconds(actual-parsed),0,AbsTol=1e-5);
 end
 end

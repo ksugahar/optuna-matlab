@@ -41,6 +41,8 @@ classdef OptimizeOptions
             "successivehalving", "threshold"])} = "none"
         Seed = []
         StoragePath (1,1) string = ""
+        AutoSave (1,1) logical = true
+        SaveEvery (1,1) double {mustBeInteger,mustBePositive} = 10
         StudyName (1,1) string = ""
         Resume (1,1) logical = true
         Directions string = "minimize"
@@ -65,6 +67,8 @@ classdef OptimizeOptions
                 options.Pruner (1,1) string = "none"
                 options.Seed = []
                 options.StoragePath (1,1) string = ""
+                options.AutoSave (1,1) logical = true
+                options.SaveEvery (1,1) double {mustBeInteger,mustBePositive} = 10
                 options.StudyName (1,1) string = ""
                 options.Resume (1,1) logical = true
                 options.Directions string = "minimize"

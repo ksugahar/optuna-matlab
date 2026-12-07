@@ -9,6 +9,7 @@ arguments
     options.storage (1,1) string = ""
     options.StoragePath (1,1) string = ""
     options.AutoSave (1,1) logical = true
+    options.SaveEvery (1,1) double {mustBeInteger,mustBePositive} = 10
     options.ProgressFcn = []
     options.load_if_exists (1,1) logical = false
 end
@@ -38,6 +39,6 @@ if strlength(storage)>0 && (isfile(storage) || isfile(storage+".bak"))
 end
 study = optuna.Study( ...
     Name=options.study_name, Directions=directions, Sampler=options.sampler, ...
-    Pruner=options.pruner, StoragePath=storage, AutoSave=options.AutoSave, ...
+    Pruner=options.pruner, StoragePath=storage, AutoSave=options.AutoSave, SaveEvery=options.SaveEvery, ...
     ProgressFcn=options.ProgressFcn);
 end

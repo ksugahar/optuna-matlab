@@ -33,7 +33,8 @@ classdef OptimizationSession < handle
         OptionFields = ["MaxTrials","MaxTime","FunctionTolerance", ...
             "MaxStallTrials","Display","UseParallel","ParallelMode", ...
             "BatchSize","Sampler","Pruner","Seed","StoragePath", ...
-            "StudyName","Resume","Directions","CatchObjectiveErrors"]
+            "StudyName","Resume","Directions","CatchObjectiveErrors", ...
+            "AutoSave","SaveEvery"]
         ParameterFields = ["Name","Value","Minimum","Maximum","Free", ...
             "Type","Transform","Step","Choices"]
         CallbackFields = ["Slot","Position","Description","HandleType"]
@@ -214,7 +215,7 @@ classdef OptimizationSession < handle
             elseif obj.elapsedSeconds() >= obj.Options.MaxTime
                 obj.finish("max-time");
             else
-                obj.touch();
+                obj.UpdatedAt = datetime("now");
             end
             if ~isempty(failure) && ~obj.Options.CatchObjectiveErrors
                 rethrow(failure)
@@ -230,6 +231,7 @@ classdef OptimizationSession < handle
                 error("optuna:SessionRunCount", ...
                     "count must be a positive integer or Inf.");
             end
+            checkpoint = onCleanup(@() obj.flushAutoSave());
             if obj.State == "configured"
                 obj.start();
             end
@@ -241,6 +243,12 @@ classdef OptimizationSession < handle
                     index = index + 1;
                     trials(index) = frozen;
                 end
+            end
+        end
+
+        function flushAutoSave(obj)
+            if obj.Options.AutoSave && strlength(obj.Options.StoragePath) > 0
+                obj.save();
             end
         end
 
@@ -446,8 +454,13 @@ classdef OptimizationSession < handle
             end
             OptimizationSession.requireFields(raw, ...
                 OptimizationSession.SessionFields, path, "SessionData");
-            OptimizationSession.requireFields(raw.Options, ...
-                OptimizationSession.OptionFields, path, "Options");
+            fields = OptimizationSession.OptionFields;
+            if isstruct(raw.Options) && ...
+                    isequal(string(fieldnames(raw.Options)).', fields(1:end-2))
+                raw.Options.AutoSave = true;
+                raw.Options.SaveEvery = 10;
+            end
+            OptimizationSession.requireFields(raw.Options, fields, path, "Options");
             OptimizationSession.requireFields(raw.Parameters, ...
                 OptimizationSession.ParameterFields, path, "Parameters");
             OptimizationSession.requireFields(raw.UnresolvedCallbacks, ...
@@ -683,7 +696,8 @@ classdef OptimizationSession < handle
             end
             if strlength(obj.Options.StoragePath) > 0
                 settings = [settings, ...
-                    {"StoragePath", obj.Options.StoragePath}];
+                    {"StoragePath", obj.Options.StoragePath, ...
+                    "AutoSave", obj.Options.AutoSave, "SaveEvery", obj.Options.SaveEvery}];
             else
                 settings = [settings, {"AutoSave", false}];
             end
@@ -865,10 +879,7 @@ classdef OptimizationSession < handle
         end
 
         function persist(obj)
-            if strlength(obj.Options.StoragePath) == 0
-                return
-            end
-            obj.save();
+            obj.flushAutoSave();
         end
 
         function path = sessionPath(obj)

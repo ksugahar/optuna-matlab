@@ -117,7 +117,7 @@ classdef RDBStorage < optuna.BaseStorage
             end
         end
 
-        function trials=get_all_trials(obj,study_id,deepcopy,states)
+        function [trials,originalNames]=get_all_trials(obj,study_id,deepcopy,states)
             if nargin<3, deepcopy=true; end
             if nargin<4 || isempty(states)
                 source=obj.PythonStorage.get_all_trials( ...
@@ -127,7 +127,7 @@ classdef RDBStorage < optuna.BaseStorage
                     pyargs("deepcopy",logical(deepcopy), ...
                     "states",obj.pythonTrialStates(states)));
             end
-            trials=obj.frozenTrials(source);
+            [trials,originalNames]=obj.frozenTrials(source);
         end
 
         function trial=get_best_trial(obj,study_id)
@@ -329,6 +329,85 @@ classdef RDBStorage < optuna.BaseStorage
             storage=obj.PythonStorage;
         end
 
+        function [userAttrs,systemAttrs,metricNames]=transferStudyAttributes(obj,id)
+            raw=obj.PythonStorage.get_study_system_attrs(int64(id));
+            metricNames=string.empty;
+            metricKey='study:metric_names';
+            if logical(py.operator.contains(raw,metricKey))
+                metricNames=string(obj.fromPythonJson(raw{metricKey}));
+                raw=py.dict(raw);
+                raw.pop(metricKey);
+            end
+            systemAttrs=obj.transferStudyAttributeDict(raw);
+            userAttrs=obj.transferStudyAttributeDict(obj.PythonStorage.get_study_user_attrs(int64(id)));
+        end
+
+        function key=transferIdentity(obj)
+            key=obj.url;
+            if startsWith(key,"sqlite:///")
+                path=extractAfter(key,"sqlite:///");
+                if path==":memory:"
+                    key=key+"|"+string(py.builtins.id(obj.PythonStorage));
+                elseif ~contains(path,"?")
+                    key="sqlite:///"+string(java.io.File(char(path)).getCanonicalPath());
+                end
+            end
+        end
+
+        function writeStudySnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,trials,records,create,created)
+            templates=cell(1,numel(trials));
+            for index=1:numel(trials)
+                if trials(index).Number~=index-1
+                    error("optuna:StorageTrial", "Trial numbers must be consecutive.");
+                end
+                templates{index}=obj.pythonTrial(trials(index),records{index});
+            end
+            if create
+                id=obj.create_new_study(directions,name);
+                created();
+                existing=optuna.FrozenTrial.empty(0,1);
+            else
+                id=obj.get_study_id_from_name(name);
+                existing=obj.get_all_trials(id);
+                if ~isequal(optuna.StudyDirection.toStorage(obj.get_study_directions(id)),directions) || ...
+                        numel(existing)>numel(trials)
+                    error("optuna:StorageConflict", "Destination study history differs.");
+                end
+                for index=1:numel(existing)
+                    old=existing(index);
+                    next=trials(index);
+                    final=ismember(old.State,["COMPLETE","PRUNED","FAIL"]);
+                    if old.Number~=next.Number || ...
+                            (final && (old.State~=next.State || ~isequaln(old.Values,next.Values))) || ...
+                            (old.State=="RUNNING" && next.State=="WAITING")
+                        error("optuna:StorageConflict", ...
+                            "Destination trial %d differs from the source.",next.Number);
+                    end
+                end
+            end
+            for key=reshape(string(fieldnames(userAttrs)),1,[])
+                obj.set_study_user_attr(id,key,userAttrs.(key));
+            end
+            for key=reshape(string(fieldnames(systemAttrs)),1,[])
+                obj.set_study_system_attr(id,key,systemAttrs.(key));
+            end
+            if ~isempty(metricNames)
+                obj.set_study_system_attr(id,"study:metric_names",cellstr(metricNames));
+            end
+            for index=1:numel(trials)
+                template=templates{index};
+                if index>numel(existing)
+                    trialId=obj.PythonStorage.create_new_trial(int64(id),template);
+                    if double(obj.PythonStorage.get_trial(trialId).number)~=trials(index).Number
+                        error("optuna:StorageConflict", "Destination was changed during transfer.");
+                    end
+                elseif ismember(existing(index).State,["WAITING","RUNNING"])
+                    trialId=obj.get_trial_id_from_study_id_trial_number(id,trials(index).Number);
+                    obj.updateTransferredTrial(trialId,template,existing(index).State);
+                end
+            end
+        end
+
         function dispose(obj)
             %DISPOSE Release SQLAlchemy connections owned by this adapter.
             if ismethod(obj.PythonStorage,"remove_session")
@@ -343,6 +422,74 @@ classdef RDBStorage < optuna.BaseStorage
     end
 
     methods (Access=private)
+        function updateTransferredTrial(obj,id,trial,previousState)
+            keys=cell(py.list(trial.params.keys()));
+            for index=1:numel(keys)
+                key=keys{index};
+                dist=trial.distributions{key};
+                obj.PythonStorage.set_trial_param(int64(id),key, ...
+                    dist.to_internal_repr(trial.params{key}),dist);
+            end
+            steps=cell(py.list(trial.intermediate_values.keys()));
+            for index=1:numel(steps)
+                step=steps{index};
+                obj.PythonStorage.set_trial_intermediate_value(int64(id),step, ...
+                    trial.intermediate_values{step});
+            end
+            keys=cell(py.list(trial.user_attrs.keys()));
+            for index=1:numel(keys)
+                key=keys{index};
+                obj.PythonStorage.set_trial_user_attr(int64(id),key,trial.user_attrs{key});
+            end
+            keys=cell(py.list(trial.system_attrs.keys()));
+            for index=1:numel(keys)
+                key=keys{index};
+                obj.PythonStorage.set_trial_system_attr(int64(id),key,trial.system_attrs{key});
+            end
+            if obj.pythonEnumName(trial.state)~=previousState
+                obj.setTransferredState(int64(id),trial);
+            end
+        end
+
+        function setTransferredState(obj,id,trial)
+            % Retain the snapshot timestamps in the backend's state operation.
+            code = [
+                "from optuna.storages import JournalStorage"
+                "from optuna.storages._rdb import models"
+                "from optuna.storages._rdb.storage import _create_scoped_session"
+                "from optuna.storages.journal._storage import JournalOperation"
+                "from optuna.trial import TrialState"
+                "from datetime import timezone"
+                "state = trial.state"
+                "if isinstance(storage, JournalStorage):"
+                "    log = dict(trial_id=trial_id, state=state, values=trial.values)"
+                "    if state == TrialState.RUNNING:"
+                "        log['datetime_start'] = trial.datetime_start.astimezone(timezone.utc).isoformat()"
+                "    else:"
+                "        log['datetime_complete'] = trial.datetime_complete.astimezone(timezone.utc).isoformat()"
+                "    with storage._thread_lock:"
+                "        storage._sync_with_backend()"
+                "        old = storage._replay_result.get_trial(trial_id)"
+                "        storage.check_trial_is_updatable(trial_id, old.state)"
+                "        if old.state == TrialState.WAITING and state.is_finished() and trial.datetime_start:"
+                "            storage._write_log(JournalOperation.SET_TRIAL_STATE_VALUES, dict("
+                "                trial_id=trial_id, state=TrialState.RUNNING, values=None,"
+                "                datetime_start=trial.datetime_start.astimezone(timezone.utc).isoformat()))"
+                "        storage._write_log(JournalOperation.SET_TRIAL_STATE_VALUES, log)"
+                "        storage._sync_with_backend()"
+                "else:"
+                "    with _create_scoped_session(storage.scoped_session) as session:"
+                "        row = models.TrialModel.find_or_raise_by_id(trial_id, session, for_update=True)"
+                "        storage.check_trial_is_updatable(trial_id, row.state)"
+                "        for index, value in enumerate(trial.values or []):"
+                "            storage._set_trial_value_without_commit(session, row, index, value)"
+                "        row.state = state"
+                "        row.datetime_start = trial.datetime_start"
+                "        row.datetime_complete = trial.datetime_complete"
+            ];
+            pyrun(join(code,newline),storage=obj.PythonStorage,trial_id=id,trial=trial);
+        end
+
         function ensureTrialUpdatable(obj,trial_id)
             trial=obj.get_trial(trial_id);
             obj.check_trial_is_updatable(trial_id,trial.State);
@@ -377,7 +524,7 @@ classdef RDBStorage < optuna.BaseStorage
             values=py.list(entries);
         end
 
-        function trial=pythonTrial(obj,source)
+        function trial=pythonTrial(obj,source,record)
             if ~isa(source,"optuna.FrozenTrial") || ~isscalar(source)
                 error("optuna:StorageTrial", ...
                     "template_trial must be one FrozenTrial.");
@@ -393,86 +540,153 @@ classdef RDBStorage < optuna.BaseStorage
             end
             userAttrs=obj.toPythonValue(source.UserAttrs);
             systemAttrs=obj.toPythonValue(source.SystemAttrs);
-            constraints=py.dict;
-            for index=1:numel(source.ConstraintNames)
-                constraints{char(source.ConstraintNames(index))}= ...
-                    double(source.Constraints(index));
+            if nargin>2
+                params=py.dict;
+                distributions=py.dict;
+                for item=record.params
+                    key=char(item{1}.name);
+                    params{key}=obj.toPythonValue(item{1}.value);
+                    distributions{key}=obj.DistributionsModule.json_to_distribution(item{1}.distribution);
+                end
+                userAttrs=obj.recordAttributes(record.user_attrs);
+                systemAttrs=obj.recordAttributes(record.system_attrs);
+                if isfield(record,"queued")
+                    fixed=py.dict;
+                    for index=1:height(record.queued)
+                        key=char(record.queued.Name(index));
+                        fixed{key}=obj.toPythonValue(record.queued.Value{index});
+                    end
+                    systemAttrs{"fixed_params"}=fixed;
+                end
+            end
+            if source.ConstraintPresent
+                key='constraints';
+                if logical(py.operator.contains(systemAttrs,key)) && ...
+                        ~isequaln(reshape(obj.fromPythonJson(systemAttrs{key}),1,[]),source.Constraints)
+                    error("optuna:Storage", "Conflicting constraints on trial %d.",source.Number);
+                end
+                systemAttrs{key}=py.list(num2cell(source.Constraints));
+            end
+            if nargin>2
+                metadata=struct();
+                if source.ConstraintPresent && ...
+                        ~any(cellfun(@(item)strcmp(item.name,"constraints"),record.system_attrs))
+                    metadata.generated_constraints=true;
+                end
+                timestamps=source.IntermediateValues;
+                if ~isempty(timestamps) && any(~isnat(timestamps.Timestamp))
+                    metadata.intermediate_timestamps=num2cell(datenum(timestamps.Timestamp).'); %#ok<DATNM>
+                    metadata.intermediate_steps=num2cell(timestamps.Step.');
+                end
+                if strlength(source.ErrorMessage)>0
+                    metadata.error_message=source.ErrorMessage;
+                end
+                if source.ConstraintPresent && ~isequal(source.ConstraintNames,string(0:numel(source.Constraints)-1))
+                    metadata.constraint_names=cellstr(source.ConstraintNames);
+                end
+                if ~isempty(fieldnames(metadata))
+                    key='optuna_matlab:trial_metadata';
+                    if logical(py.operator.contains(systemAttrs,key))
+                        error("optuna:Storage", "Trial system attribute '%s' is reserved for transfer metadata.",key);
+                    end
+                    systemAttrs{key}=obj.toPythonValue(metadata);
+                end
             end
             intermediate=py.dict;
             for index=1:height(source.IntermediateValues)
                 intermediate{int64(source.IntermediateValues.Step(index))}= ...
                     double(source.IntermediateValues.Value(index));
             end
-            keyword={"state",obj.pythonTrialState(source.State), ...
-                "params",params,"distributions",distributions, ...
-                "intermediate_values",intermediate, ...
-                "user_attrs",userAttrs,"system_attrs",systemAttrs, ...
-                "constraints",constraints};
-            values=reshape(double(source.Values),1,[]);
-            if numel(values)==1
-                keyword(end+1:end+2)={"value",values(1)};
-            elseif ~all(isnan(values))
-                keyword(end+1:end+2)={"values",py.list(num2cell(values))};
+            values=py.None;
+            if ~all(isnan(source.Values))
+                values=py.list(num2cell(source.Values));
             end
-            trial=obj.TrialModule.create_trial(pyargs(keyword{:}));
+            trial=obj.TrialModule.FrozenTrial(int64(source.Number), ...
+                obj.pythonTrialState(source.State),py.None, ...
+                obj.toPythonDatetime(source.DatetimeStart), ...
+                obj.toPythonDatetime(source.DatetimeComplete), ...
+                params,distributions,userAttrs,systemAttrs,intermediate, ...
+                int64(-1),pyargs("values",values));
         end
 
-        function trials=frozenTrials(obj,source)
+        function [trials,originalNames]=frozenTrials(obj,source)
             values=cell(source);
+            originalNames=cell(numel(values),1);
             if isempty(values)
                 trials=optuna.FrozenTrial.empty(0,1);
                 return
             end
             trials(numel(values),1)=obj.frozenTrial(values{end});
             for index=1:numel(values)
-                trials(index,1)=obj.frozenTrial(values{index});
+                [trials(index,1),originalNames{index}]=obj.frozenTrial(values{index});
             end
         end
 
-        function trial=frozenTrial(obj,source)
-            params=obj.fromPythonJson(source.params);
-            userAttrs=obj.fromPythonJson(source.user_attrs);
-            systemAttrs=obj.fromPythonJson(source.system_attrs);
-            constraintKeys=cell(py.list(source.constraints.keys()));
-            constraintNames=strings(1,numel(constraintKeys));
-            constraintValues=zeros(1,numel(constraintKeys));
-            for index=1:numel(constraintKeys)
-                constraintNames(index)=string(constraintKeys{index});
-                constraintValues(index)=double( ...
-                    source.constraints{constraintKeys{index}});
+        function [trial,originalNames]=frozenTrial(obj,source)
+            [params,paramsMap]=obj.importDict(source.params);
+            [userAttrs,userMap]=obj.importDict(source.user_attrs);
+            rawSystemAttrs=py.dict(source.system_attrs);
+            key='optuna_matlab:trial_metadata';
+            metadata=struct();
+            if logical(py.operator.contains(rawSystemAttrs,key))
+                metadata=obj.fromPythonJson(rawSystemAttrs.pop(key));
+            end
+            [systemAttrs,systemMap]=obj.importDict(rawSystemAttrs);
+            originalNames=struct("Params",paramsMap,"User",userMap,"System",systemMap);
+            constraintPresent=isfield(systemAttrs,"constraints");
+            constraintValues=[];
+            if constraintPresent
+                constraintValues=systemAttrs.constraints;
+                if isfield(metadata,"generated_constraints")
+                    systemAttrs=rmfield(systemAttrs,"constraints");
+                    originalNames.System=rmfield(originalNames.System,"constraints");
+                end
             end
             distributions=struct();
-            names=cell(py.list(source.distributions.keys()));
-            for index=1:numel(names)
-                name=string(names{index});
+            keys=reshape(string(fieldnames(paramsMap)),1,[]);
+            for key=keys
+                name=paramsMap.(key);
                 encoded=string( ...
                     obj.DistributionsModule.distribution_to_json( ...
                     source.distributions{char(name)}));
                 distribution=optuna.json_to_distribution(encoded);
-                distributions.(matlab.lang.makeValidName(name))= ...
+                distributions.(key)= ...
                     distribution.toStruct();
             end
             intermediate=optuna.Trial.emptyIntermediateTable();
-            payload=obj.fromPythonJson(source.intermediate_values);
-            fields=string(fieldnames(payload));
-            for index=1:numel(fields)
-                token=erase(fields(index),"x");
-                step=str2double(token);
-                intermediate(end+1,:)={step,double(payload.(fields(index))),NaT}; %#ok<AGROW>
+            steps=cell(py.list(source.intermediate_values.keys()));
+            for index=1:numel(steps)
+                step=steps{index};
+                missingTime=datetime(NaT,"TimeZone","local");
+                intermediate(end+1,:)={double(step),double(source.intermediate_values{step}),missingTime}; %#ok<AGROW>
             end
-            if ~isempty(intermediate)
+            if isfield(metadata,"intermediate_timestamps")
+                [present,rows]=ismember(metadata.intermediate_steps(:),intermediate.Step);
+                if ~all(present)
+                    error("optuna:Storage", "Transferred timestamps refer to unknown steps.");
+                end
+                intermediate=intermediate(rows,:);
+                intermediate.Timestamp=datetime(metadata.intermediate_timestamps(:), ...
+                    ConvertFrom="datenum",TimeZone="local");
+            elseif ~isempty(intermediate)
                 intermediate=sortrows(intermediate,"Step");
             end
-            values=obj.fromPythonJson(source.values);
-            if isempty(values), values=NaN; end
+            errorMessage="";
+            if isfield(metadata,"error_message"), errorMessage=string(metadata.error_message); end
+            constraintNames=string.empty;
+            if isfield(metadata,"constraint_names"), constraintNames=string(metadata.constraint_names); end
+            values=NaN;
+            if ~isequal(source.values,py.None)
+                values=cellfun(@double,cell(source.values));
+            end
             trial=optuna.FrozenTrial( ...
                 Number=double(source.number), ...
                 State=obj.pythonEnumName(source.state), ...
                 Values=reshape(double(values),1,[]),Params=params, ...
                 Distributions=distributions,IntermediateValues=intermediate, ...
                 UserAttrs=userAttrs,SystemAttrs=systemAttrs, ...
-                ConstraintNames=constraintNames,Constraints=constraintValues, ...
-                ConstraintPresent=~isempty(constraintNames), ...
+                Constraints=constraintValues,ConstraintNames=constraintNames, ...
+                ConstraintPresent=constraintPresent,ErrorMessage=errorMessage, ...
                 DatetimeStart=obj.pythonDatetime(source.datetime_start), ...
                 DatetimeComplete=obj.pythonDatetime(source.datetime_complete));
         end
@@ -495,6 +709,34 @@ classdef RDBStorage < optuna.BaseStorage
                 directions=names);
         end
 
+        function attrs=transferStudyAttributeDict(obj,raw)
+            [attrs,names]=obj.importDict(raw);
+            for key=reshape(string(fieldnames(names)),1,[])
+                if key~=names.(key)
+                    error("optuna:Storage", "Study attribute '%s' has no MATLAB field representation.",names.(key));
+                end
+            end
+        end
+
+        function attrs=recordAttributes(obj,records)
+            attrs=py.dict;
+            for item=records
+                attrs{char(item{1}.name)}=obj.JsonModule.loads(item{1}.value_json);
+            end
+        end
+
+        function [value,original]=importDict(obj,source)
+            names=cellfun(@string,cell(py.list(source.keys())));
+            keys=optuna.Trial.claimKeys(names);
+            value=struct();
+            original=struct();
+            for index=1:numel(keys)
+                key=keys(index);
+                value.(key)=obj.fromPythonJson(source{char(names(index))});
+                original.(key)=names(index);
+            end
+        end
+
         function value=fromPythonJson(obj,source)
             dumps=py.builtins.getattr(obj.JsonModule,"dumps");
             text=string(dumps(source,pyargs("sort_keys",true)));
@@ -510,19 +752,26 @@ classdef RDBStorage < optuna.BaseStorage
             value=loads(char(jsonencode(source)));
         end
 
-        function value=pythonDatetime(~,source)
-            value=NaT;
-            if isa(source,"py.NoneType"), return, end
-            text=string(source);
-            try
-                value=datetime(text,"InputFormat","yyyy-MM-dd HH:mm:ss.SSSSSS");
-            catch
-                try
-                    value=datetime(text,"InputFormat","yyyy-MM-dd HH:mm:ss");
-                catch
-                    value=NaT;
-                end
+        function value=toPythonDatetime(~,source)
+            value=py.None;
+            if ~isnat(source)
+                module=py.importlib.import_module("datetime");
+                value=module.datetime.fromisoformat( ...
+                    char(string(source,"yyyy-MM-dd HH:mm:ss.SSSSSS")));
             end
+        end
+
+        function value=pythonDatetime(~,source)
+            if isdatetime(source)
+                value=source;
+                return
+            end
+            if isequal(source,py.None)
+                value=NaT;
+                return
+            end
+            text=string(source.isoformat(pyargs("sep"," ","timespec","microseconds")));
+            value=datetime(text,"InputFormat","yyyy-MM-dd HH:mm:ss.SSSSSS");
         end
 
         function value=optionalPythonNumber(~,source)

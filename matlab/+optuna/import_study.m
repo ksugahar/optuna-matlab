@@ -7,6 +7,7 @@ arguments
     options.StoragePath (1,1) string = ""
     options.Sampler = []
     options.AutoSave (1,1) logical = true
+    options.SaveEvery (1,1) double {mustBeInteger,mustBePositive} = 10
 end
 
 if isstring(payload) || ischar(payload)
@@ -31,7 +32,7 @@ end
 directions=reshape(string(payload.directions),1,[]);
 study=optuna.Study(Name=name,Directions=directions, ...
     Sampler=options.Sampler,StoragePath=options.StoragePath, ...
-    AutoSave=options.AutoSave);
+    AutoSave=options.AutoSave, SaveEvery=options.SaveEvery);
 if isfield(payload,"metric_names") && ~isempty(payload.metric_names)
     study.set_metric_names(reshape(string(payload.metric_names),1,[]));
 end
@@ -48,6 +49,7 @@ for index=reshape(order,1,[])
         OriginalUserAttrNames=userAttrNames, ...
         OriginalSystemAttrNames=systemAttrNames);
 end
+study.flushAutoSave();
 end
 
 function [frozen,originalNames,userAttrNames,systemAttrNames]= ...
