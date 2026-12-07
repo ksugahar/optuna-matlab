@@ -183,12 +183,27 @@ trial count or states change. Other splits retain their existing computation.
 These caches do not discard trials or change RNG consumption. They are
 rebuilt after loading saved history.
 
-An empty `StoragePath` performs no persistence. To retain explicit checkpoints
-without writing a complete HDF5 snapshot at each mutation, configure
-`StoragePath` with `AutoSave=false`, then call `study.save()` at the required
-checkpoint boundaries. Unsaved progress is lost if the process exits; the
-default automatic persistence contract is unchanged. Additional RAM retains
-more history, but does not remove serialization or synchronous storage costs.
+By default a study runs in memory. Set `StoragePath` to a `.h5` file to enable
+checkpoints. With `AutoSave=true`, MATLAB writes after every `SaveEvery`
+finished trials (default 10), when an optimization or session run ends, and
+at Simulink termination. `ask()` runs in memory. Use `AutoSave=false` and
+`study.save()` for explicit checkpoints.
+
+Use the pinned Python storage backend for whole-study transfer.
+
+```matlab
+db = optuna.RDBStorage("sqlite:///experiments.db");
+study.save(Storage=db);
+loaded = optuna.load_study(study_name=study.Name, storage=db);
+optuna.copy_study(from_study_name=study.Name, from_storage=db, ...
+    to_storage="experiment.h5");
+```
+
+Database loading returns an in-memory study with a fresh MATLAB sampler.
+Repeated saves append new trials and update previously exported unfinished
+trials in place. `load_study` and `copy_study` also accept SQLite,
+PostgreSQL and MySQL URLs, and `optuna.JournalStorage` objects. Use the
+direct storage API for live per-trial sharing.
 
 Any speed statement for the CPU kernels needs its own measurement on the exact
 add-on; timings are diagnostic and never gate.
