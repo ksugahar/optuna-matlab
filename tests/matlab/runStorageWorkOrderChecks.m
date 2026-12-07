@@ -20,6 +20,10 @@ files = ["test_optuna_hdf5_storage", "test_optuna_reliability", ...
     "test_optuna_simulink_block", "test_optuna_nsgaii_joint", "test_optuna_session"];
 if startsWith(phase,"bridge")
     files = "test_optuna_storage_bridge";
+elseif phase == "session"
+    files = "test_optuna_session";
+elseif phase == "upstream"
+    files = "test_optuna_upstream_oracle";
 elseif phase == "all"
     files = [files, "test_optuna_upstream_oracle"];
 end

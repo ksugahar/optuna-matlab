@@ -91,6 +91,7 @@ options = optuna.optimoptions(MaxTrials=3, Sampler="random", ...
 session = optuna.OptimizationSession(@(v) v.x, parameter, options);
 session.start();
 session.Study.ask();
+session.save();
 
 restored = optuna.OptimizationSession.load( ...
     storage + ".session.h5", ObjectiveFcn=@(v) v.x);
