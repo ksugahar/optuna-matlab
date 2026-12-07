@@ -117,6 +117,7 @@ for row=1:5
     persisted.tell(second,(x2-0.2)^2);
     verifyEqual(testCase,x1,x2,"AbsTol",0);
 end
+persisted.save();
 persisted=[]; %#ok<NASGU>
 resumed=optuna.Study(StoragePath=path,Sampler= ...
     optuna.GPSampler(Seed=31,NStartupTrials=3,CandidateCount=24, ...
@@ -161,6 +162,7 @@ study=optuna.Study(StoragePath=path,Sampler= ...
 addNumericTrial(study);
 first=collectNumericPoints(study,1);
 verifyEqual(testCase,first,[0 0 0],"AbsTol",0);
+study.save();
 
 resumed=optuna.Study(StoragePath=path,Sampler= ...
     optuna.QMCSampler(QMCType="sobol",Seed=9));
@@ -175,6 +177,7 @@ cleanup=onCleanup(@()deleteStudyArtifacts(path));
 study=optuna.Study(StoragePath=path);
 study.enqueueTrial(struct("x",0.375), ...
     UserAttrs=struct("source","baseline"));
+study.save();
 reloaded=optuna.Study(StoragePath=path);
 trial=reloaded.ask();
 verifyEqual(testCase,trial.suggestFloat("x",0,1),0.375);

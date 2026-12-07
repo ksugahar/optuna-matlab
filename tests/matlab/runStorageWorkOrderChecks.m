@@ -23,7 +23,7 @@ if startsWith(phase,"bridge")
 elseif phase == "session"
     files = "test_optuna_session";
 elseif phase == "upstream"
-    files = "test_optuna_upstream_oracle";
+    files = ["test_optuna_upstream_oracle", "test_optuna_sampler_wrappers"];
 elseif phase == "all"
     files = [files, "test_optuna_upstream_oracle"];
 end
