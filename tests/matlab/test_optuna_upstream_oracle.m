@@ -846,6 +846,7 @@ study.add_trial(optuna.createTrial(Value=1.25, ...
     Params=struct("x",0.5), ...
     Distributions=struct("x",optuna.FloatDistribution(0,1)), ...
     UserAttrs=struct("origin","oracle")));
+study.save();
 
 loaded=optuna.load_study(study_name="alpha",storage=source);
 verifyEqualWithPrecision(testCase,loaded.Name,string(expected.loaded.name));
@@ -882,12 +883,14 @@ constrained=optuna.create_study(storage=constraintTarget);
 infeasible=constrained.ask();
 infeasible.set_constraint("limit",1);
 constrained.tell(infeasible,0);
+constrained.save();
 beforeFeasible=optuna.get_all_study_summaries(constraintTarget);
 verifyEqualWithPrecision(testCase,~isempty(beforeFeasible.best_trial), ...
     logical(expected.summary_has_best_with_only_infeasible));
 feasible=constrained.ask();
 feasible.set_constraint("limit",-1);
 constrained.tell(feasible,1);
+constrained.save();
 afterFeasible=optuna.get_all_study_summaries(constraintTarget);
 verifyEqualWithPrecision(testCase,afterFeasible.best_trial.Value, ...
     double(expected.summary_feasible_best_value));
@@ -2651,6 +2654,7 @@ for index=1:numel(expected)-1
     mode=trial.suggest_categorical("mode",["A","B"]);
     study.tell(trial,x*x+0.1*mesh+0.2*double(mode=="B"));
 end
+study.save();
 clear study
 resumed=optuna.load_study(storage=path,sampler= ...
     optuna.GPSampler(Seed=53,NStartupTrials=10,Backend="upstream-python"));
