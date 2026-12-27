@@ -1,6 +1,6 @@
 function [choice,score] = gpDiscreteLineSearch(evaluate,grid,count,initial,initialScore)
 %GPDISCRETELINESEARCH Bracketed Brent search on the interpolated acquisition.
-% The grid is indexed lazily. Optuna 5.1.0 uses SciPy's Brent iteration
+% The grid is indexed lazily. pinned upstream Optuna uses SciPy's Brent iteration
 % with an infinite value outside the grid and a nearest-grid final choice.
 lower = grid(1);
 upper = grid(count);
