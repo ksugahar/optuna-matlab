@@ -155,15 +155,16 @@ end
 function drawHistory(ax,studies,o)
 labels(ax,"Trial",o.target_name);
 numbers=cell(1,numel(studies));
-values=numbers; best=numbers; rejected=numbers;
+values=numbers; best=numbers; rejected=numbers; accepted=numbers;
 for i=1:numel(studies)
     study=studies(i);
-    trials=study.get_trials();
+    trials=reshape(study.get_trials(),1,[]);
     complete=[trials.State]=="COMPLETE";
     numbers{i}=[trials.Number];
     y=nan(size(complete));
     y(complete)=targetValues(study,trials(complete),o.target);
     feasible=arrayfun(@(t)all(t.Constraints<=0),trials);
+    accepted{i}=complete & feasible;
     rejected{i}=y;
     rejected{i}(feasible)=NaN;
     y(~feasible)=NaN;
@@ -177,8 +178,13 @@ for i=1:numel(studies)
     end
 end
 if o.error_bar && ~isempty(studies)
-    historyAggregate(ax,numbers,values,o.target_name,"o");
-    if isempty(o.target), historyAggregate(ax,numbers,best,"Best Value","-"); end
+    acceptedNumbers=cellfun(@(n,m)n(m),numbers,accepted,UniformOutput=false);
+    x=unique([acceptedNumbers{:}]);
+    historyAggregate(ax,x,numbers,values,accepted,o.target_name,"o");
+    if isempty(o.target)
+        allTrials=cellfun(@(n)true(size(n)),numbers,UniformOutput=false);
+        historyAggregate(ax,x,numbers,best,allTrials,"Best Value","-");
+    end
 else
     for i=1:numel(studies)
         if isempty(numbers{i}), continue; end
@@ -196,15 +202,21 @@ end
 if ~isempty(ax.Children), showLegend(ax); end
 end
 
-function historyAggregate(ax,numbers,values,name,style)
-x=unique([numbers{:}]);
+function historyAggregate(ax,x,numbers,values,included,name,style)
 if isempty(x), return; end
 data=nan(numel(numbers),numel(x));
+hasNaN=false(size(x));
 for i=1:numel(numbers)
-    [~,idx]=ismember(numbers{i},x);
-    data(i,idx)=values{i};
+    [present,idx]=ismember(numbers{i},x);
+    keep=present & included{i} & ~isinf(values{i});
+    data(i,idx(keep))=values{i}(keep);
+    hasNaN(idx(keep & isnan(values{i})))=true;
 end
-errorbar(ax,x,mean(data,1,"omitnan"),std(data,1,1,"omitnan"),style,DisplayName=name);
+means=mean(data,1,"omitnan");
+deviations=std(data,1,1,"omitnan");
+means(hasNaN)=NaN;
+deviations(hasNaN)=NaN;
+errorbar(ax,x,means,deviations,style,DisplayName=name);
 end
 
 function drawIntermediate(ax,study)

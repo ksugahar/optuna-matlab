@@ -14,10 +14,9 @@ finite=all(isfinite(objective),2);
 trials=trials(finite);
 objective=objective(finite,:);
 feasible=arrayfun(@(t)all(t.Constraints<=0),trials);
-allParams=strings(1,0);
-for t=trials
-    allParams=union(allParams,string(fieldnames(t.Params)));
-end
+parameterRows=study.ParamTable;
+parameterRows=parameterRows(ismember(parameterRows.TrialNumber,[trials.Number]),:);
+allParams=unique(parameterRows.Name);
 params=sort(unique(reshape(string(o.params),1,[])));
 if isempty(params), params=reshape(allParams,1,[]); end
 if isempty(trials), params=strings(1,0); end
@@ -26,7 +25,8 @@ if ~all(ismember(params,allParams))
 end
 dimensions=cell(1,numel(params));
 for i=1:numel(params)
-    dimensions{i}=parameterAxis(trials,params(i),kind);
+    rows=parameterRows(parameterRows.Name==params(i),:);
+    dimensions{i}=parameterAxis([trials.Number],rows,params(i),kind);
 end
 if kind=="parallel_coordinate"
     ax=singleAxes(fig,targetAxes);
@@ -89,11 +89,14 @@ ax=target;
 if isempty(ax), ax=axes(fig); end
 end
 
-function d=parameterAxis(trials,name,kind)
-field=char(name);
-present=arrayfun(@(t)isfield(t.Params,field),trials);
-params=arrayfun(@(t)t.Params.(field),trials(present),UniformOutput=false);
-dist=trials(find(present,1)).Distributions.(field);
+function d=parameterAxis(trialNumbers,rows,name,kind)
+[present,locations]=ismember(trialNumbers,rows.TrialNumber);
+rows=rows(locations(present),:);
+params=num2cell(rows.ValueNumeric);
+for i=find(~isfinite(rows.ValueNumeric)).'
+    params{i}=jsondecode(rows.ValueText(i));
+end
+dist=optuna.internal.DistributionCodec.decode(rows.Kind(1),rows.Distribution(1));
 isCat=string(dist.kind)=="categorical";
 choices={}; numericCategories=false;
 if isCat
@@ -104,7 +107,7 @@ if isCat
     numericCategories=all(cellfun(@(v)isnumeric(v) && isscalar(v),choices));
     isCat=~numericCategories || ismember(kind,["slice","parallel_coordinate"]);
 end
-d=struct(Name=name,Values=nan(size(trials)),Labels=strings(1,0), ...
+d=struct(Name=name,Values=nan(size(trialNumbers)),Labels=strings(1,0), ...
     IsLog=logical(dist.log),IsCategorical=isCat,Present=present,NumericCategories=numericCategories);
 if isCat
     text=string(cellfun(@categoryText,params,UniformOutput=false));
