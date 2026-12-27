@@ -1280,6 +1280,153 @@
       "oracle": "optuna_oracle.json",
       "scope": "shared Optuna 5.1.0 behavior",
       "test": "testConstraintParetoMatchesUpstream"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testStaleWriterPreservesBothCopies"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testResumeOptionsAndStoredDirections"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testSessionCannotReplaceStudyFiles"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testGPPendingUsesRelativeAndSkipsIncomplete"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testFailedAskDoesNotLeaveRunningTrial"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testWideDiscreteBrentKeepsBracketedPeak"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testMultiObjectivePEDANOVAUsesParetoRanks"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testUnscrambledSobolRejectsCrossingUint32Limit"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testUnscrambledResumePreservesIndependentState"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testFailedGPFitUsesUnitObservationNoise"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testHaltonMEXValidatesBaseBeforeAllocating"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_plots_and_package.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testHistoryErrorBarsUseFeasibleTrialNumbers"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_plots_and_package.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testSliceUsesOriginalParameterName"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_plots_and_package.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testPackageRejectsModifiedSourceAndStaleReceipts"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_simulink_block.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testLegacyBlockResumeHonorsAutoSave"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testConflictingDestinationHistory"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testExplicitAppendAfterCheckpointReload"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testSQLiteTransferRollsBackAfterSecondInsertFails"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testLossyJSONIsRejectedBeforeTargetCreation"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testEmptyJSONArrayAndObjectSurviveRoundTrips"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_visualization_comparator.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testChecksSpecialValues"
     }
   ],
   "schema": "optuna.test-matlab-policy.v1",

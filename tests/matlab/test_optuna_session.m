@@ -191,7 +191,7 @@ result = values.x;
 end
 
 function [pathValue, cleanup] = temporaryStorage()
-directory = string(tempname("C:\temp"));
+directory = string(tempname);
 mkdir(directory);
 pathValue = directory + "\study.h5";
 cleanup = onCleanup(@() removeTemporaryDirectory(directory));

@@ -233,7 +233,7 @@ m="optuna_session_block_test";
 cleanup=onCleanup(@()closeModel(m));
 baseCleanup=onCleanup(@()evalin("base", ...
     "clear('optuna_parameters','simulink_session_x')"));
-directory=string(tempname("C:\temp"));
+directory=string(tempname);
 mkdir(directory);
 directoryCleanup=onCleanup(@()rmdir(directory,"s"));
 new_system(m);
@@ -291,7 +291,7 @@ end
 function testAutoSamplerStaysNativeAndRejectsLegacyGP(testCase)
 for objectives=[1,2]
     m="optuna_native_auto_test";
-    directory=string(tempname("C:\temp")); mkdir(directory);
+    directory=string(tempname); mkdir(directory);
     directoryCleanup=onCleanup(@()rmdir(directory,"s"));
     cleanup=onCleanup(@()closeModel(m)); new_system(m);
     if objectives==1

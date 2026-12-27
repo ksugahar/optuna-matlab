@@ -2035,7 +2035,7 @@ function testTPEIntersectionTransitionsMatchUpstream(testCase)
 contract=testCase.TestData.Oracle.tpe_intersection_transitions;
 for persisted=[false,true]
 storage="";
-if persisted, storage=string(tempname('C:/temp'))+'.h5'; end
+if persisted, storage=string(tempname)+'.h5'; end
 cleanup=onCleanup(@() cleanupStudyFiles(storage));
 study=optuna.Study(Sampler=optuna.TPESampler( ...
     Seed=contract.seed,NStartupTrials=contract.startup_trials), ...
@@ -2177,7 +2177,7 @@ contract=testCase.TestData.Oracle.tpe_group;
 expected=contract.sequence;
 for persisted=[false,true]
 storage="";
-if persisted, storage=string(tempname('C:/temp'))+'.h5'; end
+if persisted, storage=string(tempname)+'.h5'; end
 cleanup=onCleanup(@() cleanupStudyFiles(storage));
 study=optuna.Study(Sampler=optuna.TPESampler( ...
     Seed=101,NStartupTrials=4,Multivariate=true,Group=true), ...

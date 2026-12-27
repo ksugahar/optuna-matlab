@@ -131,8 +131,8 @@ study.fail(sameGeneration,"test cleanup");
 end
 
 function testGenerationCacheAndRngResumeDeterministically(testCase)
-primaryPath = string(tempname("C:\temp")) + ".h5";
-clonePath = string(tempname("C:\temp")) + ".h5";
+primaryPath = string(tempname) + ".h5";
+clonePath = string(tempname) + ".h5";
 cleanup = onCleanup(@()cleanupStorage([primaryPath,clonePath]));
 
 sampler = optuna.NSGAIISampler(Seed=51,PopulationSize=2, ...

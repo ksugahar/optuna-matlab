@@ -21,7 +21,7 @@ end
 end
 
 function testConstraintCallbackFailureStillCommitsCompleteTrial(testCase)
-storagePath = string(tempname("C:\temp")) + ".h5";
+storagePath = string(tempname) + ".h5";
 cleanup = onCleanup(@()deleteStudyStorage(storagePath));
 sampler = optuna.TPESampler( ...
     ConstraintsFcn=@(~)constraintCallbackFailure());
@@ -68,7 +68,7 @@ end
 
 function testStateCountCacheTracksMATLABStorageLifecycle(testCase)
 % Integration invariant, not an additional upstream parity claim.
-storagePath=string(tempname("C:\temp"))+".h5";
+storagePath=string(tempname)+".h5";
 cleanup=onCleanup(@()deleteStudyStorage(storagePath));
 study=optuna.Study(StoragePath=storagePath,AutoSave=false, ...
     Sampler=optuna.RandomSampler(17));
@@ -102,7 +102,7 @@ verifyEqual(testCase,study.nonRunningTrialCount(),sum(counts(1:2)));
 end
 
 function testAtomicStorageSchemaAndBackupRecovery(testCase)
-storagePath = string(tempname("C:\temp")) + ".h5";
+storagePath = string(tempname) + ".h5";
 cleanup = onCleanup(@()deleteStudyStorage(storagePath));
 study = optuna.Study(Name="recoverable", ...
     StoragePath=storagePath, Sampler=optuna.RandomSampler(3));
@@ -135,7 +135,7 @@ deleteStudyStorage(storagePath);
 end
 
 function testEmptyConstraintRecordSurvivesStorageRoundTrip(testCase)
-storagePath = string(tempname("C:\temp")) + ".h5";
+storagePath = string(tempname) + ".h5";
 cleanup = onCleanup(@()deleteStudyStorage(storagePath));
 study = optuna.Study(StoragePath=storagePath, ...
     Sampler=optuna.NSGAIISampler(PopulationSize=2));
@@ -174,7 +174,7 @@ verifyEqual(testCase,collision.Params.a_b_2,second);
 end
 
 function verifySamplerResume(testCase, samplerName)
-storagePath = string(tempname("C:\temp")) + ".h5";
+storagePath = string(tempname) + ".h5";
 cleanup = onCleanup(@()deleteStudyStorage(storagePath));
 [continuousSampler, directions] = makeSampler(samplerName, 17);
 [persistedSampler, ~] = makeSampler(samplerName, 17);
@@ -253,7 +253,7 @@ error("optuna:test:ConstraintCallback", ...
 end
 
 function testNormalizedSnapshotStoragePreservesPublicTables(testCase)
-path=string(tempname('C:/temp'))+'.h5';
+path=string(tempname)+'.h5';
 cleanup=onCleanup(@() deleteStudyStorage(path));
 study=optuna.Study(StoragePath=path,AutoSave=false, ...
     Sampler=optuna.RandomSampler(17));
