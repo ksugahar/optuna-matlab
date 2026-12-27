@@ -31,7 +31,8 @@ classdef Study < handle
     end
 
     properties (Access=private)
-        DatabaseTargets string = strings(1,0)
+        StorageFingerprint (1,1) string = ""
+        StorageRevisionKnown (1,1) logical = false
         FinishedSinceSave (1,1) double = 0
         NextTrialNumber (1,1) double = 0
         StopRequested (1,1) logical = false
@@ -115,6 +116,7 @@ classdef Study < handle
             arguments
                 options.Name (1,1) string = ""
                 options.StoragePath (1,1) string = ""
+                options.LoadExisting (1,1) logical = true
                 options.Directions = "minimize"
                 options.Sampler = []
                 options.Pruner = []
@@ -134,6 +136,9 @@ classdef Study < handle
             end
             obj.StoragePath = options.StoragePath;
             optuna.Study.requireHdf5Path(obj.StoragePath);
+            if strlength(obj.StoragePath) > 0
+                obj.StoragePath = optuna.Study.canonicalStoragePath(obj.StoragePath);
+            end
             obj.AutoSave = options.AutoSave;
             obj.SaveEvery = options.SaveEvery;
             if ~isempty(options.ProgressFcn) && ~isa(options.ProgressFcn, "function_handle")
@@ -162,7 +167,7 @@ classdef Study < handle
             obj.SystemAttrIndex=optuna.internal.TrialRowIndex();
             obj.ConstraintIndex=optuna.internal.TrialRowIndex();
             obj.initializeTables();
-            if strlength(obj.StoragePath) > 0 && ...
+            if options.LoadExisting && strlength(obj.StoragePath) > 0 && ...
                     (isfile(obj.StoragePath) || isfile(obj.backupStoragePath()))
                 obj.loadState();
             elseif strlength(obj.StoragePath) > 0
@@ -752,16 +757,26 @@ classdef Study < handle
             arguments
                 obj
                 options.Storage = []
+                options.Append (1,1) logical = false
             end
-            if ~isempty(options.Storage)
-                if ~isscalar(options.Storage) || ~ismember(string(class(options.Storage)), ...
-                        ["optuna.RDBStorage","optuna.JournalStorage"])
-                    error("optuna:Storage", "Storage must be an RDBStorage or JournalStorage object.");
-                end
-                obj.saveDatabase(options.Storage,obj.Name,true);
+            storage = options.Storage;
+            if isscalar(storage) && ismember(string(class(storage)), ...
+                    ["optuna.RDBStorage","optuna.JournalStorage"])
+                obj.saveDatabase(storage,obj.Name,options.Append);
                 return
             end
-            obj.saveHdf5(obj.StoragePath,obj.Name);
+            if options.Append
+                error("optuna:Storage", "Append requires an RDBStorage or JournalStorage object.");
+            end
+            if isempty(storage)
+                storage = obj.StoragePath;
+            end
+            if ~(isstring(storage) && isscalar(storage)) && ...
+                    ~(ischar(storage) && isrow(storage))
+                error("optuna:Storage", ...
+                    "Storage must be an HDF5 path, RDBStorage or JournalStorage object.");
+            end
+            obj.saveHdf5(string(storage),obj.Name);
         end
     end
 
@@ -770,6 +785,7 @@ classdef Study < handle
             if strlength(path) == 0
                 error("optuna:Storage", "StoragePath is empty.");
             end
+            optuna.Study.requireHdf5Path(path);
             % Version 6 flattens per-trial snapshots, avoiding thousands of
             % serialized empty tables. Keep their original timestamps/order:
             % the public normalized IntermediateTable has its own timestamps.
@@ -806,30 +822,42 @@ classdef Study < handle
                 "ObjectiveTable", obj.ObjectiveTable, ...
                 "SamplerStateTable", obj.SamplerStateTable, ...
                 "QueueParamTable",obj.QueueParamTable);
-            folder = fileparts(path);
-            if strlength(folder) > 0 && ~isfolder(folder)
+            targetPath = optuna.Study.canonicalStoragePath(path);
+            folder = fileparts(targetPath);
+            if ~isfolder(folder)
                 mkdir(folder);
             end
-            targetPath = path;
-            if strlength(folder) == 0
-                folder = string(pwd);
-                targetPath = fullfile(folder,path);
+            ownPath = strlength(obj.StoragePath) > 0 && ...
+                java.io.File(char(targetPath)).equals(java.io.File(char(obj.StoragePath)));
+            lock = obj.lockStorage(targetPath);
+            expected = "";
+            if ownPath
+                expected = obj.StorageFingerprint;
+            end
+            if obj.storageFingerprint(targetPath) ~= expected || ...
+                    ((~ownPath || ~obj.StorageRevisionKnown) && isfile(targetPath + ".bak"))
+                error("optuna:StorageConflict", ...
+                    "Study storage '%s' changed since it was opened.",targetPath);
             end
             temporaryPath = string(tempname(folder)) + ".h5";
             cleanup = onCleanup(@() obj.removeTemporaryFile(temporaryPath));
             optuna.Study.writeStorageFile(temporaryPath, StudyData);
             obj.readStudyData(temporaryPath);
-            obj.replaceStorageFile(temporaryPath, targetPath, ...
-                targetPath + ".bak");
-            if path == obj.StoragePath
+            fingerprint = obj.storageFingerprint(temporaryPath);
+            obj.replaceStorageFile(temporaryPath, targetPath, targetPath + ".bak");
+            if ownPath
+                obj.StorageFingerprint = fingerprint;
+                obj.StorageRevisionKnown = true;
+            end
+            % Refresh the backup after the primary has been committed.
+            obj.copyValidStudyFile(targetPath, targetPath + ".bak");
+            if ownPath
                 obj.FinishedSinceSave = 0;
             end
-            clear cleanup
+            clear cleanup lock
         end
 
         function saveDatabase(obj,storage,name,append)
-            key=storage.transferIdentity() + "|" + name;
-            create=~append || ~ismember(key,obj.DatabaseTargets);
             snapshot=optuna.export_study(obj);
             for index=1:numel(snapshot.trials)
                 trial=snapshot.trials{index};
@@ -841,13 +869,7 @@ classdef Study < handle
             end
             storage.writeStudySnapshot(name,obj.Directions,obj.UserAttrs, ...
                 obj.SystemAttrs,obj.MetricNames,obj.get_trials(),snapshot.trials, ...
-                create,@rememberTarget);
-
-            function rememberTarget()
-                if append
-                    obj.DatabaseTargets(end+1)=key;
-                end
-            end
+                append);
         end
 
         function restoreDatabase(obj,trials,originalNames,userAttrs,systemAttrs,metricNames)
@@ -1525,7 +1547,10 @@ classdef Study < handle
         end
 
         function loadState(obj)
-            [primaryPath, ~] = obj.resolvedStoragePath();
+            primaryPath = obj.StoragePath;
+            lock = obj.lockStorage(primaryPath);
+            obj.StorageFingerprint = obj.storageFingerprint(primaryPath);
+            obj.StorageRevisionKnown = true;
             backupPath = primaryPath + ".bak";
             primaryFailure = "Primary storage file does not exist.";
             backupFailure = "Backup storage file does not exist.";
@@ -2262,15 +2287,6 @@ classdef Study < handle
             path = obj.StoragePath + ".bak";
         end
 
-        function [targetPath, folder] = resolvedStoragePath(obj)
-            targetPath = obj.StoragePath;
-            folder = string(fileparts(targetPath));
-            if strlength(folder) == 0
-                folder = string(pwd);
-                targetPath = fullfile(folder, targetPath);
-            end
-        end
-
         function data = readStudyData(obj, path)
             data = optuna.Study.readStorageFile(path);
             if string(data.Schema) ~= obj.StorageSchema || ...
@@ -2289,6 +2305,42 @@ classdef Study < handle
             end
         end
 
+        function cleanup = lockStorage(~, path)
+            % The OS releases the lock when the process exits. Keep the
+            % sidecar in place so contenders always lock the same file.
+            file = java.io.RandomAccessFile(char(path + ".lock"), 'rw');
+            cleanup = onCleanup(@() file.close());
+            channel = file.getChannel();
+            if isempty(channel.tryLock())
+                error("optuna:StorageConflict", "Study storage '%s' is locked.", path);
+            end
+        end
+
+        function fingerprint = storageFingerprint(~, path)
+            fingerprint = "";
+            if ~isfile(path)
+                return
+            end
+            file = fopen(path, 'rb');
+            if file < 0
+                error("optuna:Storage", "Cannot read study storage '%s'.", path);
+            end
+            cleanup = onCleanup(@() fclose(file));
+            digest = java.security.MessageDigest.getInstance('SHA-256');
+            info = dir(path);
+            remaining = info.bytes;
+            while remaining > 0
+                count = min(remaining, 1024 * 1024);
+                bytes = fread(file, count, '*uint8');
+                if numel(bytes) ~= count
+                    error("optuna:Storage", "Cannot read study storage '%s'.", path);
+                end
+                digest.update(typecast(bytes(:),'int8'));
+                remaining = remaining - count;
+            end
+            fingerprint = string(reshape(dec2hex(typecast(digest.digest(),'uint8'),2).',1,[]));
+        end
+
         function replaceStorageFile(obj, temporaryPath, targetPath, backupPath)
             if isfile(targetPath) && ~isfile(backupPath)
                 try
@@ -2299,10 +2351,6 @@ classdef Study < handle
                 end
             end
             obj.atomicMoveFile(temporaryPath, targetPath);
-            % Refresh the backup only after the primary atomic move. The
-            % backup's own temporary move leaves the previous copy intact
-            % if this refresh is interrupted.
-            obj.copyValidStudyFile(targetPath, backupPath);
         end
 
         function copyValidStudyFile(obj, sourcePath, targetPath)
@@ -2470,6 +2518,14 @@ classdef Study < handle
     end
 
     methods (Static, Hidden)
+        function path = canonicalStoragePath(path)
+            file = java.io.File(char(path));
+            if ~file.isAbsolute()
+                file = java.io.File(char(fullfile(pwd,path)));
+            end
+            path = string(file.getCanonicalPath());
+        end
+
         function requireHdf5Path(path)
             % Study storage is HDF5 only; refuse other extensions loudly.
             path = string(path);

@@ -378,9 +378,6 @@ classdef OptimizationSession < handle
                 obj
                 path (1,1) string = ""
             end
-            if strlength(obj.Options.StoragePath) > 0
-                obj.Study.save();
-            end
             if strlength(path) == 0
                 path = obj.sessionPath();
             end
@@ -388,11 +385,24 @@ classdef OptimizationSession < handle
                 error("optuna:SessionStorage", ...
                     "Set Options.StoragePath or pass a session path.");
             end
+            studyPath = obj.Study.StoragePath;
+            if strlength(studyPath) > 0
+                target = java.io.File(char(optuna.Study.canonicalStoragePath(path)));
+                primary = java.io.File(char(studyPath));
+                backup = java.io.File(char(optuna.Study.canonicalStoragePath(studyPath + ".bak")));
+                if target.equals(primary) || target.equals(backup)
+                    error("optuna:SessionStorage", ...
+                        "The session path must differ from the study and its backup.");
+                end
+            end
+            optuna.Study.requireHdf5Path(path);
+            if strlength(studyPath) > 0
+                obj.Study.save();
+            end
             folder = fileparts(path);
             if strlength(folder) > 0 && ~isfolder(folder)
                 mkdir(folder);
             end
-            optuna.Study.requireHdf5Path(path);
             obj.CheckpointRevision = obj.CheckpointRevision + 1;
             obj.UpdatedAt = datetime("now");
             optuna.OptimizationSession.writeSessionFile( ...

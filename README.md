@@ -187,7 +187,13 @@ By default a study runs in memory. Set `StoragePath` to a `.h5` file to enable
 checkpoints. With `AutoSave=true`, MATLAB writes after every `SaveEvery`
 finished trials (default 10), when an optimization or session run ends, and
 at Simulink termination. `ask()` runs in memory. Use `AutoSave=false` and
-`study.save()` for explicit checkpoints.
+`study.save()` for explicit checkpoints. When loading an HDF5 checkpoint,
+pass `AutoSave`, `SaveEvery`, and `ProgressFcn` to configure the resumed
+study. Stored directions take precedence over the supplied directions.
+A writer with a stale checkpoint gets `optuna:StorageConflict` and retains
+its in-memory trials. Save those trials to a new path with
+`study.save(Storage="recovered.h5")`. Keep the `.lock` sidecar beside the
+checkpoint. The operating system releases the lock when the writer exits.
 
 Use the pinned Python storage backend for whole-study transfer.
 
@@ -200,10 +206,16 @@ optuna.copy_study(from_study_name=study.Name, from_storage=db, ...
 ```
 
 Database loading returns an in-memory study with a fresh MATLAB sampler.
-Repeated saves append new trials and update previously exported unfinished
-trials in place. `load_study` and `copy_study` also accept SQLite,
-PostgreSQL and MySQL URLs, and `optuna.JournalStorage` objects. Use the
-direct storage API for live per-trial sharing.
+Use `study.save(Storage=db,Append=true)` to append to an existing study,
+including after restarting MATLAB. The transfer checks existing trials
+before updating unfinished trials and appending new ones. SQLite,
+PostgreSQL, and MySQL with InnoDB apply the transfer in a transaction.
+Use a single writer during transfers with Journal or a backend without
+transfer transactions. The bridge checks attribute JSON before transfer
+and rejects attributes that would change during conversion. `load_study` and
+`copy_study` also accept SQLite, PostgreSQL and MySQL URLs, and
+`optuna.JournalStorage` objects. Use the direct storage API for live per-trial
+sharing.
 
 Any speed statement for the CPU kernels needs its own measurement on the exact
 add-on; timings are diagnostic and never gate.

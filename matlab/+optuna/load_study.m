@@ -5,9 +5,16 @@ arguments
     options.storage
     options.sampler = []
     options.pruner = []
+    options.AutoSave = []
+    options.SaveEvery (1,1) double {mustBeInteger,mustBePositive} = 10
+    options.ProgressFcn = []
 end
 storage=optuna.internal.studyStorage(options.storage);
 name=options.study_name;
+autoSave=options.AutoSave;
+if isempty(autoSave)
+    autoSave=~isa(storage,"optuna.RDBStorage");
+end
 if isa(storage,"optuna.RDBStorage")
     if ~isa(options.storage,"optuna.RDBStorage")
         connection=onCleanup(@() storage.dispose());
@@ -21,7 +28,9 @@ if isa(storage,"optuna.RDBStorage")
     end
     id=storage.get_study_id_from_name(name);
     study=optuna.Study(Name=name, Directions=storage.get_study_directions(id), ...
-        Sampler=options.sampler, Pruner=options.pruner, AutoSave=false);
+        Sampler=options.sampler, Pruner=options.pruner, AutoSave=autoSave, ...
+        SaveEvery=options.SaveEvery, ProgressFcn=options.ProgressFcn);
+    storage.requireTransferableAttributes(id);
     [trials,originalNames]=storage.get_all_trials(id);
     [userAttrs,systemAttrs,metricNames]=storage.transferStudyAttributes(id);
     study.restoreDatabase(trials,originalNames,userAttrs,systemAttrs,metricNames);
@@ -31,7 +40,8 @@ if ~isfile(storage) && ~isfile(storage+".bak")
     error("optuna:StudyNotFound", "Study storage '%s' does not exist.",storage);
 end
 study=optuna.Study(Name=name, StoragePath=storage,Sampler=options.sampler, ...
-    Pruner=options.pruner);
+    Pruner=options.pruner, AutoSave=autoSave, ...
+    SaveEvery=options.SaveEvery, ProgressFcn=options.ProgressFcn);
 if strlength(name)>0 && study.Name~=name
     error("optuna:StudyNotFound", ...
         "Storage contains study '%s', not '%s'.",study.Name,name);

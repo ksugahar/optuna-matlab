@@ -166,7 +166,7 @@ showExternalMonitor = logical(block.DialogPrm(6).Data);
 rawSamplerSpec = block.DialogPrm(7).Data;
 samplerSpec = normalizeSamplerSpec(rawSamplerSpec);
 requestedSampler = samplerSpec.name;
-[samplerSpec, resumedConfiguration] = resumeSamplerConfiguration( ...
+[samplerSpec, resumedConfiguration, directions] = resumeSamplerConfiguration( ...
     samplerSpec, storage, directions, objective);
 [sampler, samplerName, samplerDecision] = ...
     makeSampler(samplerSpec, directions, nTrials, samplerSpec.seed);
@@ -252,7 +252,7 @@ block.Dwork(22).Data = 0;
 block.Dwork(23).Data = 0;
 end
 
-function [spec, resumed] = resumeSamplerConfiguration( ...
+function [spec, resumed, directions] = resumeSamplerConfiguration( ...
         spec, storage, directions, objective)
 resumed = false;
 if strlength(storage) == 0 || ...
@@ -262,12 +262,7 @@ end
 
 saved = optuna.loadStudy(storage=storage);
 validateSessionExperiment(storage, spec.parameters, objective);
-if ~isequal(reshape(string(saved.Directions), 1, []), ...
-        reshape(string(directions), 1, []))
-    error('optuna:simulink:OptunaResumeDirections', ...
-        ['The saved study uses different objective directions. ' ...
-        'Select a new Study HDF5 file for this experiment.']);
-end
+directions = saved.Directions;
 if ~isfield(saved.UserAttrs, "auto_sampler_decision")
     return
 end

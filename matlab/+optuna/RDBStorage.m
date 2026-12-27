@@ -329,6 +329,20 @@ classdef RDBStorage < optuna.BaseStorage
             storage=obj.PythonStorage;
         end
 
+        function requireTransferableAttributes(obj,id)
+            obj.requireJsonRoundTrip(obj.PythonStorage.get_study_user_attrs(int64(id)));
+            studyAttrs = py.dict(obj.PythonStorage.get_study_system_attrs(int64(id)));
+            studyAttrs.pop('study:metric_names',py.None);
+            obj.requireJsonRoundTrip(studyAttrs);
+            trials=cell(obj.PythonStorage.get_all_trials(int64(id),pyargs('deepcopy',false)));
+            for index=1:numel(trials)
+                obj.requireJsonRoundTrip(trials{index}.user_attrs);
+                trialAttrs = py.dict(trials{index}.system_attrs);
+                trialAttrs.pop('optuna_matlab:trial_metadata',py.None);
+                obj.requireJsonRoundTrip(trialAttrs);
+            end
+        end
+
         function [userAttrs,systemAttrs,metricNames]=transferStudyAttributes(obj,id)
             raw=obj.PythonStorage.get_study_system_attrs(int64(id));
             metricNames=string.empty;
@@ -354,7 +368,7 @@ classdef RDBStorage < optuna.BaseStorage
             end
         end
 
-        function writeStudySnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,trials,records,create,created)
+        function writeStudySnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,trials,records,append)
             templates=cell(1,numel(trials));
             for index=1:numel(trials)
                 if trials(index).Number~=index-1
@@ -362,28 +376,29 @@ classdef RDBStorage < optuna.BaseStorage
                 end
                 templates{index}=obj.pythonTrial(trials(index),records{index});
             end
-            if create
-                id=obj.create_new_study(directions,name);
-                created();
-                existing=optuna.FrozenTrial.empty(0,1);
+            if obj.writeTransactionalSnapshot(name,directions,userAttrs,systemAttrs,metricNames,templates,append)
+                return
+            end
+            if ~append
+                try
+                    id=obj.create_new_study(directions,name);
+                catch cause
+                    if contains(cause.message,"DuplicatedStudyError") || ...
+                            cause.identifier=="optuna:DuplicatedStudyError"
+                        error("optuna:DuplicatedStudyError", ...
+                            "Study '%s' already exists. Set Append=true to update it.",name);
+                    end
+                    rethrow(cause)
+                end
+                existing={};
             else
                 id=obj.get_study_id_from_name(name);
-                existing=obj.get_all_trials(id);
+                existing=cell(obj.PythonStorage.get_all_trials(int64(id),pyargs('deepcopy',false)));
                 if ~isequal(optuna.StudyDirection.toStorage(obj.get_study_directions(id)),directions) || ...
                         numel(existing)>numel(trials)
                     error("optuna:StorageConflict", "Destination study history differs.");
                 end
-                for index=1:numel(existing)
-                    old=existing(index);
-                    next=trials(index);
-                    final=ismember(old.State,["COMPLETE","PRUNED","FAIL"]);
-                    if old.Number~=next.Number || ...
-                            (final && (old.State~=next.State || ~isequaln(old.Values,next.Values))) || ...
-                            (old.State=="RUNNING" && next.State=="WAITING")
-                        error("optuna:StorageConflict", ...
-                            "Destination trial %d differs from the source.",next.Number);
-                    end
-                end
+                obj.checkTransferPrefix(existing,templates);
             end
             for key=reshape(string(fieldnames(userAttrs)),1,[])
                 obj.set_study_user_attr(id,key,userAttrs.(key));
@@ -397,13 +412,19 @@ classdef RDBStorage < optuna.BaseStorage
             for index=1:numel(trials)
                 template=templates{index};
                 if index>numel(existing)
+                    current=cell(obj.PythonStorage.get_all_trials(int64(id), ...
+                        pyargs('deepcopy',false)));
+                    if numel(current)~=index-1
+                        error("optuna:StorageConflict", "Destination was changed during transfer.");
+                    end
+                    obj.checkTransferPrefix(current,templates);
                     trialId=obj.PythonStorage.create_new_trial(int64(id),template);
                     if double(obj.PythonStorage.get_trial(trialId).number)~=trials(index).Number
                         error("optuna:StorageConflict", "Destination was changed during transfer.");
                     end
-                elseif ismember(existing(index).State,["WAITING","RUNNING"])
+                elseif ~logical(existing{index}.state.is_finished())
                     trialId=obj.get_trial_id_from_study_id_trial_number(id,trials(index).Number);
-                    obj.updateTransferredTrial(trialId,template,existing(index).State);
+                    obj.updateTransferredTrial(trialId,template,existing{index});
                 end
             end
         end
@@ -422,31 +443,181 @@ classdef RDBStorage < optuna.BaseStorage
     end
 
     methods (Access=private)
-        function updateTransferredTrial(obj,id,trial,previousState)
-            keys=cell(py.list(trial.params.keys()));
+        function written = writeTransactionalSnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,templates,append)
+            if ~logical(py.builtins.hasattr(obj.PythonStorage,'engine'))
+                written = false;
+                return
+            end
+            dialect = string(py.builtins.getattr(obj.PythonStorage.engine.dialect,"name"));
+            written = ismember(dialect,["sqlite","postgresql","mysql"]);
+            if ~written
+                return
+            end
+            code = [
+                obj.transferComparisonCode()
+                "from optuna.storages._rdb import models"
+                "from optuna.storages._rdb.storage import _create_scoped_session"
+                "from optuna.study import StudyDirection"
+                "from sqlalchemy import bindparam, text"
+                "def write(session):"
+                "    tables = 'studies study_directions study_user_attributes study_system_attributes trials trial_params trial_values trial_user_attributes trial_system_attributes trial_intermediate_values'.split()"
+                "    dialect = storage.engine.dialect.name"
+                "    if dialect == 'sqlite':"
+                "        session.execute(text('BEGIN IMMEDIATE'))"
+                "    elif dialect == 'postgresql':"
+                "        session.execute(text('LOCK TABLE ' + ', '.join(tables) + ' IN SHARE ROW EXCLUSIVE MODE'))"
+                "    else:"
+                "        session.connection(execution_options={'isolation_level': 'SERIALIZABLE'})"
+                "        sql = 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN :tables'"
+                "        engines = session.execute(text(sql).bindparams(bindparam('tables', expanding=True)), {'tables': tables}).scalars().all()"
+                "        if len(engines) != len(tables) or any(e != 'InnoDB' for e in engines):"
+                "            return 'unsupported'"
+                "    study = models.StudyModel.find_by_name(study_name, session)"
+                "    if append and study is None:"
+                "        return 'missing'"
+                "    if not append:"
+                "        if study is not None:"
+                "            return 'duplicate'"
+                "        entries = [models.StudyDirectionModel(objective=i, direction=StudyDirection[d.upper()]) for i, d in enumerate(directions)]"
+                "        study = models.StudyModel(study_name=study_name, directions=entries)"
+                "        session.add(study)"
+                "        session.flush()"
+                "    study_id = study.study_id"
+                "    rows = session.query(models.TrialModel).filter_by(study_id=study_id).order_by(models.TrialModel.number).all()"
+                "    old = [storage._build_frozen_trial_from_trial_model(row) for row in rows]"
+                "    actual_directions = [d.direction.name.lower() for d in sorted(study.directions, key=lambda d: d.objective)]"
+                "    conflict = actual_directions != list(directions) or len(old) > len(templates)"
+                "    if not conflict:"
+                "        conflict = any(not compatible(previous, next_trial, i) for i, (previous, next_trial) in enumerate(zip(old, templates)))"
+                "    if not conflict:"
+                "        for model, attrs in [(models.StudyUserAttributeModel, user_attrs), (models.StudySystemAttributeModel, system_attrs)]:"
+                "            for key, value in attrs.items():"
+                "                attribute = model.find_by_study_and_key(study, key, session)"
+                "                if attribute is None:"
+                "                    attribute = model(study_id=study_id, key=key)"
+                "                    session.add(attribute)"
+                "                attribute.value_json = json.dumps(value)"
+                "        for i, trial in enumerate(templates):"
+                "            if i >= len(rows):"
+                "                storage._get_prepared_new_trial(study_id, trial, session)"
+                "                continue"
+                "            row, previous = rows[i], old[i]"
+                "            if previous.state.is_finished():"
+                "                continue"
+                "            for key in trial.params.keys() - previous.params.keys():"
+                "                dist = trial.distributions[key]"
+                "                storage._set_trial_param_without_commit(session, row.trial_id, key, dist.to_internal_repr(trial.params[key]), dist)"
+                "            for step in trial.intermediate_values.keys() - previous.intermediate_values.keys():"
+                "                storage._set_trial_intermediate_value_without_commit(session, row.trial_id, step, trial.intermediate_values[step])"
+                "            for model, field in [(models.TrialUserAttributeModel, 'user_attrs'), (models.TrialSystemAttributeModel, 'system_attrs')]:"
+                "                current, proposed = getattr(previous, field), getattr(trial, field)"
+                "                for key in proposed.keys() - current.keys():"
+                "                    storage._set_trial_attr_without_commit(session, model, row.trial_id, key, proposed[key])"
+                "            if previous.values is None and trial.values is not None:"
+                "                for objective, value in enumerate(trial.values):"
+                "                    storage._set_trial_value_without_commit(session, row, objective, value)"
+                "            if row.state != trial.state:"
+                "                row.state = trial.state"
+                "                row.datetime_start = trial.datetime_start"
+                "                row.datetime_complete = trial.datetime_complete"
+                "    return 'conflict' if conflict else 'written'"
+                "with _create_scoped_session(storage.scoped_session) as session:"
+                "    result = write(session)"
+                ];
+            studySystemAttrs=obj.toPythonValue(systemAttrs);
+            if ~isempty(metricNames)
+                studySystemAttrs{'study:metric_names'}=py.list(cellstr(metricNames));
+            end
+            result = string(pyrun(join(code,newline),"result",storage=obj.PythonStorage, ...
+                study_name=char(name),directions=py.list(cellstr(directions)), ...
+                user_attrs=obj.toPythonValue(userAttrs),system_attrs=studySystemAttrs, ...
+                templates=py.list(templates),append=append));
+            switch result
+                case "unsupported"
+                    written = false;
+                case "conflict"
+                    error("optuna:StorageConflict", "Destination study history differs.");
+                case "duplicate"
+                    error("optuna:DuplicatedStudyError", ...
+                        "Study '%s' already exists. Set Append=true to update it.",name);
+                case "missing"
+                    obj.get_study_id_from_name(name);
+                    error("optuna:StorageConflict", "Destination study changed during transfer.");
+            end
+        end
+
+        function checkTransferPrefix(obj, existing, templates)
+            if isempty(existing)
+                return
+            end
+            code = [obj.transferComparisonCode(); ...
+                "result = next((i for i, (old, trial) in enumerate(zip(existing, templates)) if not compatible(old, trial, i)), -1)"];
+            conflict = double(pyrun(join(code,newline),"result", ...
+                existing=py.list(existing),templates=py.list(templates(1:numel(existing)))));
+            if conflict>=0
+                error("optuna:StorageConflict", ...
+                    "Destination trial %d differs from the source.",conflict);
+            end
+        end
+
+        function code = transferComparisonCode(~)
+            code = [
+                "import json"
+                "from optuna.trial import TrialState"
+                "def equal(a, b):"
+                "    if type(a) is dict and type(b) is dict:"
+                "        return a.keys() == b.keys() and all(equal(a[k], b[k]) for k in a)"
+                "    if type(a) is list and type(b) is list:"
+                "        return len(a) == len(b) and all(equal(x, y) for x, y in zip(a, b))"
+                "    if type(a) in (float, int) and type(b) in (float, int):"
+                "        return a == b or (a != a and b != b)"
+                "    return type(a) is type(b) and a == b"
+                "def compatible(old, trial, number):"
+                "    final = old.state.is_finished()"
+                "    if old.number != number:"
+                "        return False"
+                "    if (final and old.state != trial.state) or (old.state == TrialState.RUNNING and trial.state == TrialState.WAITING):"
+                "        return False"
+                "    if (final or old.values is not None) and not equal(old.values, trial.values):"
+                "        return False"
+                "    for field in ('params', 'distributions', 'user_attrs', 'system_attrs', 'intermediate_values'):"
+                "        existing, proposed = getattr(old, field), getattr(trial, field)"
+                "        if final and existing.keys() != proposed.keys():"
+                "            return False"
+                "        for key, value in existing.items():"
+                "            if key not in proposed:"
+                "                return False"
+                "            if not (value == proposed[key] if field == 'distributions' else equal(value, proposed[key])):"
+                "                return False"
+                "    return True"
+                ];
+        end
+
+        function updateTransferredTrial(obj,id,trial,previous)
+            keys=cell(py.list(py.set(trial.params.keys()).difference(previous.params.keys())));
             for index=1:numel(keys)
                 key=keys{index};
                 dist=trial.distributions{key};
                 obj.PythonStorage.set_trial_param(int64(id),key, ...
                     dist.to_internal_repr(trial.params{key}),dist);
             end
-            steps=cell(py.list(trial.intermediate_values.keys()));
+            steps=cell(py.list(py.set(trial.intermediate_values.keys()).difference(previous.intermediate_values.keys())));
             for index=1:numel(steps)
                 step=steps{index};
                 obj.PythonStorage.set_trial_intermediate_value(int64(id),step, ...
                     trial.intermediate_values{step});
             end
-            keys=cell(py.list(trial.user_attrs.keys()));
+            keys=cell(py.list(py.set(trial.user_attrs.keys()).difference(previous.user_attrs.keys())));
             for index=1:numel(keys)
                 key=keys{index};
                 obj.PythonStorage.set_trial_user_attr(int64(id),key,trial.user_attrs{key});
             end
-            keys=cell(py.list(trial.system_attrs.keys()));
+            keys=cell(py.list(py.set(trial.system_attrs.keys()).difference(previous.system_attrs.keys())));
             for index=1:numel(keys)
                 key=keys{index};
                 obj.PythonStorage.set_trial_system_attr(int64(id),key,trial.system_attrs{key});
             end
-            if obj.pythonEnumName(trial.state)~=previousState
+            if obj.pythonEnumName(trial.state)~=obj.pythonEnumName(previous.state)
                 obj.setTransferredState(int64(id),trial);
             end
         end
@@ -707,6 +878,16 @@ classdef RDBStorage < optuna.BaseStorage
                 best,obj.fromPythonJson(source.user_attrs), ...
                 0,NaT,double(py.builtins.getattr(source,"_study_id")), ...
                 directions=names);
+        end
+
+        function requireJsonRoundTrip(obj,raw)
+            encoded=char(jsonencode(obj.fromPythonJson(raw)));
+            code = [obj.transferComparisonCode(); ...
+                "preserved = equal(raw, json.loads(encoded))"];
+            if ~logical(pyrun(join(code,newline),"preserved",raw=raw,encoded=encoded))
+                error("optuna:Storage", ...
+                    "Study or trial attributes would change during JSON conversion.");
+            end
         end
 
         function attrs=transferStudyAttributeDict(obj,raw)

@@ -6,9 +6,9 @@ arguments
     options.to_storage
     options.to_study_name (1,1) string = string(missing)
 end
-target=optuna.internal.studyStorage(options.to_storage);
 source=optuna.load_study(study_name=options.from_study_name, ...
     storage=options.from_storage);
+target=optuna.internal.studyStorage(options.to_storage);
 name=options.to_study_name;
 if ismissing(name), name=source.Name; end
 if isa(target,"optuna.RDBStorage")

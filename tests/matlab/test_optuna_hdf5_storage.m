@@ -367,9 +367,8 @@ value = (x - 0.3)^2 + (y + 0.7)^2;
 end
 
 function path = temporaryPath(testCase)
-path = string(tempname("C:\temp")) + ".h5";
-addTeardown(testCase, @() deleteIfPresent(path));
-addTeardown(testCase, @() deleteIfPresent(path + ".bak"));
+folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path = fullfile(string(folder.Folder),"study.h5");
 end
 
 function deleteIfPresent(path)
@@ -433,4 +432,50 @@ study.ask();
 verifyEqual(testCase, checkpointBytes(path), before);
 persisted = optuna.load_study(storage=path);
 verifyEmpty(testCase, persisted.TrialTable);
+end
+
+function testStaleWriterPreservesBothCopies(testCase)
+folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path = fullfile(string(folder.Folder),"study.h5");
+writer = optuna.Study(StoragePath=path, AutoSave=false);
+writer.save();
+stale = optuna.Study(StoragePath=path, AutoSave=false);
+writer.tell(writer.ask(),1);
+writer.save();
+stale.tell(stale.ask(),2);
+verifyError(testCase,@() stale.save(),"optuna:StorageConflict");
+verifyEqual(testCase,optuna.load_study(storage=path).TrialTable.Value,1);
+copyfile(path+".bak",fullfile(string(folder.Folder),"backup.h5"));
+verifyEqual(testCase,optuna.load_study(storage=fullfile(string(folder.Folder), ...
+    "backup.h5")).TrialTable.Value,1);
+export = fullfile(string(folder.Folder),"stale.h5");
+stale.save(Storage=export);
+verifyEqual(testCase,optuna.load_study(storage=export).TrialTable.Value,2);
+end
+
+function testResumeOptionsAndStoredDirections(testCase)
+folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path = fullfile(string(folder.Folder),"study.h5");
+study = optuna.create_study(storage=path,direction="maximize",AutoSave=false);
+study.save();
+progress = @(snapshot) disp(snapshot.TrialNumber);
+resumed = optuna.create_study(storage=path,direction="minimize", ...
+    load_if_exists=true,AutoSave=false,SaveEvery=1,ProgressFcn=progress);
+verifyFalse(testCase,resumed.AutoSave);
+verifyEqual(testCase,resumed.SaveEvery,1);
+verifyEqual(testCase,resumed.ProgressFcn,progress);
+verifyEqual(testCase,resumed.Directions,"maximize");
+end
+
+function testSessionCannotReplaceStudyFiles(testCase)
+folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path = fullfile(string(folder.Folder),"study.h5");
+options = optuna.OptimizeOptions(MaxTrials=2,StoragePath=path,AutoSave=false);
+session = optuna.OptimizationSession(@(v) v.x, ...
+    optuna.OptimizationParameter("x",Minimum=0,Maximum=1),options);
+verifyError(testCase,@() session.save(fullfile(string(folder.Folder),".","study.h5")), ...
+    "optuna:SessionStorage");
+verifyError(testCase,@() session.save(path+".bak"),"optuna:SessionStorage");
+verifyFalse(testCase,isfile(path));
+verifyFalse(testCase,isfile(path+".bak"));
 end

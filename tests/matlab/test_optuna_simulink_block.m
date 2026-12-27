@@ -30,6 +30,38 @@ verifyEqual(testCase,status(end),1); verifyLessThan(testCase,best(end),0.1);
 verifyGreaterThan(testCase,sum(updates),0);
 clear cleanup; closeModel(m);
 end
+function testLegacyBlockResumeHonorsAutoSave(testCase)
+folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path = fullfile(string(folder.Folder),"study.h5");
+study = optuna.Study(StoragePath=path,AutoSave=false,Sampler=optuna.RandomSampler(3));
+study.save();
+m = "optuna_legacy_resume_test";
+cleanup = onCleanup(@() closeModel(m));
+new_system(m);
+block = optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="optuna_quadratic", ...
+    NumTrials=2,SampleTime_s=0.1,StoragePath=path,AutoSave=false, ...
+    SaveEvery=1,Sampler="random",Seed=3,Save=false);
+modelWorkspace = get_param(m,"ModelWorkspace");
+calls = 0;
+assignin(modelWorkspace,"resumeObjective",@objective);
+set_param(block,"objective_fcn","resumeObjective");
+add_block('simulink/Sources/Constant',m+"/Trigger",'Value','1');
+add_line(m,'Trigger/1','Optuna Optimization/1');
+add_block('simulink/Sinks/To Workspace',m+"/Status", ...
+    'VariableName','legacy_resume_status','SaveFormat','Array');
+add_line(m,'Optuna Optimization/3','Status/1');
+out = sim(m,'StopTime','1.0','ReturnWorkspaceOutputs','on');
+assert(isempty(out.ErrorMessage),'%s',out.ErrorMessage);
+verifyEqual(testCase,calls,2);
+verifyEmpty(testCase,optuna.load_study(storage=path).TrialTable);
+clear cleanup;
+
+    function value = objective(trial)
+        calls = calls+1;
+        value = optuna_quadratic(trial);
+    end
+end
+
 function testSimulinkOutputsLiveParetoEvolution(testCase)
 m="optuna_pareto_block_test"; cleanup=onCleanup(@()closeModel(m)); new_system(m);
 optuna.simulink.buildOptunaBlock(m,ObjectiveFcn="optuna_biobjective",NumTrials=12, ...
