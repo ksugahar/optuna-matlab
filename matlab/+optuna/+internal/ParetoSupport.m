@@ -327,8 +327,9 @@ classdef ParetoSupport
             values = values(keep,:);
             trialNumbers = trialNumbers(keep);
         end
+    end
 
-
+    methods (Static)
         function selected = selectByParetoHV(values,directions,count)
             [rank,~]=optuna.internal.ParetoSupport.rankAndCrowding(values,directions);
             selected=false(size(values,1),1);
@@ -346,7 +347,9 @@ classdef ParetoSupport
                 end
             end
         end
+    end
 
+    methods (Static,Access=private)
         function selected = greedyHVSubset(values, directions, count)
             % Match Optuna HSSP's forward greedy hypervolume selection.
             signs = ones(1, numel(directions));
