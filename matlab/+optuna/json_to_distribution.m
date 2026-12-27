@@ -26,7 +26,13 @@ switch name
             attributes.low,attributes.high,Log=attributes.log, ...
             Step=attributes.step);
     case "CategoricalDistribution"
-        distribution=optuna.CategoricalDistribution(attributes.choices);
+        choices=attributes.choices;
+        % jsondecode collapses [null] to a numeric missing value.
+        if isnumeric(choices) && (isempty(choices) || isscalar(choices) && isnan(choices)) && ...
+                ~isempty(regexp(char(encoded),'"choices"\s*:\s*\[\s*null\s*\]',"once"))
+            choices={[]};
+        end
+        distribution=optuna.CategoricalDistribution(choices);
     case "UniformDistribution"
         distribution=optuna.FloatDistribution( ...
             attributes.low,attributes.high);

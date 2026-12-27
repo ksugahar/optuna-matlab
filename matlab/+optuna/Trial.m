@@ -177,7 +177,6 @@ classdef Trial < optuna.BaseTrial
             end
             obj.FixedParameterNames=names;
             obj.FixedParameterValues=values;
-            obj.setInternalAttribute("fixed_params",names);
         end
 
         function setStorageParameter(obj,name,value,distribution)

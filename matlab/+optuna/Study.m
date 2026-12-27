@@ -201,10 +201,16 @@ classdef Study < handle
                 number=obj.TrialNumberData(waiting);
                 trial=optuna.Trial(obj,number);
                 claimedAt=trial.startTimeSerial();
-                trial.restoreSnapshot(obj.freezeTrial(number));
-                trial.markRunning(claimedAt);
                 rows=obj.QueueParamTable.TrialNumber==number;
                 queuedParams=obj.QueueParamTable(rows,:);
+                snapshot=obj.freezeTrial(number);
+                if ~isfield(snapshot.SystemAttrs,"fixed_params")
+                    % Older MATLAB checkpoints stored only the queue rows.
+                    obj.recordFixedParameters(number,queuedParams.Name,queuedParams.Value);
+                    snapshot=obj.freezeTrial(number);
+                end
+                trial.restoreSnapshot(snapshot);
+                trial.markRunning(claimedAt);
                 trial.setFixedParameters(queuedParams.Name,queuedParams.Value);
                 obj.TrialStateData(waiting)="RUNNING";
                 obj.TrialStateCounts(3)=obj.TrialStateCounts(3)+1;
@@ -306,11 +312,31 @@ classdef Study < handle
         function enqueueTrial(obj,params,options)
             arguments
                 obj
-                params (1,1) struct
+                params (1,1)
                 options.UserAttrs (1,1) struct = struct()
                 options.SkipIfExists (1,1) logical = false
             end
-            if options.SkipIfExists && obj.containsParameterSet(params)
+            if isstruct(params)
+                names=string(fieldnames(params));
+                fixedValues=struct2cell(params);
+            elseif isa(params,"dictionary")
+                if isConfigured(params)
+                    rawNames=keys(params);
+                    if ~isstring(rawNames)
+                        error("optuna:FixedParameter","Dictionary keys must be strings.");
+                    end
+                    names=rawNames(:);
+                    fixedValues=values(params,"cell");
+                    fixedValues=fixedValues(:);
+                else
+                    names=strings(0,1);
+                    fixedValues=cell(0,1);
+                end
+            else
+                error("optuna:FixedParameter", ...
+                    "Enqueued parameters must be a scalar struct or dictionary.");
+            end
+            if options.SkipIfExists && obj.containsParameterSet(names,fixedValues)
                 return
             end
             number=obj.NextTrialNumber;
@@ -318,11 +344,10 @@ classdef Study < handle
             notATime=NaN;
             obj.appendTrialRecord(number,"WAITING",NaN,notATime, ...
                 notATime,NaN,struct(),table(),"");
-            names=string(fieldnames(params));
             for index=1:numel(names)
-                value=params.(names(index));
-                obj.QueueParamTable(end+1,:)={number,names(index),{value}};
+                obj.QueueParamTable(end+1,:)={number,names(index),fixedValues(index)};
             end
+            obj.recordFixedParameters(number,names,fixedValues);
             attrNames=string(fieldnames(options.UserAttrs));
             for index=1:numel(attrNames)
                 obj.UserAttrTable(end+1,:)={number,attrNames(index), ...
@@ -333,7 +358,7 @@ classdef Study < handle
         function enqueue_trial(obj,params,options)
             arguments
                 obj
-                params (1,1) struct
+                params (1,1)
                 options.UserAttrs (1,1) struct = struct()
                 options.SkipIfExists (1,1) logical = false
             end
@@ -922,11 +947,9 @@ classdef Study < handle
                 obj.addTrial(trials(index),OriginalNames=names.Params, ...
                     OriginalUserAttrNames=names.User,OriginalSystemAttrNames=names.System, ...
                     OriginalUserAttrSource=names.UserSource,OriginalSystemAttrSource=names.SystemSource);
-                fixed=trials(index).SystemAttrs;
-                if trials(index).State=="WAITING" && isfield(fixed,"fixed_params")
-                    for key=reshape(string(fieldnames(fixed.fixed_params)),1,[])
-                        obj.QueueParamTable(end+1,:)={index-1,key,{fixed.fixed_params.(key)}};
-                    end
+                for item=1:numel(names.FixedNames)
+                    obj.QueueParamTable(end+1,:)={index-1,names.FixedNames(item), ...
+                        names.FixedValues(item)};
                 end
             end
         end
@@ -2489,22 +2512,39 @@ classdef Study < handle
             end
         end
 
-        function result=containsParameterSet(obj,params)
+        function recordFixedParameters(obj,number,names,values)
+            pairs=strings(numel(names),1);
+            for index=1:numel(names)
+                pairs(index)=string(jsonencode(names(index)))+":"+ ...
+                    string(jsonencode(values{index}));
+            end
+            encoded="{"+join(pairs(:).',",")+"}";
+            if isempty(pairs), encoded="{}"; end
+            obj.SystemAttrTable(end+1,:)={number,"fixed_params",encoded};
+            obj.SystemAttrIndex.append(number,height(obj.SystemAttrTable));
+        end
+
+        function result=containsParameterSet(obj,names,values)
             result=false;
-            target=orderfields(params);
+            [targetNames,order]=sort(names(:));
+            targetValues=values(order);
             for index=1:numel(obj.TrialNumberData)
                 number=obj.TrialNumberData(index);
                 if obj.TrialStateData(index)=="WAITING"
                     rows=obj.QueueParamTable.TrialNumber==number;
-                    candidate=struct();
-                    for row=find(rows)'
-                        candidate.(obj.QueueParamTable.Name(row))= ...
-                            obj.QueueParamTable.Value{row};
-                    end
+                    candidateNames=obj.QueueParamTable.Name(rows);
+                    candidateValues=obj.QueueParamTable.Value(rows);
                 else
-                    candidate=obj.TrialParamsData{index};
+                    rows=obj.ParamIndex.lookup(obj.ParamTrialNumberData,number);
+                    candidateNames=obj.ParamNameData(rows);
+                    keys=optuna.Trial.claimKeys(candidateNames);
+                    params=obj.TrialParamsData{index};
+                    candidateValues=arrayfun(@(key)params.(key),keys(:), ...
+                        UniformOutput=false);
                 end
-                if isequaln(orderfields(candidate),target)
+                [candidateNames,order]=sort(candidateNames(:));
+                if isequal(candidateNames,targetNames) && ...
+                        isequaln(candidateValues(order),targetValues)
                     result=true;
                     return
                 end

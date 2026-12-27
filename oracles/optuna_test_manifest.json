@@ -1419,6 +1419,27 @@
       "file": "test_optuna_storage_bridge.m",
       "oracle": "",
       "scope": "MATLAB regression with isolated fixtures",
+      "test": "testPythonEnqueueSurvivesClaimAndAppend"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testMatlabEnqueuePreservesOriginalNames"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testSingletonNoneCategoricalSurvivesTransfers"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
       "test": "testEmptyJSONArrayAndObjectSurviveRoundTrips"
     },
     {

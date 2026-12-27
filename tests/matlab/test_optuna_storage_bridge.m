@@ -259,6 +259,90 @@ value=pyrun("v=optuna.load_study(study_name='single_list',storage=u).user_attrs[
 verifyEqual(testCase,double(value),9);
 end
 
+function testPythonEnqueueSurvivesClaimAndAppend(testCase)
+[~,location,folder]=databaseFixture(testCase);
+name="python-queue";
+pyrun(["import optuna"; ...
+    "s=optuna.create_study(study_name=name,storage=url)"; ...
+    "s.enqueue_trial({'x':1.0},user_attrs={'tag':[7]})"], ...
+    name=char(name),url=char(location));
+study=optuna.load_study(study_name=name,storage=location);
+checkEnqueueTransfer(testCase,study,folder,location, ...
+    "{'x':1.0}","{'tag':[7]}");
+end
+
+function testMatlabEnqueuePreservesOriginalNames(testCase)
+[~,location,folder]=databaseFixture(testCase);
+study=optuna.Study(Name="matlab-queue",AutoSave=false);
+params=dictionary(["x","x-y"],[1,2]);
+study.enqueue_trial(params,UserAttrs=struct("tag",7));
+study.enqueue_trial(params,SkipIfExists=true);
+verifyEqual(testCase,height(study.TrialTable),1);
+study.save(Storage=location);
+study=optuna.load_study(study_name=study.Name,storage=location);
+checkEnqueueTransfer(testCase,study,folder,location, ...
+    "{'x':1,'x-y':2}","{'tag':7}");
+study.enqueue_trial(params,SkipIfExists=true);
+verifyEqual(testCase,height(study.TrialTable),1);
+end
+
+function checkEnqueueTransfer(testCase,study,folder,location,fixed,attrs)
+store=optuna.RDBStorage(location);
+cleanup=onCleanup(@()store.dispose());
+for state=["WAITING","RUNNING","COMPLETE"]
+    switch state
+        case "WAITING"
+            waiting=fullfile(folder,"claim.h5");
+            study.save(Storage=waiting);
+            study=optuna.load_study(storage=waiting);
+        case "RUNNING"
+            trial=study.ask();
+            verifyEqual(testCase,trial.suggest_float("x",0,3),1);
+            if contains(fixed,"x-y")
+                verifyEqual(testCase,trial.suggest_float("x-y",0,3),2);
+            end
+        case "COMPLETE"
+            study.tell(trial,1);
+    end
+    study.save(Storage=store,Append=true);
+    checkpoint=fullfile(folder,state+".h5");
+    study.save(Storage=checkpoint);
+    destination="sqlite:///"+replace(fullfile(folder,state+".db"),"\","/");
+    optuna.copy_study(from_study_name=study.Name, ...
+        from_storage=checkpoint,to_storage=destination);
+    verifyTrue(testCase,logical(comparePythonStudies(study.Name,location,destination)));
+    valid=pyrun(["import ast, optuna"; ...
+        "t=optuna.load_study(study_name=name,storage=url).trials[0]"; ...
+        "valid=t.state.name==state and t.system_attrs['fixed_params']==ast.literal_eval(fixed) and t.user_attrs==ast.literal_eval(attrs)"], ...
+        "valid",name=char(study.Name),url=char(destination), ...
+        state=char(state),fixed=char(fixed),attrs=char(attrs));
+    verifyTrue(testCase,logical(valid),state);
+end
+end
+
+function testSingletonNoneCategoricalSurvivesTransfers(testCase)
+[~,location,folder]=databaseFixture(testCase);
+for spec=["[None]","['']","[None,1]","['a',None]","[None,None]"]
+    name="cat"+string(matlab.lang.makeValidName(spec));
+    pyrun(["import ast, optuna"; ...
+        "s=optuna.create_study(study_name=name,storage=url)"; ...
+        "s.optimize(lambda t: 1.0 if t.suggest_categorical('c',ast.literal_eval(spec)) is None else 0.0,n_trials=3)"], ...
+        name=char(name),url=char(location),spec=char(spec));
+    study=optuna.load_study(study_name=name,storage=location);
+    if spec=="[None]"
+        trial=study.ask();
+        verifyEqual(testCase,trial.suggest_categorical("c",{[]}),[]);
+        study.tell(trial,1);
+    end
+    study.save(Storage=location,Append=true);
+    checkpoint=fullfile(folder,name+".h5");
+    study.save(Storage=checkpoint);
+    destination="sqlite:///"+replace(fullfile(folder,name+".db"),"\","/");
+    optuna.copy_study(from_study_name=name,from_storage=checkpoint,to_storage=destination);
+    verifyTrue(testCase,logical(comparePythonStudies(name,location,destination)),spec);
+end
+end
+
 function same=comparePythonStudies(name,source,destination)
 same=pyrun(["import optuna"; ...
     "a,b=[optuna.load_study(study_name=name,storage=u) for u in (source,destination)]"; ...
