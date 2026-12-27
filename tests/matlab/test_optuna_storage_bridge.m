@@ -278,7 +278,10 @@ params=dictionary(["x","x-y"],[1,2]);
 study.enqueue_trial(params,UserAttrs=struct("tag",7));
 study.enqueue_trial(params,SkipIfExists=true);
 verifyEqual(testCase,height(study.TrialTable),1);
-study.save(Storage=location);
+store=optuna.RDBStorage(location);
+cleanup=onCleanup(@()store.dispose());
+study.save(Storage=store);
+clear cleanup
 study=optuna.load_study(study_name=study.Name,storage=location);
 checkEnqueueTransfer(testCase,study,folder,location, ...
     "{'x':1,'x-y':2}","{'tag':7}");
@@ -311,9 +314,9 @@ for state=["WAITING","RUNNING","COMPLETE"]
     optuna.copy_study(from_study_name=study.Name, ...
         from_storage=checkpoint,to_storage=destination);
     verifyTrue(testCase,logical(comparePythonStudies(study.Name,location,destination)));
-    valid=pyrun(["import ast, optuna"; ...
+    valid=pyrun(["import ast, json, optuna"; ...
         "t=optuna.load_study(study_name=name,storage=url).trials[0]"; ...
-        "valid=t.state.name==state and t.system_attrs['fixed_params']==ast.literal_eval(fixed) and t.user_attrs==ast.literal_eval(attrs)"], ...
+        "valid=t.state.name==state and json.dumps(t.system_attrs['fixed_params'],sort_keys=True)==json.dumps(ast.literal_eval(fixed),sort_keys=True) and t.user_attrs==ast.literal_eval(attrs)"], ...
         "valid",name=char(study.Name),url=char(destination), ...
         state=char(state),fixed=char(fixed),attrs=char(attrs));
     verifyTrue(testCase,logical(valid),state);
@@ -322,6 +325,8 @@ end
 
 function testSingletonNoneCategoricalSurvivesTransfers(testCase)
 [~,location,folder]=databaseFixture(testCase);
+store=optuna.RDBStorage(location);
+cleanup=onCleanup(@()store.dispose());
 for spec=["[None]","['']","[None,1]","['a',None]","[None,None]"]
     name="cat"+string(matlab.lang.makeValidName(spec));
     pyrun(["import ast, optuna"; ...
@@ -334,7 +339,7 @@ for spec=["[None]","['']","[None,1]","['a',None]","[None,None]"]
         verifyEqual(testCase,trial.suggest_categorical("c",{[]}),[]);
         study.tell(trial,1);
     end
-    study.save(Storage=location,Append=true);
+    study.save(Storage=store,Append=true);
     checkpoint=fullfile(folder,name+".h5");
     study.save(Storage=checkpoint);
     destination="sqlite:///"+replace(fullfile(folder,name+".db"),"\","/");
