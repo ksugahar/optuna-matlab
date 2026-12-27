@@ -195,21 +195,77 @@ verifyTrue(testCase,contains(failure,"transfer abort fixture"),failure);
 verifyEqual(testCase,readUpstream("sqlite",location,study.Name,"read"),previous);
 end
 
-function testLossyJSONIsRejectedBeforeTargetCreation(testCase)
-[~,location,folder] = databaseFixture(testCase);
-pyrun(["import optuna"; ...
-    "study = optuna.create_study(study_name='typed', storage=location)"; ...
-    "study.set_user_attr('data', {'null': None, 'singleton': [7], 'a-b': 1})"], ...
-    location=char(location));
-path = fullfile(folder,"typed.h5");
-verifyError(testCase,@() optuna.copy_study(from_study_name="typed", ...
-    from_storage=location,to_storage=path),"optuna:Storage");
-verifyFalse(testCase,isfile(path));
-dbPath = fullfile(folder,"typed.db");
-destination = "sqlite:///"+replace(dbPath, "\", "/");
-verifyError(testCase,@() optuna.copy_study(from_study_name="typed", ...
-    from_storage=location,to_storage=destination),"optuna:Storage");
-verifyFalse(testCase,isfile(dbPath));
+function testPythonStudyAttributesSurviveTransfers(testCase)
+[~,~,folder]=databaseFixture(testCase);
+kinds=["plain","con1","con2","nsga2","nsga3","grid","cma","enqueue", ...
+    "single_list","none_attr","matlab_attr","metric","pruned","cat_int"];
+for k=kinds
+    u="sqlite:///"+replace(fullfile(folder,k+".db"),"\","/");
+ pyrun(["import optuna, warnings"
+ "optuna.logging.set_verbosity(40); warnings.simplefilter('ignore')"
+ "S=optuna.samplers; o2=k in('nsga2','nsga3')"
+ "sm={'con1':S.TPESampler(seed=1,constraints_func=lambda t:(t.params['x']-1.5,)),'con2':S.TPESampler(seed=1,constraints_func=lambda t:(t.params['x']-1.5,-1.0)),'nsga2':S.NSGAIISampler(seed=1,population_size=4),'nsga3':S.NSGAIIISampler(seed=1,population_size=4),'grid':S.GridSampler({'x':[0.0,1.0,2.0],'y':[1.0]})}.get(k)"
+ "if k=='cma': sm=S.CmaEsSampler(seed=1,n_startup_trials=1)"
+ "sm=sm or S.RandomSampler(seed=1)"
+ "st=optuna.create_study(study_name=k,storage=u,sampler=sm,directions=['minimize']*(2 if o2 else 1))"
+ "if k=='enqueue': st.enqueue_trial({'x':1.0})"
+ "if k=='single_list': st.set_user_attr('v',[7])"
+ "if k=='none_attr': st.set_user_attr('v',None)"
+ "if k=='matlab_attr': st.set_user_attr('v',{'a':[1,2],'b':'s'})"
+ "if k=='metric': st.set_metric_names(['loss'])"
+ "def f(t):"
+ "    x=t.suggest_float('x',0,3); y=t.suggest_float('y',0,1)"
+ "    if k=='cat_int': t.suggest_categorical('c',[1,'a',None]); t.suggest_int('n',1,9); t.suggest_float('l-r',1e-5,1,log=True)"
+ "    if k=='pruned':"
+ "        t.report(x,1)"
+ "        if t.number%2: raise optuna.TrialPruned()"
+ "    return (x,y) if o2 else x+y"
+ "st.optimize(f,n_trials=3 if k=='grid' else 10)"
+ "st.set_user_attr('a-b', [7])"
+ "st.set_user_attr('a_b', None)"],k=char(k),u=char(u));
+    checkpoint=fullfile(folder,k+".h5");
+    optuna.copy_study(from_study_name=k,from_storage=u,to_storage=checkpoint);
+    for source=[u,checkpoint]
+        destination="sqlite:///"+replace(string(tempname(folder))+".db","\","/");
+        optuna.copy_study(from_study_name=k,from_storage=source,to_storage=destination);
+        verifyTrue(testCase,logical(comparePythonStudies(k,u,destination)),k);
+    end
+    sampler=[];
+    if k=="plain"
+        sampler=optuna.RandomSampler(1);
+    end
+    study=optuna.load_study(study_name=k,storage=u,sampler=sampler);
+    trial=study.ask();
+    trial.suggest_float("x",0,3);
+    trial.suggest_float("y",0,1);
+    study.tell(trial,ones(1,numel(study.Directions)));
+    database=optuna.RDBStorage(u);
+    cleanup=onCleanup(@() database.dispose());
+    study.save(Storage=database,Append=true);
+    count=pyrun("n=len(optuna.load_study(study_name=k,storage=u).trials)", ...
+        "n",k=char(k),u=char(u));
+    verifyEqual(testCase,double(count),height(study.TrialTable));
+    clear cleanup
+end
+study=optuna.load_study(study_name="single_list", ...
+    storage="sqlite:///"+replace(fullfile(folder,"single_list.db"),"\","/"));
+study.set_user_attr("v",9);
+edited=fullfile(folder,"edited.h5");
+study.save(Storage=edited);
+destination="sqlite:///"+replace(fullfile(folder,"edited.db"),"\","/");
+optuna.copy_study(from_study_name=study.Name,from_storage=edited,to_storage=destination);
+value=pyrun("v=optuna.load_study(study_name='single_list',storage=u).user_attrs['v']", ...
+    "v",u=char(destination));
+verifyEqual(testCase,double(value),9);
+end
+
+function same=comparePythonStudies(name,source,destination)
+same=pyrun(["import optuna"; ...
+    "a,b=[optuna.load_study(study_name=name,storage=u) for u in (source,destination)]"; ...
+    "def trial(t):"; ...
+    "    return (t.number,t.state,t.values,t.params,t.distributions,t.user_attrs,t.system_attrs,t.intermediate_values)"; ...
+    "same=(a.user_attrs,a._storage.get_study_system_attrs(a._study_id),[trial(t) for t in a.trials])==(b.user_attrs,b._storage.get_study_system_attrs(b._study_id),[trial(t) for t in b.trials])"], ...
+    "same",name=char(name),source=char(source),destination=char(destination));
 end
 
 function testEmptyJSONArrayAndObjectSurviveRoundTrips(testCase)

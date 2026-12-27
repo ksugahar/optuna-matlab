@@ -329,21 +329,7 @@ classdef RDBStorage < optuna.BaseStorage
             storage=obj.PythonStorage;
         end
 
-        function requireTransferableAttributes(obj,id)
-            obj.requireJsonRoundTrip(obj.PythonStorage.get_study_user_attrs(int64(id)));
-            studyAttrs = py.dict(obj.PythonStorage.get_study_system_attrs(int64(id)));
-            studyAttrs.pop('study:metric_names',py.None);
-            obj.requireJsonRoundTrip(studyAttrs);
-            trials=cell(obj.PythonStorage.get_all_trials(int64(id),pyargs('deepcopy',false)));
-            for index=1:numel(trials)
-                obj.requireJsonRoundTrip(trials{index}.user_attrs);
-                trialAttrs = py.dict(trials{index}.system_attrs);
-                trialAttrs.pop('optuna_matlab:trial_metadata',py.None);
-                obj.requireJsonRoundTrip(trialAttrs);
-            end
-        end
-
-        function [userAttrs,systemAttrs,metricNames]=transferStudyAttributes(obj,id)
+        function [userAttrs,systemAttrs,metricNames,attributeSource]=transferStudyAttributes(obj,id)
             raw=obj.PythonStorage.get_study_system_attrs(int64(id));
             metricNames=string.empty;
             metricKey='study:metric_names';
@@ -352,8 +338,9 @@ classdef RDBStorage < optuna.BaseStorage
                 raw=py.dict(raw);
                 raw.pop(metricKey);
             end
-            systemAttrs=obj.transferStudyAttributeDict(raw);
-            userAttrs=obj.transferStudyAttributeDict(obj.PythonStorage.get_study_user_attrs(int64(id)));
+            [systemAttrs,~,systemSource]=obj.importDict(raw);
+            [userAttrs,~,userSource]=obj.importDict(obj.PythonStorage.get_study_user_attrs(int64(id)));
+            attributeSource=struct("User",userSource,"System",systemSource);
         end
 
         function key=transferIdentity(obj)
@@ -368,7 +355,9 @@ classdef RDBStorage < optuna.BaseStorage
             end
         end
 
-        function writeStudySnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,trials,records,append)
+        function writeStudySnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,trials,records,append,attributeSource)
+            userAttrs=obj.studyAttributeDict(userAttrs,attributeSource.User);
+            systemAttrs=obj.studyAttributeDict(systemAttrs,attributeSource.System);
             templates=cell(1,numel(trials));
             for index=1:numel(trials)
                 if trials(index).Number~=index-1
@@ -400,11 +389,11 @@ classdef RDBStorage < optuna.BaseStorage
                 end
                 obj.checkTransferPrefix(existing,templates);
             end
-            for key=reshape(string(fieldnames(userAttrs)),1,[])
-                obj.set_study_user_attr(id,key,userAttrs.(key));
+            for key=cell(py.list(userAttrs.keys()))
+                obj.PythonStorage.set_study_user_attr(int64(id),key{1},userAttrs{key{1}});
             end
-            for key=reshape(string(fieldnames(systemAttrs)),1,[])
-                obj.set_study_system_attr(id,key,systemAttrs.(key));
+            for key=cell(py.list(systemAttrs.keys()))
+                obj.PythonStorage.set_study_system_attr(int64(id),key{1},systemAttrs{key{1}});
             end
             if ~isempty(metricNames)
                 obj.set_study_system_attr(id,"study:metric_names",cellstr(metricNames));
@@ -524,13 +513,13 @@ classdef RDBStorage < optuna.BaseStorage
                 "with _create_scoped_session(storage.scoped_session) as session:"
                 "    result = write(session)"
                 ];
-            studySystemAttrs=obj.toPythonValue(systemAttrs);
+            studySystemAttrs=systemAttrs;
             if ~isempty(metricNames)
                 studySystemAttrs{'study:metric_names'}=py.list(cellstr(metricNames));
             end
             result = string(pyrun(join(code,newline),"result",storage=obj.PythonStorage, ...
                 study_name=char(name),directions=py.list(cellstr(directions)), ...
-                user_attrs=obj.toPythonValue(userAttrs),system_attrs=studySystemAttrs, ...
+                user_attrs=userAttrs,system_attrs=studySystemAttrs, ...
                 templates=py.list(templates),append=append));
             switch result
                 case "unsupported"
@@ -716,12 +705,18 @@ classdef RDBStorage < optuna.BaseStorage
                 distributions=py.dict;
                 for item=record.params
                     key=char(item{1}.name);
-                    params{key}=obj.toPythonValue(item{1}.value);
-                    distributions{key}=obj.DistributionsModule.json_to_distribution(item{1}.distribution);
+                    distribution=obj.DistributionsModule.json_to_distribution(item{1}.distribution);
+                    distributions{key}=distribution;
+                    if isa(distribution,"py.optuna.distributions.CategoricalDistribution") && ...
+                            isempty(item{1}.value) && ~ischar(item{1}.value)
+                        params{key}=py.None;
+                    else
+                        params{key}=obj.toPythonValue(item{1}.value);
+                    end
                 end
                 userAttrs=obj.recordAttributes(record.user_attrs);
                 systemAttrs=obj.recordAttributes(record.system_attrs);
-                if isfield(record,"queued")
+                if isfield(record,"queued") && ~logical(py.operator.contains(systemAttrs,"fixed_params"))
                     fixed=py.dict;
                     for index=1:height(record.queued)
                         key=char(record.queued.Name(index));
@@ -736,7 +731,9 @@ classdef RDBStorage < optuna.BaseStorage
                         ~isequaln(reshape(obj.fromPythonJson(systemAttrs{key}),1,[]),source.Constraints)
                     error("optuna:Storage", "Conflicting constraints on trial %d.",source.Number);
                 end
-                systemAttrs{key}=py.list(num2cell(source.Constraints));
+                if ~logical(py.operator.contains(systemAttrs,key))
+                    systemAttrs{key}=py.list(num2cell(source.Constraints));
+                end
             end
             if nargin>2
                 metadata=struct();
@@ -795,15 +792,16 @@ classdef RDBStorage < optuna.BaseStorage
 
         function [trial,originalNames]=frozenTrial(obj,source)
             [params,paramsMap]=obj.importDict(source.params);
-            [userAttrs,userMap]=obj.importDict(source.user_attrs);
+            [userAttrs,userMap,userSource]=obj.importDict(source.user_attrs);
             rawSystemAttrs=py.dict(source.system_attrs);
             key='optuna_matlab:trial_metadata';
             metadata=struct();
             if logical(py.operator.contains(rawSystemAttrs,key))
                 metadata=obj.fromPythonJson(rawSystemAttrs.pop(key));
             end
-            [systemAttrs,systemMap]=obj.importDict(rawSystemAttrs);
-            originalNames=struct("Params",paramsMap,"User",userMap,"System",systemMap);
+            [systemAttrs,systemMap,systemSource]=obj.importDict(rawSystemAttrs);
+            originalNames=struct("Params",paramsMap,"User",userMap,"System",systemMap, ...
+                "UserSource",userSource,"SystemSource",systemSource);
             constraintPresent=isfield(systemAttrs,"constraints");
             constraintValues=[];
             if constraintPresent
@@ -880,22 +878,11 @@ classdef RDBStorage < optuna.BaseStorage
                 directions=names);
         end
 
-        function requireJsonRoundTrip(obj,raw)
-            encoded=char(jsonencode(obj.fromPythonJson(raw)));
-            code = [obj.transferComparisonCode(); ...
-                "preserved = equal(raw, json.loads(encoded))"];
-            if ~logical(pyrun(join(code,newline),"preserved",raw=raw,encoded=encoded))
-                error("optuna:Storage", ...
-                    "Study or trial attributes would change during JSON conversion.");
-            end
-        end
-
-        function attrs=transferStudyAttributeDict(obj,raw)
-            [attrs,names]=obj.importDict(raw);
-            for key=reshape(string(fieldnames(names)),1,[])
-                if key~=names.(key)
-                    error("optuna:Storage", "Study attribute '%s' has no MATLAB field representation.",names.(key));
-                end
+        function result=studyAttributeDict(obj,attrs,records)
+            result=py.dict;
+            for key=reshape(string(fieldnames(attrs)),1,[])
+                [name,encoded]=optuna.Study.encodeAttribute(key,attrs.(key),records);
+                result{char(name)}=obj.JsonModule.loads(char(encoded));
             end
         end
 
@@ -906,15 +893,20 @@ classdef RDBStorage < optuna.BaseStorage
             end
         end
 
-        function [value,original]=importDict(obj,source)
+        function [value,original,records]=importDict(obj,source)
             names=cellfun(@string,cell(py.list(source.keys())));
             keys=optuna.Trial.claimKeys(names);
             value=struct();
             original=struct();
+            records=struct();
             for index=1:numel(keys)
                 key=keys(index);
                 value.(key)=obj.fromPythonJson(source{char(names(index))});
                 original.(key)=names(index);
+                if nargout>2
+                    records.(key)=struct("Name",names(index),"JSON", ...
+                        string(obj.JsonModule.dumps(source{char(names(index))})));
+                end
             end
         end
 

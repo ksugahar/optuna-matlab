@@ -1412,7 +1412,7 @@
       "file": "test_optuna_storage_bridge.m",
       "oracle": "",
       "scope": "MATLAB regression with isolated fixtures",
-      "test": "testLossyJSONIsRejectedBeforeTargetCreation"
+      "test": "testPythonStudyAttributesSurviveTransfers"
     },
     {
       "classification": "matlab-integration",

@@ -1660,7 +1660,7 @@ classdef TPESampler < optuna.BaseSampler
 
         function token = token(~, value)
             if isnumeric(value) && isscalar(value)
-                token = "numeric:" + string(value, "%.17g");
+                token = "numeric:" + string(sprintf("%.17g",value));
             else
                 token = string(jsonencode(value));
             end

@@ -30,10 +30,9 @@ if isa(storage,"optuna.RDBStorage")
     study=optuna.Study(Name=name, Directions=storage.get_study_directions(id), ...
         Sampler=options.sampler, Pruner=options.pruner, AutoSave=autoSave, ...
         SaveEvery=options.SaveEvery, ProgressFcn=options.ProgressFcn);
-    storage.requireTransferableAttributes(id);
     [trials,originalNames]=storage.get_all_trials(id);
-    [userAttrs,systemAttrs,metricNames]=storage.transferStudyAttributes(id);
-    study.restoreDatabase(trials,originalNames,userAttrs,systemAttrs,metricNames);
+    [userAttrs,systemAttrs,metricNames,attributeSource]=storage.transferStudyAttributes(id);
+    study.restoreDatabase(trials,originalNames,userAttrs,systemAttrs,metricNames,attributeSource);
     return
 end
 if ~isfile(storage) && ~isfile(storage+".bak")

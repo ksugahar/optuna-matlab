@@ -31,6 +31,7 @@ classdef Study < handle
     end
 
     properties (Access=private)
+        AttributeSource struct = struct("User",struct(),"System",struct())
         StorageFingerprint (1,1) string = ""
         StorageRevisionKnown (1,1) logical = false
         PendingRelativeProposals = []
@@ -832,6 +833,30 @@ classdef Study < handle
                 "ObjectiveTable", obj.ObjectiveTable, ...
                 "SamplerStateTable", obj.SamplerStateTable, ...
                 "QueueParamTable",obj.QueueParamTable);
+            key="optuna_matlab_attribute_source";
+            if isfield(StudyData.SystemAttrs,key)
+                error("optuna:Storage","Study system attribute '%s' is reserved.",key);
+            end
+            if ~isempty(fieldnames(obj.AttributeSource.User)) || ...
+                    ~isempty(fieldnames(obj.AttributeSource.System))
+                attributeSource=obj.AttributeSource;
+                groups=["User","System"];
+                values={obj.UserAttrs,obj.SystemAttrs};
+                for index=1:numel(groups)
+                    group=groups(index);
+                    records=attributeSource.(group);
+                    attrs=values{index};
+                    for field=reshape(string(fieldnames(records)),1,[])
+                        if isfield(attrs,field)
+                            [~,records.(field).JSON]=obj.encodeAttribute(field,attrs.(field),records);
+                        else
+                            records=rmfield(records,field);
+                        end
+                    end
+                    attributeSource.(group)=records;
+                end
+                StudyData.SystemAttrs.(key)=jsonencode(attributeSource);
+            end
             targetPath = optuna.Study.canonicalStoragePath(path);
             folder = fileparts(targetPath);
             if ~isfolder(folder)
@@ -879,10 +904,11 @@ classdef Study < handle
             end
             storage.writeStudySnapshot(name,obj.Directions,obj.UserAttrs, ...
                 obj.SystemAttrs,obj.MetricNames,obj.get_trials(),snapshot.trials, ...
-                append);
+                append,obj.AttributeSource);
         end
 
-        function restoreDatabase(obj,trials,originalNames,userAttrs,systemAttrs,metricNames)
+        function restoreDatabase(obj,trials,originalNames,userAttrs,systemAttrs,metricNames,attributeSource)
+            obj.AttributeSource=attributeSource;
             obj.UserAttrs=userAttrs;
             obj.SystemAttrs=systemAttrs;
             if ~isempty(metricNames)
@@ -894,7 +920,8 @@ classdef Study < handle
                 end
                 names=originalNames{index};
                 obj.addTrial(trials(index),OriginalNames=names.Params, ...
-                    OriginalUserAttrNames=names.User,OriginalSystemAttrNames=names.System);
+                    OriginalUserAttrNames=names.User,OriginalSystemAttrNames=names.System, ...
+                    OriginalUserAttrSource=names.UserSource,OriginalSystemAttrSource=names.SystemSource);
                 fixed=trials(index).SystemAttrs;
                 if trials(index).State=="WAITING" && isfield(fixed,"fixed_params")
                     for key=reshape(string(fieldnames(fixed.fixed_params)),1,[])
@@ -1623,6 +1650,11 @@ classdef Study < handle
             obj.ConstraintCountTable = data.ConstraintCountTable;
             obj.UserAttrs = data.UserAttrs;
             obj.SystemAttrs = data.SystemAttrs;
+            key="optuna_matlab_attribute_source";
+            if isfield(obj.SystemAttrs,key)
+                obj.AttributeSource=jsondecode(obj.SystemAttrs.(key));
+                obj.SystemAttrs=rmfield(obj.SystemAttrs,key);
+            end
             obj.MetricNames = string(data.MetricNames);
             obj.ObjectiveTable = data.ObjectiveTable;
             obj.SamplerStateTable = data.SamplerStateTable;
@@ -1757,6 +1789,8 @@ classdef Study < handle
                 options.OriginalNames (1,1) struct = struct()
                 options.OriginalUserAttrNames (1,1) struct = struct()
                 options.OriginalSystemAttrNames (1,1) struct = struct()
+                options.OriginalUserAttrSource (1,1) struct = struct()
+                options.OriginalSystemAttrSource (1,1) struct = struct()
             end
             if frozen.State=="COMPLETE" && ...
                     (numel(frozen.Values)~=numel(obj.Directions) || ...
@@ -1830,10 +1864,10 @@ classdef Study < handle
             end
             obj.UserAttrTable=obj.appendImportedAttributes( ...
                 obj.UserAttrTable,number,frozen.UserAttrs, ...
-                options.OriginalUserAttrNames);
+                options.OriginalUserAttrNames,options.OriginalUserAttrSource);
             obj.SystemAttrTable=obj.appendImportedAttributes( ...
                 obj.SystemAttrTable,number,frozen.SystemAttrs, ...
-                options.OriginalSystemAttrNames);
+                options.OriginalSystemAttrNames,options.OriginalSystemAttrSource);
             obj.UserAttrIndex.invalidate();
             obj.SystemAttrIndex.invalidate();
             if frozen.ConstraintPresent
@@ -2505,8 +2539,10 @@ classdef Study < handle
                 rows=reshape(index.lookup( ...
                     source.TrialNumber,trialNumber),1,[]);
             end
-            for row=rows
-                attrs.(matlab.lang.makeValidName(source.Name(row)))= ...
+            keys=optuna.Trial.claimKeys(source.Name(rows));
+            for index=1:numel(rows)
+                row=rows(index);
+                attrs.(keys(index))= ...
                     jsondecode(source.ValueJSON(row));
             end
         end
@@ -2543,20 +2579,37 @@ classdef Study < handle
         end
 
         function target=appendImportedAttributes( ...
-                ~,target,number,attrs,originalNames)
+                ~,target,number,attrs,originalNames,source)
             names=string(fieldnames(attrs));
             for name=reshape(names,1,[])
                 storedName=name;
                 if isfield(originalNames,name)
                     storedName=string(originalNames.(name));
                 end
-                target(end+1,:)={number,storedName, ...
-                    string(jsonencode(attrs.(name)))}; %#ok<AGROW>
+                [~,encoded]=optuna.Study.encodeAttribute(name,attrs.(name),source);
+                target(end+1,:)={number,storedName,encoded}; %#ok<AGROW>
             end
         end
     end
 
     methods (Static, Hidden)
+        function [name,encoded]=encodeAttribute(key,value,source)
+            name=key;
+            if isfield(source,key)
+                original=source.(key);
+                name=string(original.Name);
+                if isequaln(value,jsondecode(original.JSON))
+                    encoded=string(original.JSON);
+                    return
+                end
+            end
+            try
+                encoded=string(jsonencode(value));
+            catch exception
+                error("optuna:Storage","Cannot encode attribute '%s': %s",name,exception.message);
+            end
+        end
+
         function path = canonicalStoragePath(path)
             file = java.io.File(char(path));
             if ~file.isAbsolute()

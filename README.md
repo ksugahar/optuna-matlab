@@ -212,8 +212,7 @@ including after restarting MATLAB. The transfer checks existing trials
 before updating unfinished trials and appending new ones. SQLite,
 PostgreSQL, and MySQL with InnoDB apply the transfer in a transaction.
 Use a single writer during transfers with Journal or a backend without
-transfer transactions. The bridge checks attribute JSON before transfer
-and rejects attributes that would change during conversion. `load_study` and
+transfer transactions. The bridge preserves original attribute keys and JSON values across transfers. `load_study` and
 `copy_study` also accept SQLite, PostgreSQL and MySQL URLs, and
 `optuna.JournalStorage` objects. Use the direct storage API for live per-trial
 sharing.

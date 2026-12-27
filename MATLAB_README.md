@@ -98,8 +98,7 @@ Use `study.save(Storage=db,Append=true)` for an existing database study.
 The transfer checks the destination trials before filling missing fields
 in unfinished trials and appending trials with their original numbers.
 Use one writer for transfers to JournalStorage or a database without
-transfer transactions. The bridge rejects attribute JSON it cannot
-preserve before creating the destination.
+transfer transactions. The bridge preserves original attribute keys and JSON values across transfers.
 `optuna.load_study(study_name=name,storage=db)` loads the history into
 memory with a fresh MATLAB sampler.
 `optuna.copy_study(from_study_name=name,from_storage=db,to_storage="study.h5")`

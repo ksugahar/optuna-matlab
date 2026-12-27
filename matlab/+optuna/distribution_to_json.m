@@ -17,7 +17,19 @@ switch name
         attributes=struct("log",distribution.log,"step",distribution.step, ...
             "low",distribution.low,"high",distribution.high);
     case "CategoricalDistribution"
-        attributes=struct("choices",{distribution.choices});
+        choices=distribution.choices;
+        tokens=strings(1,numel(choices));
+        for index=1:numel(choices)
+            choice=optuna.internal.DistributionCodec.choiceAt(choices,index);
+            if isempty(choice) && ~ischar(choice)
+                tokens(index)="null";
+            else
+                tokens(index)=string(jsonencode(choice));
+            end
+        end
+        encoded=string('{"name":"CategoricalDistribution","attributes":{"choices":[') + ...
+            strjoin(tokens,",") + "]}}";
+        return
     case {"UniformDistribution","LogUniformDistribution"}
         attributes=struct("low",distribution.low,"high",distribution.high);
     case "DiscreteUniformDistribution"
