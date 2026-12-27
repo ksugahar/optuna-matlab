@@ -33,6 +33,7 @@ classdef Study < handle
     properties (Access=private)
         StorageFingerprint (1,1) string = ""
         StorageRevisionKnown (1,1) logical = false
+        PendingRelativeProposals = []
         FinishedSinceSave (1,1) double = 0
         NextTrialNumber (1,1) double = 0
         StopRequested (1,1) logical = false
@@ -213,18 +214,24 @@ classdef Study < handle
                 obj.TrialErrorData(waiting)="";
                 obj.TrialTableDirty=true;
             end
-            if obj.SamplerHasBeforeTrial
-                obj.Sampler.beforeTrial(obj, trial);
-            end
-            if ~isempty(fieldnames(fixedDistributions))
-                obj.suggestFixedDistributions(trial, fixedDistributions);
-            end
-            if ~isempty(waiting) || ~isempty(fieldnames(fixedDistributions))
-                obj.updateTrialSnapshot(trial);
-            end
-
-            if ~isempty(obj.ProgressFcn)
-                obj.reportProgress("TRIAL_STARTED", trial);
+            try
+                if obj.SamplerHasBeforeTrial
+                    obj.Sampler.beforeTrial(obj, trial);
+                end
+                if ~isempty(fieldnames(fixedDistributions))
+                    obj.suggestFixedDistributions(trial, fixedDistributions);
+                end
+                if ~isempty(waiting) || ~isempty(fieldnames(fixedDistributions))
+                    obj.updateTrialSnapshot(trial);
+                end
+                if ~isempty(obj.ProgressFcn)
+                    obj.reportProgress("TRIAL_STARTED", trial);
+                end
+            catch cause
+                if obj.TrialStateData(obj.trialRow(trial.Number))=="RUNNING"
+                    obj.finishTrial(trial,"FAIL",NaN,string(cause.message),false);
+                end
+                rethrow(cause)
             end
         end
 
@@ -726,6 +733,9 @@ classdef Study < handle
                 message = "Recovered stale RUNNING trial after timeout.";
             end
             trialNumbers = obj.TrialNumberData(rows);
+            for number = reshape(trialNumbers,1,[])
+                obj.removePendingRelativeProposal(number);
+            end
             obj.TrialStateCounts(3)=obj.TrialStateCounts(3)-sum(rows);
             obj.TrialStateData(rows) = "FAIL";
             obj.TrialValueData(rows) = NaN;
@@ -1872,6 +1882,20 @@ classdef Study < handle
             obj.addTrials(trials);
         end
 
+        function recordPendingRelativeProposal(obj,number,names,values)
+            if isempty(obj.PendingRelativeProposals)
+                obj.PendingRelativeProposals=containers.Map('KeyType','double','ValueType','any');
+            end
+            obj.PendingRelativeProposals(number)=struct("names",names,"values",{values});
+        end
+
+        function proposal=pendingRelativeProposal(obj,number)
+            proposal=struct("names",strings(1,0),"values",{{}});
+            if ~isempty(obj.PendingRelativeProposals) && isKey(obj.PendingRelativeProposals,number)
+                proposal=obj.PendingRelativeProposals(number);
+            end
+        end
+
         function recordSamplerState(obj, sampler, schema, trialNumber, ...
                 generation, state)
             if ~isstruct(state) || ~isscalar(state)
@@ -2124,7 +2148,16 @@ classdef Study < handle
                 any(obj.ConstraintCountTable.Count > 0);
         end
 
-        function finishTrial(obj, trial, state, value, message)
+        function removePendingRelativeProposal(obj,number)
+            if ~isempty(obj.PendingRelativeProposals) && isKey(obj.PendingRelativeProposals,number)
+                remove(obj.PendingRelativeProposals,number);
+            end
+        end
+
+        function finishTrial(obj, trial, state, value, message, notify)
+            if nargin<6
+                notify=true;
+            end
             obj.ensureTrialOwnership(trial);
             rows = obj.trialRow(trial.Number);
             if numel(rows) ~= 1
@@ -2175,7 +2208,13 @@ classdef Study < handle
             obj.TrialParamsData{rows}=trial.Params;
             obj.TrialIntermediateData{rows}=trial.IntermediateValues;
             obj.TrialTableDirty=true;
+            obj.removePendingRelativeProposal(trial.Number);
             obj.FinishedSinceSave = obj.FinishedSinceSave + 1;
+            if ~notify
+                % A failed ask must not call a sampler that did not finish
+                % preparing the trial, or invoke the failing callback again.
+                return
+            end
             if obj.SamplerHasAfterTrial
                 try
                     obj.Sampler.afterTrial(obj, trial);

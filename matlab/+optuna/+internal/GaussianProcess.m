@@ -1,13 +1,14 @@
 classdef GaussianProcess
     %GAUSSIANPROCESS Toolbox-free Optuna GP regression (optuna/_gp/gp.py, MIT).
     methods (Static)
-        function [model, theta] = fit(x, y, categorical, deterministic, initialTheta)
+        function [model, theta] = fit(x, y, categorical, deterministic, initialTheta, optimizer)
             arguments
                 x double
                 y double
                 categorical logical
                 deterministic (1,1) logical = false
                 initialTheta double = zeros(0,1)
+                optimizer (1,1) function_handle = @optuna.internal.gpQuasiNewton
             end
             if isempty(x) || size(x,1) ~= numel(y) || ...
                     size(x,2) ~= numel(categorical) || any(~isfinite(x),"all") || any(isnan(y),"all")
@@ -26,17 +27,25 @@ classdef GaussianProcess
                 start = defaults;
             end
             objective = @(t)optuna.internal.GaussianProcess.loss(t,x,standardized,categorical,deterministic);
-            [theta, success] = optuna.internal.gpQuasiNewton(objective,start,lo,hi,1e-2);
+            [theta, success] = optimizer(objective,start,lo,hi,1e-2);
             if ~success && ~isequal(start,defaults)
-                [theta, success] = optuna.internal.gpQuasiNewton(objective,defaults,lo,hi,1e-2);
+                [theta, success] = optimizer(objective,defaults,lo,hi,1e-2);
             end
             if ~success
-                theta = defaults;
+                theta = optuna.internal.GaussianProcess.fallbackTheta(dims);
+                deterministic = false;
             end
             [~, ~, factor, alpha] = optuna.internal.GaussianProcess.loss( ...
                 theta,x,standardized,categorical,deterministic);
             model = struct("x",x,"categorical",categorical,"theta",theta,"factor",factor, ...
                 "alpha",alpha,"center",center,"scale",scale);
+        end
+
+        function theta = fallbackTheta(dims)
+            warning("optuna:GPFitFailed", ...
+                "Kernel parameter optimization failed. Using the default kernel parameters.");
+            % Unit length scales, kernel scale and observation noise.
+            theta = [zeros(dims+1,1); log1p(-1e-6)];
         end
 
         function [z, center, scale] = standardize(y)

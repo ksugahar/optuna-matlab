@@ -151,6 +151,7 @@ classdef GPSampler < optuna.BaseSampler
             values=obj.sampleRelative(study,searchSpace,observations, ...
                 objectives,numbers,pending);
             trial.setRelativeParameters(searchSpace,values,"gp");
+            study.recordPendingRelativeProposal(trial.Number,[searchSpace.name],values);
             if isscalar(study.Directions)
                 acquisition="expected_improvement";
             else
@@ -835,15 +836,21 @@ classdef GPSampler < optuna.BaseSampler
             starts=[candidates(starts,:);warmStarts];
             grids=cell(1,numel(searchSpace));
             continuous=true(size(grids));
+            wide=zeros(size(grids));
             for axis=1:numel(grids)
                 distribution=searchSpace(axis).distribution;
                 if distribution.kind=="categorical"
                     grids{axis}=0:numel(distribution.choices)-1;
                 elseif isfinite(distribution.step)
-                    raw=distribution.low:distribution.step:distribution.high;
-                    grids{axis}=obj.encodeNumeric(raw,distribution);
+                    count=round((distribution.high-distribution.low)/distribution.step)+1;
+                    if count>16
+                        wide(axis)=count;
+                    else
+                        raw=distribution.low+(0:count-1)*distribution.step;
+                        grids{axis}=obj.encodeNumeric(raw,distribution);
+                    end
                 end
-                continuous(axis)=isempty(grids{axis});
+                continuous(axis)=isempty(grids{axis}) && wide(axis)==0;
             end
             if obj.LocalSearchCount==0, return, end
             scales=lengthScales(continuous)';
@@ -871,14 +878,30 @@ classdef GPSampler < optuna.BaseSampler
                             converged=true;
                             break
                         end
-                        grid=grids{axis};
-                        grid=grid(grid~=anchor(axis));
-                        if isempty(grid), continue, end
-                        proposals=repmat(anchor,numel(grid),1);
-                        proposals(:,axis)=grid';
-                        [value,row]=max(acquisition(proposals));
+                        if wide(axis)>0
+                            d=searchSpace(axis).distribution;
+                            encode=@(i)obj.encodeNumeric(d.low+(i-1)*d.step,d);
+                            evaluate=@(coordinate)obj.scoreGridCoordinate(acquisition,anchor,axis,coordinate);
+                            [coordinate,value]=optuna.internal.gpDiscreteLineSearch( ...
+                                evaluate,encode,wide(axis),anchor(axis),score);
+                        else
+                            grid=grids{axis};
+                            grid=grid(grid~=anchor(axis));
+                            coordinate=anchor(axis);
+                            value=score;
+                            for first=1:64:numel(grid)
+                                chunk=grid(first:min(first+63,numel(grid)));
+                                proposals=repmat(anchor,numel(chunk),1);
+                                proposals(:,axis)=chunk';
+                                [candidate,row]=max(acquisition(proposals));
+                                if candidate>value
+                                    coordinate=chunk(row);
+                                    value=candidate;
+                                end
+                            end
+                        end
                         if value>score
-                            anchor=proposals(row,:);
+                            anchor(axis)=coordinate;
                             score=value;
                             lastChanged=axis;
                         end
@@ -887,6 +910,11 @@ classdef GPSampler < optuna.BaseSampler
                 end
                 if score>best, point=anchor; best=score; end
             end
+        end
+
+        function score=scoreGridCoordinate(~,acquisition,anchor,axis,coordinate)
+            anchor(axis)=coordinate;
+            score=acquisition(anchor);
         end
 
         function [value,gradient]=acquisitionLoss(~,u,scales,anchor,continuous,acquisition,analyticGradient)
@@ -949,7 +977,7 @@ classdef GPSampler < optuna.BaseSampler
             x=zeros(numel(rows),numel(searchSpace));
             y=NaN(numel(rows),numel(study.Directions));
             for row=1:numel(rows)
-                x(row,:)=obj.encodeTrial(study,numbers(row),searchSpace);
+                x(row,:)=obj.encodeTrial(study,numbers(row),searchSpace,pending(row));
                 if ~pending(row)
                     for objective=1:numel(study.Directions)
                         mask=study.ObjectiveTable.TrialNumber==numbers(row) & ...
@@ -960,21 +988,30 @@ classdef GPSampler < optuna.BaseSampler
                     end
                 end
             end
-            keep=pending | all(~isnan(y),2);
+            keep=(pending & all(~isnan(x),2)) | (~pending & all(~isnan(y),2));
             x=x(keep,:); y=y(keep,:); numbers=numbers(keep);
             pending=pending(keep);
         end
 
-        function encoded=encodeTrial(obj,study,trialNumber,searchSpace)
+        function encoded=encodeTrial(obj,study,trialNumber,searchSpace,pending)
             encoded=zeros(1,numel(searchSpace));
+            if pending
+                proposal=study.pendingRelativeProposal(trialNumber);
+            end
             for dimension=1:numel(searchSpace)
                 row=study.ParamTable.TrialNumber==trialNumber & ...
                     study.ParamTable.Name==searchSpace(dimension).name;
-                if sum(row)~=1
+                if ~any(row) && pending
+                    index=find(proposal.names==searchSpace(dimension).name,1);
+                    if isempty(index)
+                        encoded(:)=NaN;
+                        return
+                    end
+                    value=proposal.values{index};
+                elseif sum(row)~=1
                     error("optuna:GPObservations", ...
                         "A GP intersection parameter is missing from a trial.");
-                end
-                if isfinite(study.ParamTable.ValueNumeric(row))
+                elseif isfinite(study.ParamTable.ValueNumeric(row))
                     value=study.ParamTable.ValueNumeric(row);
                 else
                     value=jsondecode(study.ParamTable.ValueText(row));

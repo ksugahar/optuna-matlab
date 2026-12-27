@@ -2265,19 +2265,29 @@ void OptunaSobolPoints(int nlhs, mxArray* plhs[], int nrhs,
             BadArgument("seed must be a uint32 scalar");
         seed = *static_cast<const std::uint32_t*>(mxGetData(prhs[3]));
     }
-    std::vector<std::uint32_t> shifts(dimension, 0);
+    if (halton) {
+        // Each base requires a permutation of that many uint32 elements.
+        constexpr std::uint32_t max_halton_base = 1u << 20;
+        if (std::any_of(directions, directions + dimension,
+                        [](std::uint32_t base) {
+                            return base < 2 || base > max_halton_base;
+                        }))
+            BadArgument("Halton bases must be in [2, 1048576]");
+    }
+    if (count == 0) {
+        plhs[0] = mxCreateDoubleMatrix(0, dimension, mxREAL);
+        return;
+    }
+    std::vector<std::uint32_t> shifts;
     std::vector<std::uint32_t> scrambled_directions;
     double scale = 1.0 / 4294967296.0;
-    if (halton) {
-        if (std::any_of(directions, directions + dimension,
-                        [](std::uint32_t base) { return base < 2; }))
-            BadArgument("Halton bases must be at least 2");
-    } else if (scrambled) {
+    if (scrambled && !halton) {
         constexpr auto bits = optuna_qmc::sobol_bits;
         for (std::size_t row = 0; row < count; ++row) {
             if (sample_ids[row] >= (std::uint32_t{1} << bits))
                 BadArgument("scrambled Sobol sample IDs must be less than 2^30");
         }
+        shifts.resize(dimension);
         scrambled_directions.resize(dimension * bits);
         optuna_qmc::scramble_sobol(directions, dimension, seed,
                                    scrambled_directions.data(), shifts.data());

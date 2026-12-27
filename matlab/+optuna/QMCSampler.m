@@ -15,6 +15,7 @@ classdef QMCSampler < optuna.BaseSampler
         AttachedStudy = []
         Restored (1,1) logical = false
         NextSampleId (1,1) double = 0
+        UsesDefaultIndependentSampler (1,1) logical = true
     end
 
     properties (Constant, Access=private)
@@ -56,6 +57,7 @@ classdef QMCSampler < optuna.BaseSampler
                         "IndependentSampler must derive from optuna.BaseSampler.");
                 end
                 obj.IndependentSampler=options.IndependentSampler;
+                obj.UsesDefaultIndependentSampler=false;
             end
         end
 
@@ -64,10 +66,10 @@ classdef QMCSampler < optuna.BaseSampler
         end
 
         function beforeTrial(obj,study,trial)
+            obj.attach(study);
             if ismethod(obj.IndependentSampler,"beforeTrial")
                 obj.IndependentSampler.beforeTrial(study,trial);
             end
-            obj.attach(study);
             searchSpace=obj.inferRelativeSearchSpace(study,trial);
             if isempty(searchSpace)
                 return
@@ -237,12 +239,23 @@ classdef QMCSampler < optuna.BaseSampler
                     string(state.schema)==obj.StateSchema && ...
                     string(state.qmc_type)==obj.QMCType && ...
                     logical(state.scramble)==obj.Scramble && ...
-                    double(state.seed)==obj.Seed;
+                    (~obj.Scramble || double(state.seed)==obj.Seed);
                 if ~valid
                     error("optuna:QMCState", ...
                         "Stored QMC sampler state is invalid or incompatible.");
                 end
                 obj.NextSampleId=double(state.next_sample_id);
+            end
+            if obj.UsesDefaultIndependentSampler && ~obj.Scramble
+                independentState=study.samplerState("random","optuna.random-sampler-state.v1");
+                seed=obj.Seed;
+                if ~isempty(independentState) && isstruct(independentState) && ...
+                        isscalar(independentState) && isfield(independentState,"seed")
+                    seed=independentState.seed;
+                end
+                if obj.IndependentSampler.Seed~=seed
+                    obj.IndependentSampler=optuna.RandomSampler(seed);
+                end
             end
             obj.Restored=true;
         end
@@ -296,6 +309,11 @@ classdef QMCSampler < optuna.BaseSampler
                     points(row,:)=obj.haltonPoint(bases,sampleIds(row));
                 end
             else
+                if any(~isfinite(sampleIds) | sampleIds<0 | ...
+                        sampleIds~=floor(sampleIds) | sampleIds>=2^32)
+                    error("optuna:QMCIndex", ...
+                        "Unscrambled Sobol sample IDs must be integers in [0,2^32).");
+                end
                 points=optuna.internal.NativeKernels.call( ...
                     "optuna.sobol.points",obj.sobolDirections(dimension),uint32(sampleIds));
             end

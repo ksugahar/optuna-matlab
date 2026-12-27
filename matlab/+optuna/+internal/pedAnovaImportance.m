@@ -16,14 +16,14 @@ elseif ~all(ismember(names, rows.Name))
 end
 names = unique(names, "stable");
 scores = zeros(size(names));
-finite = isfinite(losses);
+finite = all(isfinite(losses),2);
 numbers = numbers(finite);
-losses = losses(finite);
+losses = losses(finite,:);
 if numel(numbers) <= 1
     return
 end
-target = quantileMask(losses, options.target_quantile);
-region = quantileMask(losses, options.region_quantile);
+target = quantileMask(losses, options.target_quantile, study.Directions);
+region = quantileMask(losses, options.region_quantile, study.Directions);
 targetCount = nnz(target);
 regionCount = nnz(region);
 rows = rows(ismember(rows.TrialNumber, numbers(region)), :);
@@ -70,9 +70,16 @@ end
 scores = scores * (targetCount / regionCount)^2;
 end
 
-function keep = quantileMask(losses, quantile)
-ordered = sort(losses);
-keep = losses <= ordered(ceil(quantile * numel(ordered)));
+function keep = quantileMask(losses, quantile, directions)
+count = ceil(quantile*size(losses,1));
+if count == size(losses,1)
+    keep = true(count,1);
+elseif size(losses,2)>1
+    keep = optuna.internal.ParetoSupport.selectByParetoHV(losses,directions,count);
+else
+    ordered = sort(losses);
+    keep = losses <= ordered(count);
+end
 end
 
 function [indices, count] = gridIndices(rows, spec)

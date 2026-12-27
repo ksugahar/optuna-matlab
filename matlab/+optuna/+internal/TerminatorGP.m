@@ -61,9 +61,10 @@ classdef TerminatorGP
             end
         end
 
-        function model=fit(x,y,categorical,deterministic,previous)
+        function model=fit(x,y,categorical,deterministic,previous,optimizer)
             % These observations have already been standardized by the evaluator.
             if nargin<5, previous=[]; end
+            if nargin<6, optimizer=@optuna.internal.gpQuasiNewton; end
             defaults=[zeros(size(x,2)+1,1);log(1-0.99e-6)];
             starts=defaults;
             if ~isempty(previous)
@@ -78,12 +79,12 @@ classdef TerminatorGP
             objective=@(theta)optuna.internal.GaussianProcess.loss( ...
                 theta,x,y,categorical,deterministic);
             for start=starts
-                [theta,success]=optuna.internal.gpQuasiNewton(objective,start, ...
+                [theta,success]=optimizer(objective,start, ...
                     -inf(size(start)),inf(size(start)),1e-2);
                 if success, break, end
             end
             if ~success
-                theta=defaults;
+                theta=optuna.internal.GaussianProcess.fallbackTheta(size(x,2));
                 deterministic=false;
             end
             model=optuna.internal.TerminatorGP.model(x,y,categorical,deterministic,theta);
