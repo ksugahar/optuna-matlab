@@ -2301,6 +2301,7 @@ void OptunaSobolPoints(int nlhs, mxArray* plhs[], int nrhs,
         return;
     }
     for (std::size_t dim = 0; dim < dimension; ++dim) {
+        const std::uint32_t shift = scrambled ? shifts[dim] : 0;
         std::uint32_t previous_sample = 0;
         std::uint32_t previous_integer = 0;
         for (std::size_t row = 0; row < count; ++row) {
@@ -2322,7 +2323,7 @@ void OptunaSobolPoints(int nlhs, mxArray* plhs[], int nrhs,
                     static_cast<std::size_t>(bit) * dimension];
             } else {
                 std::uint32_t gray = sample ^ (sample >> 1U);
-                integer = shifts[dim];
+                integer = shift;
                 unsigned bit = 0;
                 while (gray != 0) {
                     if ((gray & 1U) != 0)
