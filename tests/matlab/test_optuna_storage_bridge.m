@@ -212,6 +212,29 @@ verifyError(testCase,@() optuna.copy_study(from_study_name="typed", ...
 verifyFalse(testCase,isfile(dbPath));
 end
 
+function testEmptyJSONArrayAndObjectSurviveRoundTrips(testCase)
+[~,location,folder]=databaseFixture(testCase);
+commands=["import optuna"; ...
+    "study = optuna.create_study(study_name='empty_shapes', storage=location)"; ...
+    "study.set_user_attr('empty_array', [])"; ...
+    "study.set_user_attr('empty_object', {})"];
+pyrun(commands,location=char(location));
+checkpoint=fullfile(folder,"empty_shapes.h5");
+optuna.copy_study(from_study_name="empty_shapes",from_storage=location,to_storage=checkpoint);
+for source=[location,checkpoint]
+    dbPath=string(tempname(folder))+".db";
+    destination="sqlite:///"+replace(dbPath,"\","/");
+    optuna.copy_study(from_study_name="empty_shapes",from_storage=source,to_storage=destination);
+    [arrayOk,objectOk]=pyrun(["import optuna"; ...
+        "attrs = optuna.load_study(study_name='empty_shapes', storage=location).user_attrs"; ...
+        "array_ok = attrs['empty_array'] == []"; ...
+        "object_ok = attrs['empty_object'] == {}"], ...
+        ["array_ok","object_ok"],location=char(destination));
+    verifyTrue(testCase,logical(arrayOk));
+    verifyTrue(testCase,logical(objectOk));
+end
+end
+
 function [study,location,folder] = databaseFixture(testCase)
 root=fileparts(fileparts(fileparts(mfilename("fullpath"))));
 ensureSource(root);

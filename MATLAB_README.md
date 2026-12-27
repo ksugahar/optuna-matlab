@@ -85,16 +85,32 @@ and does not require Python or SciPy at MATLAB runtime.
 Studies run in memory by default. A `.h5` `StoragePath` enables checkpoints
 every `SaveEvery` finished trials (default 10), at the end of an optimization
 or session run, and at Simulink termination. Use `AutoSave=false` to choose
-your own checkpoints with `study.save()`.
+your own checkpoints with `study.save()`. Pass `AutoSave`, `SaveEvery`,
+and `ProgressFcn` when resuming a study. Stored directions take precedence.
+If another writer changed the primary file, saving raises
+`optuna:StorageConflict`. To keep your in-memory trials, save to a new path.
+Use a separate path for an optimization session and its study checkpoint
+and backup.
 
 Pass an `optuna.RDBStorage` or `optuna.JournalStorage` object to
 `study.save(Storage=db)` to transfer the whole study to upstream Optuna.
-Repeated saves preserve trial numbers and update unfinished trials as new
-results arrive. `optuna.load_study(study_name=name,storage=db)` loads the
-history into memory with a fresh MATLAB sampler.
+Use `study.save(Storage=db,Append=true)` for an existing database study.
+The transfer checks the destination trials before filling missing fields
+in unfinished trials and appending trials with their original numbers.
+Use one writer for transfers to JournalStorage or a database without
+transfer transactions. The bridge rejects attribute JSON it cannot
+preserve before creating the destination.
+`optuna.load_study(study_name=name,storage=db)` loads the history into
+memory with a fresh MATLAB sampler.
 `optuna.copy_study(from_study_name=name,from_storage=db,to_storage="study.h5")`
 copies between HDF5 files and upstream storage. Load and copy also accept
 SQLite, PostgreSQL, and MySQL URLs.
+
+For multi-objective PED-ANOVA, the default is joint Pareto and hypervolume
+subset selection. Supply `objective_index` or `target` for scalar importance.
+Parameter plots accept the original Optuna parameter names. Optimization
+history error bars aggregate at trial numbers where at least one study
+completed a feasible trial.
 
 Use `optuna.export_study` and `optuna.import_study` for a versioned JSON
 handoff between MATLAB sessions.

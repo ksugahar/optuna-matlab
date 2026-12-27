@@ -12,6 +12,8 @@ cleanup=onCleanup(@()deleteIfPresent(output));
 [status,message]=system(sprintf('"%s" "%s" "%s"',executable,script,output));
 assertEqual(testCase,status,0,message);
 testCase.TestData.reference=jsondecode(fileread(output));
+testCase.TestData.executable=executable;
+testCase.TestData.script=script;
 clear cleanup
 end
 
@@ -70,15 +72,31 @@ end
 
 function testFitQuality(testCase)
 cases=testCase.TestData.reference.fits;
-margins=zeros(numel(cases),1);
+native=zeros(numel(cases),1);
 for index=1:numel(cases)
     trial=cases(index);
     x=reshape(trial.x,[],numel(trial.categorical));
     [~,theta]=optuna.internal.GaussianProcess.fit(x,trial.y,trial.categorical,trial.deterministic);
     z=optuna.internal.GaussianProcess.standardize(trial.y);
-    native=-optuna.internal.GaussianProcess.loss(theta,x,z,trial.categorical,trial.deterministic);
-    margins(index)=native-trial.upstream+1e-6*max(1,abs(trial.upstream));
+    % A failed deterministic fit uses the same unit noise as any failed fit.
+    fallback=all(theta(1:end-1)==0) && theta(end)==log1p(-1e-6);
+    fixedNoise=trial.deterministic && ~fallback;
+    native(index)=-optuna.internal.GaussianProcess.loss(theta,x,z,trial.categorical,fixedNoise);
+    cases(index).theta=theta;
+    cases(index).noise=1e-6+exp(theta(end))*double(~fixedNoise);
 end
+input=string(tempname)+".json";
+output=string(tempname)+".json";
+cleanupInput=onCleanup(@()deleteIfPresent(input));
+cleanupOutput=onCleanup(@()deleteIfPresent(output));
+writelines(string(jsonencode(cases)),input);
+[status,message]=system(sprintf('"%s" "%s" score-fits "%s" "%s"', ...
+    testCase.TestData.executable,testCase.TestData.script,input,output));
+assertEqual(testCase,status,0,message);
+independent=jsondecode(fileread(output));
+compare(testCase,native,independent);
+upstream=[cases.upstream].';
+margins=independent-upstream+1e-6*max(1,abs(upstream));
 verifyGreaterThanOrEqual(testCase,margins,zeros(size(margins)));
 fprintf("C2 minimum allowed margin: %.17g\n",min(margins));
 end
@@ -96,15 +114,43 @@ if isfile(path), delete(path); end
 end
 function testMixedTrace(testCase)
 % Diagnose the full mixed-space proposal trace without imposing an exact-sequence gate.
+[trace,fits]=mixedTrace(4,50);
+compare(testCase,trace(1:10,:),testCase.TestData.reference.mixed_trace.points(1:10,:));
+fprintf("Mixed trace MATLAB %s\n",jsonencode(struct("points",trace,"fits",{fits})));
+fprintf("Mixed trace upstream %s\n",jsonencode(testCase.TestData.reference.mixed_trace));
+end
+
+function testWideDiscreteTrace(testCase)
+ref=testCase.TestData.reference;
+fixture=ref.wide_discrete_search;
+grid=@(index)(index-1)/16;
+evaluate=@(point)fixture.scores(round(point*16)+1);
+[choice,score]=optuna.internal.gpDiscreteLineSearch( ...
+    evaluate,grid,17,fixture.initial,evaluate(fixture.initial));
+verifyEqual(testCase,[choice,score],[fixture.choice,fixture.score]);
+[trace,fits]=mixedTrace(16,16);
+expected=ref.wide_mixed_trace.points;
+compare(testCase,trace(1:10,:),expected(1:10,:));
+verifyTrue(testCase,all(~cellfun(@isempty,fits(11:end))));
+verifyGreaterThanOrEqual(testCase,trace(:,2),zeros(16,1));
+verifyLessThanOrEqual(testCase,trace(:,2),16*ones(16,1));
+verifyEqual(testCase,trace(:,2),round(trace(:,2)));
+fprintf("17-choice trace MATLAB %s\n",jsonencode(struct("points",trace,"fits",{fits})));
+fprintf("17-choice trace upstream %s\n",jsonencode(ref.wide_mixed_trace));
+fprintf("17-choice post-startup proposal differences %s\n", ...
+    jsonencode(trace(11:end,:)-expected(11:end,:)));
+end
+
+function [trace,fits]=mixedTrace(maxMesh,count)
 sampler=optuna.GPSampler(Seed=0,NStartupTrials=10);
 study=optuna.Study(Sampler=sampler,AutoSave=false);
-trace=zeros(50,4);
-fits=cell(50,1);
+trace=zeros(count,4);
+fits=cell(count,1);
 choices=["a","b","c"];
-for row=1:50
+for row=1:count
     trial=study.ask();
     x=trial.suggest_float("x1",0,1);
-    mesh=trial.suggest_int("x2",0,4);
+    mesh=trial.suggest_int("x2",0,maxMesh);
     mode=trial.suggest_categorical("x3",choices);
     state=sampler.Stream.State;
     trace(row,:)=[x,mesh,find(choices==mode)-1,state.index];
@@ -112,7 +158,4 @@ for row=1:50
     fits{row}=saved.objective_theta;
     study.tell(trial,(x-.3)^2+.15*(mesh-2)^2+.2*(mode~="b"));
 end
-compare(testCase,trace(1:10,:),testCase.TestData.reference.mixed_trace.points(1:10,:));
-fprintf("Mixed trace MATLAB %s\n",jsonencode(struct("points",trace,"fits",{fits})));
-fprintf("Mixed trace upstream %s\n",jsonencode(testCase.TestData.reference.mixed_trace));
 end

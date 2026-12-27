@@ -4,6 +4,11 @@
 
 - HDF5-backed studies checkpoint every `SaveEvery` finished trials (default 10) and at optimization, session, and Simulink run boundaries.
 - Transfer whole studies between MATLAB HDF5, upstream RDB, and JournalStorage using `study.save`, `load_study`, and `copy_study`.
+- Refuse stale HDF5 writes and session paths that alias a study checkpoint or backup. Respect resume options and retain stored directions.
+- Require `Append=true` for existing database studies. Compare existing trial data before writing and reject attribute JSON that cannot round-trip.
+- Match upstream GP pending-trial handling, wide discrete search and failed-fit defaults. Reject Sobol index overflow, preserve independent sampler state on unscrambled resume, and bound Halton allocations.
+- Select joint multi-objective PED-ANOVA quantiles by Pareto rank and hypervolume. Use original parameter names in plots and aggregate history error bars at feasible trial numbers.
+- Verify that staged MATLAB sources and both native build receipts belong to the expected packaging commit.
 
 ## 5.1.0
 

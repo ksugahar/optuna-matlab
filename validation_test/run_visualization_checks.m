@@ -124,14 +124,7 @@ end
 assert(isempty(failures),"%s",strjoin(failures,newline));
 
     function check(quantity,actual,expected)
-        assert(numel(actual)==numel(expected),"%s %s coordinate count differs.",name,quantity);
-        actual=double(actual(:)); expected=double(expected(:));
-        atZero=(expected==0);
-        errors=abs(actual-expected);
-        errors(~atZero)=errors(~atZero)./abs(expected(~atZero));
-        errors(atZero & actual~=0)=Inf;
-        worst=max([0;errors]);
-        assert(worst<=1e-12,"%s %s relative error %.17g exceeds 1e-12.",name,quantity,worst);
+        worst=check_visualization_coordinates(actual,expected,name+" "+quantity);
         results(end+1)=struct(plot=name,quantity=quantity,count=numel(actual),max_relative_error=worst);
     end
 

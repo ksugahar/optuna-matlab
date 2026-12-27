@@ -194,6 +194,7 @@ A writer with a stale checkpoint gets `optuna:StorageConflict` and retains
 its in-memory trials. Save those trials to a new path with
 `study.save(Storage="recovered.h5")`. Keep the `.lock` sidecar beside the
 checkpoint. The operating system releases the lock when the writer exits.
+Save optimization sessions separately from the study checkpoint and its backup.
 
 Use the pinned Python storage backend for whole-study transfer.
 
@@ -324,6 +325,10 @@ CMA-ES modes, and deterministic Sobol generation through 21,201 dimensions. Scra
 Sobol and Halton match the seeded SciPy 1.17.1 sequences. The Sobol path uses a
 checked binary conversion of SciPy 1.17.1's Joe--Kuo criterion-6 direction
 numbers and does not import Python or SciPy at MATLAB runtime.
+Unscrambled Sobol accepts point indices from 0 through `2^32-1`. On resume,
+it restores the checkpoint's independent sampler state and continues the
+same unscrambled sequence. The native Halton kernel bounds each base at
+`2^20` before allocating a permutation.
 
 ### Gaussian-process sampling
 
@@ -331,6 +336,17 @@ numbers and does not import Python or SciPy at MATLAB runtime.
 Matﾃｩrn-5/2 ARD kernel for single- and multi-objective studies, named constraints,
 and mixed search spaces without starting Python. Set `Backend="upstream-python"`
 to run the pinned upstream sampler in batch studies.
+The native backend combines pending relative proposals with observed
+parameters and skips rows that still lack a search-space coordinate.
+Wide discrete numeric dimensions use the upstream bracketed search.
+A failed kernel fit warns and uses unit inverse squared lengthscales,
+kernel scale, and observation noise.
+
+Multi-objective PED-ANOVA uses joint Pareto ranks and hypervolume subset
+selection by default. Set `objective_index` or `target` to evaluate scalar
+importance. Parameter plots use the original Optuna parameter names.
+History error bars use feasible trial numbers and omit infinities from
+the aggregate statistics.
 
 HDF5/table persistence remains a MATLAB extension. `optuna.RDBStorage`
 writes a study straight into an upstream Optuna storage through the pinned

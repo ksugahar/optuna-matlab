@@ -5,6 +5,9 @@ names=string(fieldnames(oracle));
 result=struct();
 for name=reshape(names,1,[])
     baseline=oracle.(name);
+    seeds=[baseline.runs.seed];
+    assert(isequal(sort(seeds(:)).',0:19),"optuna:GPBenchmarkSeeds", ...
+        "%s requires exactly one upstream outcome per seed from 0 through 19.",name);
     records=repmat(struct("seed",0,"best",0,"seconds",0),20,1);
     for seed=0:19
         records(seed+1)=runCase(name,seed);
@@ -13,12 +16,16 @@ for name=reshape(names,1,[])
     end
     direction=1;
     if name=="two_objective", direction=-1; end
+    [~,pairedRows]=ismember([records.seed],seeds);
+    pairedError=[records.best]-[baseline.runs(pairedRows).best];
     upstreamMedian=median([baseline.runs.best]);
     nativeMedian=median([records.best]);
     allowanceFloor=1e-6;
     allowance=max(0.05*max(0,direction*(upstreamMedian-baseline.optimum)),allowanceFloor);
     margin=allowance-direction*(nativeMedian-upstreamMedian);
     result.(name)=struct("native",records,"upstream",baseline.runs, ...
+        "paired_seeds",[records.seed],"paired_native_minus_upstream",pairedError, ...
+        "paired_max_absolute_error",max(abs(pairedError)), ...
         "optimum",baseline.optimum,"native_median",nativeMedian, ...
         "upstream_median",upstreamMedian,"allowance",allowance,"allowance_floor",allowanceFloor,"margin",margin, ...
         "passed",margin>=0);

@@ -9,10 +9,37 @@ import optuna
 import torch
 from scipy.stats import qmc
 from optuna._gp import acqf, gp, prior
+from optuna._gp.optim_mixed import _discrete_line_search
 from optuna.samplers._gp.sampler import _standardize_values
 
 torch.set_num_threads(1)
 optuna.logging.set_verbosity(optuna.logging.ERROR)
+
+
+def evaluate_fitted_theta(input_path, output_path):
+    with open(input_path, encoding="utf-8") as stream:
+        cases = json.load(stream)
+    scores = []
+    for case in cases:
+        mask = torch.as_tensor(case["categorical"], dtype=torch.bool).reshape(-1)
+        x_fit = torch.as_tensor(case["x"], dtype=torch.float64).reshape(-1, mask.numel())
+        y_fit = _standardize_values(np.asarray(case["y"], dtype=float).reshape(-1))[0]
+        fitted_theta = torch.as_tensor(case["theta"], dtype=torch.float64)
+        model = gp.GPRegressor(
+            X_train=x_fit, y_train=torch.from_numpy(y_fit), is_categorical=mask,
+            inverse_squared_lengthscales=fitted_theta[:-2].exp(),
+            kernel_scale=fitted_theta[-2].exp(),
+            noise_var=torch.tensor(case["noise"], dtype=torch.float64),
+        )
+        scores.append((model.marginal_log_likelihood() + prior.default_log_prior(model)).item())
+    with open(output_path, "w", encoding="utf-8") as stream:
+        json.dump(scores, stream, allow_nan=False)
+
+
+if len(sys.argv) > 1 and sys.argv[1] == "score-fits":
+    evaluate_fitted_theta(sys.argv[2], sys.argv[3])
+    sys.exit(0)
+
 X = np.array([[0.1, 0], [0.4, 1], [0.7, 0], [0.9, 2]])
 query = torch.tensor([[0.2, 0], [0.8, 1]], dtype=torch.float64)
 y, center, scale = _standardize_values(np.array([0.4, -0.2, 0.1, 0.7]))
@@ -74,14 +101,14 @@ out["pending"] = {
 }
 out["sobol"] = qmc.Sobol(3, seed=173).random_base2(3).tolist()
 out["torch_sobol"] = torch.quasirandom.SobolEngine(3, scramble=True, seed=173).draw(8, dtype=torch.float64).tolist()
-def mixed_trace():
+def mixed_trace(max_mesh, trial_count):
     sampler = optuna.samplers.GPSampler(seed=0, n_startup_trials=10)
     study = optuna.create_study(sampler=sampler)
     points, fits = [], []
-    for _ in range(50):
+    for _ in range(trial_count):
         t = study.ask()
         x = t.suggest_float("x1", 0, 1)
-        mesh = t.suggest_int("x2", 0, 4)
+        mesh = t.suggest_int("x2", 0, max_mesh)
         mode = t.suggest_categorical("x3", ["a", "b", "c"])
         points.append([x, mesh, ["a", "b", "c"].index(mode), sampler._rng.rng.get_state()[2]])
         if sampler._gprs_cache_list:
@@ -93,7 +120,27 @@ def mixed_trace():
         study.tell(t, (x-.3)**2+.15*(mesh-2)**2+.2*(mode!="b"))
     return {"points": points, "fits": fits}
 
-out["mixed_trace"] = mixed_trace()
+out["mixed_trace"] = mixed_trace(4, 50)
+out["wide_mixed_trace"] = mixed_trace(16, 16)
+
+
+class DiscreteFixture:
+    scores = np.array([0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 2, 4, 6, 8, 6, 4])
+
+    def eval_acqf_no_grad(self, point):
+        return self.scores[round(float(point[0]) * 16)]
+
+
+grid = np.arange(17) / 16
+discrete = DiscreteFixture()
+initial = np.array([grid[4]])
+choice, best, _ = _discrete_line_search(
+    discrete, initial, discrete.eval_acqf_no_grad(initial), 0, grid, 1 / 64
+)
+out["wide_discrete_search"] = {
+    "scores": discrete.scores.tolist(), "initial": initial.item(),
+    "choice": choice.item(), "score": float(best),
+}
 
 rng = np.random.default_rng(1064)
 fits = []
