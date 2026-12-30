@@ -193,7 +193,10 @@ study. Stored directions take precedence over the supplied directions.
 A writer with a stale checkpoint gets `optuna:StorageConflict` and retains
 its in-memory trials. Save those trials to a new path with
 `study.save(Storage="recovered.h5")`. Keep the `.lock` sidecar beside the
-checkpoint. The operating system releases the lock when the writer exits.
+checkpoint. Saving requires a writable folder and sidecar. A read-only
+load verifies that its source stayed unchanged during the read. A save
+after backup recovery checks both the primary and the recovered backup.
+The operating system releases the lock when the writer exits.
 Save optimization sessions separately from the study checkpoint and its backup.
 
 Use the pinned Python storage backend for whole-study transfer.
@@ -212,7 +215,15 @@ including after restarting MATLAB. The transfer checks existing trials
 before updating unfinished trials and appending new ones. SQLite,
 PostgreSQL, and MySQL with InnoDB apply the transfer in a transaction.
 Use a single writer during transfers with Journal or a backend without
-transfer transactions. The bridge preserves original attribute keys and JSON values across transfers. `load_study` and
+transfer transactions. For study attributes, metric names, and unfinished-trial attributes, the
+transfer compares local and destination values with the last synchronized
+values for that database and study. A local-only edit is written and a
+destination-only edit is preserved. Matching values need no update. If both
+sides made different edits, or existing values differ without a known
+baseline, the transfer raises `optuna:StorageConflict` before writing.
+HDF5 checkpoints retain the baseline. Finished trials must match the
+destination. Attribute edits use exact original names.
+The bridge preserves original attribute keys and JSON values across transfers. `load_study` and
 `copy_study` also accept SQLite, PostgreSQL and MySQL URLs, and
 `optuna.JournalStorage` objects. Use the direct storage API for live per-trial
 sharing.
@@ -336,7 +347,8 @@ Matﾃｩrn-5/2 ARD kernel for single- and multi-objective studies, named constr
 and mixed search spaces without starting Python. Set `Backend="upstream-python"`
 to run the pinned upstream sampler in batch studies.
 The native backend combines pending relative proposals with observed
-parameters and skips rows that still lack a search-space coordinate.
+parameters and skips rows that still lack a search-space coordinate. HDF5
+checkpoints preserve pending proposals until their trials finish.
 Wide discrete numeric dimensions use the upstream bracketed search.
 A failed kernel fit warns and uses unit inverse squared lengthscales,
 kernel scale, and observation noise.

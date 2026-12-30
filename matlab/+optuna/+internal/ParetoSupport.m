@@ -355,7 +355,12 @@ classdef ParetoSupport
             signs = ones(1, numel(directions));
             signs(string(directions) == "maximize") = -1;
             points = double(values) .* signs;
-            [points, order] = sortrows(points);
+            [points, order] = unique(points, "rows", "first");
+            if count >= size(points, 1)
+                duplicates = setdiff((1:size(values, 1)).', order, "stable");
+                selected = sort([order; duplicates(1:min(numel(duplicates), count-numel(order)))]);
+                return
+            end
             worst = max(points, [], 1);
             reference = worst + max(0.1 * abs(worst), 1e-12);
             if size(points, 2) == 2

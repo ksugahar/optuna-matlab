@@ -30,6 +30,8 @@ classdef Trial < optuna.BaseTrial
         RelativeParams struct = struct()
         RelativeDistributions struct = struct()
         ParameterNames struct = struct()
+        UserAttributeNames struct = struct()
+        SystemAttributeNames struct = struct()
         ParameterDistributions struct = struct()
         FixedParameterNames string = strings(0,1)
         FixedParameterValues cell = cell(0,1)
@@ -73,6 +75,8 @@ classdef Trial < optuna.BaseTrial
             obj.IntermediateValues=snapshot.IntermediateValues;
             obj.UserAttrs=snapshot.UserAttrs;
             obj.SystemAttrs=snapshot.SystemAttrs;
+            obj.UserAttributeNames=snapshot.UserAttributeNames;
+            obj.SystemAttributeNames=snapshot.SystemAttributeNames;
             obj.Constraints=snapshot.Constraints;
             obj.ConstraintNames=snapshot.ConstraintNames;
             obj.StartTimeSerial=datenum(snapshot.DatetimeStart); %#ok<DATNM>
@@ -85,7 +89,7 @@ classdef Trial < optuna.BaseTrial
             end
             names=string(fieldnames(snapshot.Params));
             for index=1:numel(names)
-                obj.ParameterNames.(names(index))=names(index);
+                obj.ParameterNames.(names(index))=snapshot.ParameterNames.(names(index));
                 if isfield(snapshot.Distributions,names(index))
                     obj.ParameterDistributions.(names(index))= ...
                         snapshot.Distributions.(names(index));
@@ -212,7 +216,7 @@ classdef Trial < optuna.BaseTrial
 
         function removeRelativeParameters(obj,names)
             for name=reshape(string(names),1,[])
-                key=matlab.lang.makeValidName(name);
+                key=optuna.Trial.claimKey(obj.ParameterNames,name);
                 if isfield(obj.RelativeParams,key)
                     obj.RelativeParams=rmfield(obj.RelativeParams,key);
                 end
@@ -244,19 +248,9 @@ classdef Trial < optuna.BaseTrial
             if ~isvarname(base)
                 base=char(matlab.lang.makeValidName(original));
             end
-            if isfield(registry,base)
-                if string(registry.(base))==original
-                    key=base;
-                    return
-                end
-            else
-                registry.(base)=original;
-                key=base;
-                return
-            end
             existingKeys=string(fieldnames(registry));
             for existingKey=reshape(existingKeys,1,[])
-                if string(registry.(char(existingKey)))==original
+                if string(registry.(existingKey))==original
                     key=char(existingKey);
                     return
                 end
@@ -264,11 +258,19 @@ classdef Trial < optuna.BaseTrial
             key=base;
             suffix=2;
             while isfield(registry,key)
-                key=char(matlab.lang.makeValidName( ...
-                    string(base)+"_"+suffix));
+                ending=char("_"+suffix);
+                key=[base(1:min(end,namelengthmax-numel(ending))),ending];
                 suffix=suffix+1;
             end
             registry.(key)=original;
+        end
+
+        function value=namedAttribute(attrs,registry,name)
+            key=optuna.Trial.claimKey(registry,name);
+            if ~isfield(attrs,key)
+                error("optuna:AttributeNotFound","Unknown attribute '%s'.",name);
+            end
+            value=attrs.(key);
         end
 
         function keys=claimKeys(names)
@@ -570,7 +572,8 @@ classdef Trial < optuna.BaseTrial
                 value
             end
             obj.ensureRunning();
-            obj.UserAttrs.(matlab.lang.makeValidName(name)) = value;
+            [key,obj.UserAttributeNames]=obj.claimKey(obj.UserAttributeNames,name);
+            obj.UserAttrs.(key)=value;
             obj.Study.recordUserAttribute(obj, name, value);
         end
 
@@ -585,7 +588,8 @@ classdef Trial < optuna.BaseTrial
                 value
             end
             obj.ensureRunning();
-            obj.SystemAttrs.(matlab.lang.makeValidName(name)) = value;
+            [key,obj.SystemAttributeNames]=obj.claimKey(obj.SystemAttributeNames,name);
+            obj.SystemAttrs.(key)=value;
             obj.Study.recordSystemAttribute(obj,name,value);
         end
 
@@ -624,8 +628,11 @@ classdef Trial < optuna.BaseTrial
             obj.setConstraint(name,value);
         end
 
-        function value = user_attrs(obj)
+        function value = user_attrs(obj,name)
             value = obj.UserAttrs;
+            if nargin>1
+                value=optuna.Trial.namedAttribute(value,obj.UserAttributeNames,name);
+            end
         end
 
         function value=constraints(obj)

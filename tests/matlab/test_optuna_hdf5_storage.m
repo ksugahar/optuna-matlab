@@ -479,3 +479,43 @@ verifyError(testCase,@() session.save(path+".bak"),"optuna:SessionStorage");
 verifyFalse(testCase,isfile(path));
 verifyFalse(testCase,isfile(path+".bak"));
 end
+
+function testRecoveredBackupReplacementConflicts(testCase)
+folder=testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path=string(fullfile(folder.Folder,"recovered.h5"));
+study=optuna.Study(Name="recovered",StoragePath=path,AutoSave=false);
+study.save();
+delete(path);
+loaded=optuna.load_study(storage=path,AutoSave=false);
+replacement=optuna.Study(Name="replacement",AutoSave=false);
+replacementPath=string(fullfile(folder.Folder,"replacement.h5"));
+replacement.save(Storage=replacementPath);
+copyfile(replacementPath,path+".bak");
+verifyError(testCase,@()loaded.save(),"optuna:StorageConflict");
+verifyFalse(testCase,isfile(path));
+loaded=optuna.load_study(storage=path,AutoSave=false);
+verifyEqual(testCase,loaded.Name,"replacement");
+end
+
+function testReadOnlySidecar(testCase)
+folder=testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path=string(fullfile(folder.Folder,"readonly.h5"));
+study=optuna.Study(StoragePath=path,AutoSave=false);
+study.save();
+testCase.assertTrue(fileattrib(path+".lock","-w"));
+testCase.addTeardown(@()fileattrib(path+".lock","+w"));
+loaded=optuna.load_study(storage=path,AutoSave=false);
+verifyEqual(testCase,loaded.Name,study.Name);
+verifyError(testCase,@()loaded.save(),"optuna:Storage");
+end
+
+function testReservedAttributeRoundTrip(testCase)
+folder=testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path=string(fullfile(folder.Folder,"reserved.h5"));
+study=optuna.Study(StoragePath=path,AutoSave=false);
+key="optuna_matlab_attribute_source";
+study.setInternalAttribute(key,"instrument-A");
+study.save();
+loaded=optuna.load_study(storage=path,AutoSave=false);
+verifyEqual(testCase,loaded.SystemAttrs.(key),"instrument-A");
+end

@@ -482,3 +482,130 @@ else
     verifyEqual(testCase,seconds(actual-parsed),0,AbsTol=1e-5);
 end
 end
+
+function testStudyAttributeThreeWayMergeSurvivesCheckpoint(testCase)
+[~,url,folder]=databaseFixture(testCase);
+db=optuna.RDBStorage(url);
+cleanup=onCleanup(@()db.dispose());
+study=optuna.Study(Name="merge",AutoSave=false);
+study.set_user_attr("owner","original");
+study.set_metric_names("loss");
+study.save(Storage=db);
+checkpoint=fullfile(folder,"baseline.h5");
+study.save(Storage=checkpoint);
+study=optuna.load_study(storage=checkpoint,AutoSave=false);
+pyrun(["import optuna"; ...
+    "s=optuna.load_study(study_name='merge',storage=url)"; ...
+    "s.set_user_attr('owner','remote'); s.set_metric_names(['cost'])"],url=char(url));
+study.set_user_attr("local",true);
+study.save(Storage=db,Append=true);
+valid=pyrun(["import optuna"; ...
+    "s=optuna.load_study(study_name='merge',storage=url)"; ...
+    "valid=s.user_attrs == dict(owner='remote',local=True) and s.metric_names==['cost']"], ...
+    "valid",url=char(url));
+verifyTrue(testCase,logical(valid));
+other=optuna.load_study(study_name="merge",storage=db);
+study.set_user_attr("owner","local-edit");
+other.set_user_attr("owner","second-remote");
+other.save(Storage=db,Append=true);
+verifyError(testCase,@()study.save(Storage=db,Append=true),"optuna:StorageConflict");
+end
+
+function testJournalQueueTransitionsAfterFinishedPrefix(testCase)
+[~,~,folder]=databaseFixture(testCase);
+path=fullfile(folder,"append.log");
+db=optuna.JournalStorage(optuna.JournalFileBackend(path));
+study=optuna.Study(Name="journal-queue",AutoSave=false);
+study.tell(study.ask(),1);
+study.save(Storage=db);
+study.enqueue_trial(struct("x",0.5));
+study.save(Storage=db,Append=true);
+trial=study.ask();
+trial.suggest_float("x",0,1);
+study.save(Storage=db,Append=true);
+study.tell(trial,2);
+study.save(Storage=db,Append=true);
+valid=pyrun(["import optuna"; ...
+    "from optuna.storages import JournalStorage"; ...
+    "from optuna.storages.journal import JournalFileBackend"; ...
+    "s=optuna.load_study(study_name='journal-queue',storage=JournalStorage(JournalFileBackend(path)))"; ...
+    "valid=[t.state.name for t in s.trials]==['COMPLETE','COMPLETE'] and s.trials[1].params=={'x':0.5}"], ...
+    "valid",path=char(path));
+verifyTrue(testCase,logical(valid));
+end
+
+function testTrialAttributeThreeWayMerge(testCase)
+[~,url]=databaseFixture(testCase);
+db=optuna.RDBStorage(url);
+cleanup=onCleanup(@()db.dispose());
+study=optuna.Study(Name="trial-merge",AutoSave=false);
+trial=study.ask();
+trial.set_user_attr("progress",1);
+study.save(Storage=db);
+trial.set_user_attr("progress",2);
+study.save(Storage=db,Append=true);
+trial.set_user_attr("progress",3);
+pyrun(["import optuna"; ...
+    "s=optuna.load_study(study_name='trial-merge',storage=url)"; ...
+    "s._storage.set_trial_user_attr(s.trials[0]._trial_id,'progress',4)"],url=char(url));
+verifyError(testCase,@()study.save(Storage=db,Append=true),"optuna:StorageConflict");
+valid=pyrun(["import optuna"; ...
+    "s=optuna.load_study(study_name='trial-merge',storage=url)"; ...
+    "valid=s.trials[0].user_attrs=={'progress':4}"],"valid",url=char(url));
+verifyTrue(testCase,logical(valid));
+end
+
+function testExactAttributeNamesPreserveCollisions(testCase)
+[~,url]=databaseFixture(testCase);
+db=optuna.RDBStorage(url);
+cleanup=onCleanup(@()db.dispose());
+study=optuna.Study(Name="names",AutoSave=false);
+study.set_user_attr("a-b",1);
+trial=study.ask();
+trial.set_user_attr("a-b",1);
+study.save(Storage=db);
+study=optuna.load_study(study_name="names",storage=db);
+trial=study.ask();
+trial.set_user_attr("a-b",1);
+trial.set_user_attr("a_b",2);
+study.set_user_attr("a_b",2);
+study.set_user_attr("a-b",3);
+trial.set_user_attr("a-b",3);
+verifyEqual(testCase,study.user_attrs("a-b"),3);
+verifyEqual(testCase,study.user_attrs("a_b"),2);
+verifyEqual(testCase,trial.user_attrs("a-b"),3);
+verifyEqual(testCase,trial.user_attrs("a_b"),2);
+study.save(Storage=db,Append=true);
+valid=pyrun(["import optuna"; ...
+    "s=optuna.load_study(study_name='names',storage=url)"; ...
+    "valid=s.user_attrs==s.trials[1].user_attrs=={'a-b':3,'a_b':2}"], ...
+    "valid",url=char(url));
+verifyTrue(testCase,logical(valid));
+end
+
+function testJournalReadsPrefixOnce(testCase)
+[~,~,folder]=databaseFixture(testCase);
+db=optuna.JournalStorage(optuna.JournalFileBackend(fullfile(folder,"prefix.log")));
+study=optuna.Study(Name="prefix",AutoSave=false);
+study.tell(study.ask(),1);
+study.save(Storage=db);
+for i=2:6
+    study.tell(study.ask(),i);
+end
+counter=pyrun(["from optuna.storages import JournalStorage"; ...
+    "original = JournalStorage.get_all_trials"; ...
+    "counter = []"; ...
+    "def count(self, *args, **kwargs):"; ...
+    "    counter.append(1)"; ...
+    "    return original(self, *args, **kwargs)"; ...
+    "JournalStorage.get_all_trials = count"; ...
+    "count.original = original"],"counter");
+cleanup=onCleanup(@restoreJournalReader);
+study.save(Storage=db,Append=true);
+verifyEqual(testCase,double(py.len(counter)),1);
+end
+
+function restoreJournalReader()
+pyrun(["from optuna.storages import JournalStorage"; ...
+    "JournalStorage.get_all_trials = JournalStorage.get_all_trials.original"]);
+end

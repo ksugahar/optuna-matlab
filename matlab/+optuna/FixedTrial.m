@@ -15,6 +15,7 @@ classdef FixedTrial < optuna.BaseTrial
     properties (Access=private)
         FixedParams struct = struct()
         ParameterNames struct = struct()
+        UserAttributeNames struct = struct()
         ParameterDistributions struct = struct()
     end
 
@@ -162,7 +163,8 @@ classdef FixedTrial < optuna.BaseTrial
         end
 
         function setUserAttr(obj,name,value)
-            obj.UserAttrs.(matlab.lang.makeValidName(name))=value;
+            [key,obj.UserAttributeNames]=optuna.Trial.claimKey(obj.UserAttributeNames,name);
+            obj.UserAttrs.(key)=value;
         end
 
         function set_user_attr(obj,name,value)

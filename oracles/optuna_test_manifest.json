@@ -1448,6 +1448,76 @@
       "oracle": "",
       "scope": "MATLAB regression with isolated fixtures",
       "test": "testChecksSpecialValues"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testRecoveredBackupReplacementConflicts"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testReadOnlySidecar"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_hdf5_storage.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testReservedAttributeRoundTrip"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testDuplicateHypervolumeFront"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_review_numerics.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testGPPendingProposalCheckpoint"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testStudyAttributeThreeWayMergeSurvivesCheckpoint"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testJournalQueueTransitionsAfterFinishedPrefix"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testTrialAttributeThreeWayMerge"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "MATLAB regression with isolated fixtures",
+      "test": "testExactAttributeNamesPreserveCollisions"
+    },
+    {
+      "classification": "matlab-integration",
+      "file": "test_optuna_storage_bridge.m",
+      "oracle": "",
+      "scope": "Journal append checks the existing prefix once",
+      "test": "testJournalReadsPrefixOnce"
     }
   ],
   "schema": "optuna.test-matlab-policy.v1",

@@ -87,8 +87,10 @@ every `SaveEvery` finished trials (default 10), at the end of an optimization
 or session run, and at Simulink termination. Use `AutoSave=false` to choose
 your own checkpoints with `study.save()`. Pass `AutoSave`, `SaveEvery`,
 and `ProgressFcn` when resuming a study. Stored directions take precedence.
-If another writer changed the primary file, saving raises
-`optuna:StorageConflict`. To keep your in-memory trials, save to a new path.
+Saving requires a writable folder and `.lock` sidecar. A read-only load
+verifies that its source stayed unchanged during the read. Saving raises
+`optuna:StorageConflict` if the primary or the backup used to recover the
+study has since changed. To keep your in-memory trials, save to a new path.
 Use a separate path for an optimization session and its study checkpoint
 and backup.
 
@@ -98,7 +100,16 @@ Use `study.save(Storage=db,Append=true)` for an existing database study.
 The transfer checks the destination trials before filling missing fields
 in unfinished trials and appending trials with their original numbers.
 Use one writer for transfers to JournalStorage or a database without
-transfer transactions. The bridge preserves original attribute keys and JSON values across transfers.
+transfer transactions. For study attributes, metric names, and unfinished-trial attributes, the
+transfer compares local and destination values with the last synchronized
+values for that database and study. A local-only edit is written and a
+destination-only edit is preserved. Matching values need no update. If both
+sides made different edits, or existing values differ without a known
+baseline, the transfer raises `optuna:StorageConflict` before writing.
+HDF5 checkpoints retain the baseline. Finished trials must match the
+destination. Attribute edits use exact original names.
+The bridge preserves original attribute keys and JSON values across transfers.
+HDF5 checkpoints preserve pending native GP proposals until their trials finish.
 `optuna.load_study(study_name=name,storage=db)` loads the history into
 memory with a fresh MATLAB sampler.
 `optuna.copy_study(from_study_name=name,from_storage=db,to_storage="study.h5")`

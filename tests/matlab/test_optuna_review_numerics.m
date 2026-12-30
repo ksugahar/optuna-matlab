@@ -113,3 +113,38 @@ end
 function output = haltonPoints(base,ids,seed)
 output = optuna_mex('optuna.sobol.points',base,ids,seed);
 end
+
+function testDuplicateHypervolumeFront(testCase)
+study=optuna.Study(Directions=["minimize","minimize"],AutoSave=false);
+points=[2 1;2 1;1 2;1 2];
+for i=1:4
+    study.enqueue_trial(struct("x",double(i==4)));
+    trial=study.ask();
+    trial.suggest_float("x",0,1);
+    study.tell(trial,points(i,:));
+end
+result=optuna.get_param_importances(study,target_quantile=0.75,normalize=false);
+expected=optuna.get_param_importances(study,target_quantile=0.75,normalize=false, ...
+    target=@(trial)double(trial.Number==3));
+verifyEqual(testCase,result,expected);
+end
+
+function testGPPendingProposalCheckpoint(testCase)
+folder=testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+path=fullfile(folder.Folder,"gp.h5");
+sampler=@() optuna.GPSampler(Seed=7,NStartupTrials=1,CandidateCount=16,LocalSearchCount=0);
+study=optuna.Study(StoragePath=path,Sampler=sampler(),AutoSave=false);
+trial=study.ask();
+trial.suggest_float("x",0,1);
+trial.suggest_float("y",0,1);
+study.tell(trial,1);
+pending=study.ask();
+pending.suggest_float("x",0,1);
+study.save();
+restored=optuna.load_study(storage=path,sampler=sampler(),AutoSave=false);
+verifyEqual(testCase,restored.pendingRelativeProposal(pending.Number), ...
+    study.pendingRelativeProposal(pending.Number));
+live=study.ask();
+resumed=restored.ask();
+verifyEqual(testCase,resumed.relative_params,live.relative_params);
+end

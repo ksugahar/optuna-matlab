@@ -20,6 +20,12 @@ classdef FrozenTrial < optuna.BaseTrial
         ErrorMessage (1,1) string = ""
     end
 
+    properties (SetAccess=private, Hidden)
+        ParameterNames struct = struct()
+        UserAttributeNames struct = struct()
+        SystemAttributeNames struct = struct()
+    end
+
     methods
         function obj=FrozenTrial(options)
             arguments
@@ -32,6 +38,9 @@ classdef FrozenTrial < optuna.BaseTrial
                 options.IntermediateValues table = table()
                 options.UserAttrs (1,1) struct = struct()
                 options.SystemAttrs (1,1) struct = struct()
+                options.ParameterNames (1,1) struct = struct()
+                options.UserAttributeNames (1,1) struct = struct()
+                options.SystemAttributeNames (1,1) struct = struct()
                 options.Constraints double = zeros(1,0)
                 options.ConstraintNames string = strings(1,0)
                 options.ConstraintPresent (1,1) logical = false
@@ -54,6 +63,9 @@ classdef FrozenTrial < optuna.BaseTrial
             obj.IntermediateValues=options.IntermediateValues;
             obj.UserAttrs=options.UserAttrs;
             obj.SystemAttrs=options.SystemAttrs;
+            obj.ParameterNames=obj.fillNames(obj.Params,options.ParameterNames);
+            obj.UserAttributeNames=obj.fillNames(obj.UserAttrs,options.UserAttributeNames);
+            obj.SystemAttributeNames=obj.fillNames(obj.SystemAttrs,options.SystemAttributeNames);
             obj.Constraints=reshape(double(options.Constraints),1,[]);
             obj.ConstraintNames=reshape(string(options.ConstraintNames),1,[]);
             if isempty(obj.ConstraintNames) && ~isempty(obj.Constraints)
@@ -170,7 +182,8 @@ classdef FrozenTrial < optuna.BaseTrial
         end
 
         function setUserAttr(obj,name,value)
-            obj.UserAttrs.(matlab.lang.makeValidName(name))=value;
+            [key,obj.UserAttributeNames]=optuna.Trial.claimKey(obj.UserAttributeNames,name);
+            obj.UserAttrs.(key)=value;
         end
 
         function set_user_attr(obj,name,value)
@@ -211,21 +224,40 @@ classdef FrozenTrial < optuna.BaseTrial
                 reshape(obj.Constraints,[],1));
         end
 
-        function value=system_attrs(obj)
+        function value=system_attrs(obj,name)
             value=obj.SystemAttrs;
+            if nargin>1
+                value=optuna.Trial.namedAttribute(value,obj.SystemAttributeNames,name);
+            end
+        end
+
+        function value=user_attrs(obj,name)
+            value=obj.UserAttrs;
+            if nargin>1
+                value=optuna.Trial.namedAttribute(value,obj.UserAttributeNames,name);
+            end
         end
     end
 
     methods (Hidden)
         function setInternalAttribute(obj,name,value)
             % Internal storage/callback state; not an Optuna 5 public API.
-            obj.SystemAttrs.(matlab.lang.makeValidName(name))=value;
+            [key,obj.SystemAttributeNames]=optuna.Trial.claimKey(obj.SystemAttributeNames,name);
+            obj.SystemAttrs.(key)=value;
         end
     end
 
     methods (Access=private)
+        function names=fillNames(~,fields,names)
+            for key=reshape(string(fieldnames(fields)),1,[])
+                if ~isfield(names,key)
+                    names.(key)=key;
+                end
+            end
+        end
+
         function value=suggest(obj,name,requested)
-            key=matlab.lang.makeValidName(name);
+            key=optuna.Trial.claimKey(obj.ParameterNames,name);
             if ~isfield(obj.Params,key)
                 error("optuna:FrozenParameterMissing", ...
                     "The value of parameter '%s' is not present in FrozenTrial.", ...

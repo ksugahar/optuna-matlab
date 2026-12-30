@@ -117,7 +117,7 @@ classdef RDBStorage < optuna.BaseStorage
             end
         end
 
-        function [trials,originalNames]=get_all_trials(obj,study_id,deepcopy,states)
+        function [trials,originalNames,source]=get_all_trials(obj,study_id,deepcopy,states)
             if nargin<3, deepcopy=true; end
             if nargin<4 || isempty(states)
                 source=obj.PythonStorage.get_all_trials( ...
@@ -329,8 +329,9 @@ classdef RDBStorage < optuna.BaseStorage
             storage=obj.PythonStorage;
         end
 
-        function [userAttrs,systemAttrs,metricNames,attributeSource]=transferStudyAttributes(obj,id)
-            raw=obj.PythonStorage.get_study_system_attrs(int64(id));
+        function [userAttrs,systemAttrs,metricNames,attributeSource,rawUser,rawSystem]=transferStudyAttributes(obj,id)
+            rawSystem=obj.PythonStorage.get_study_system_attrs(int64(id));
+            raw=rawSystem;
             metricNames=string.empty;
             metricKey='study:metric_names';
             if logical(py.operator.contains(raw,metricKey))
@@ -339,7 +340,8 @@ classdef RDBStorage < optuna.BaseStorage
                 raw.pop(metricKey);
             end
             [systemAttrs,~,systemSource]=obj.importDict(raw);
-            [userAttrs,~,userSource]=obj.importDict(obj.PythonStorage.get_study_user_attrs(int64(id)));
+            rawUser=obj.PythonStorage.get_study_user_attrs(int64(id));
+            [userAttrs,~,userSource]=obj.importDict(rawUser);
             attributeSource=struct("User",userSource,"System",systemSource);
         end
 
@@ -355,7 +357,20 @@ classdef RDBStorage < optuna.BaseStorage
             end
         end
 
-        function writeStudySnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,trials,records,append,attributeSource)
+        function identity=baselineIdentity(obj)
+            identity=string(pyrun("import hashlib; result = hashlib.sha256(identity.encode()).hexdigest()", ...
+                "result",identity=char(obj.transferIdentity())));
+        end
+
+        function baseline=encodeTransferBaseline(~,trials,user,system)
+            baseline=string(pyrun(join([
+                "import json"
+                "snapshot = [user, system, [[t.user_attrs, t.system_attrs] for t in trials]]"
+                "result = json.dumps([snapshot, snapshot])"
+                ],newline),"result",trials=trials,user=user,system=system));
+        end
+
+        function baseline=writeStudySnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,trials,records,append,attributeSource,baseline)
             userAttrs=obj.studyAttributeDict(userAttrs,attributeSource.User);
             systemAttrs=obj.studyAttributeDict(systemAttrs,attributeSource.System);
             templates=cell(1,numel(trials));
@@ -365,7 +380,13 @@ classdef RDBStorage < optuna.BaseStorage
                 end
                 templates{index}=obj.pythonTrial(trials(index),records{index});
             end
-            if obj.writeTransactionalSnapshot(name,directions,userAttrs,systemAttrs,metricNames,templates,append)
+            if ~isempty(metricNames)
+                systemAttrs{'study:metric_names'}=py.list(cellstr(metricNames));
+            end
+            [written,nextBaseline]=obj.writeTransactionalSnapshot( ...
+                name,directions,userAttrs,systemAttrs,templates,append,baseline);
+            if written
+                baseline=nextBaseline;
                 return
             end
             if ~append
@@ -387,31 +408,24 @@ classdef RDBStorage < optuna.BaseStorage
                         numel(existing)>numel(trials)
                     error("optuna:StorageConflict", "Destination study history differs.");
                 end
-                obj.checkTransferPrefix(existing,templates);
+                obj.checkTransferPrefix(existing,templates,baseline);
             end
+            [userAttrs,systemAttrs,templates,baseline]=obj.planJournalAttributes( ...
+                id,userAttrs,systemAttrs,existing,templates,append,baseline);
             for key=cell(py.list(userAttrs.keys()))
                 obj.PythonStorage.set_study_user_attr(int64(id),key{1},userAttrs{key{1}});
             end
             for key=cell(py.list(systemAttrs.keys()))
                 obj.PythonStorage.set_study_system_attr(int64(id),key{1},systemAttrs{key{1}});
             end
-            if ~isempty(metricNames)
-                obj.set_study_system_attr(id,"study:metric_names",cellstr(metricNames));
-            end
             for index=1:numel(trials)
                 template=templates{index};
                 if index>numel(existing)
-                    current=cell(obj.PythonStorage.get_all_trials(int64(id), ...
-                        pyargs('deepcopy',false)));
-                    if numel(current)~=index-1
-                        error("optuna:StorageConflict", "Destination was changed during transfer.");
-                    end
-                    obj.checkTransferPrefix(current,templates);
                     trialId=obj.PythonStorage.create_new_trial(int64(id),template);
                     if double(obj.PythonStorage.get_trial(trialId).number)~=trials(index).Number
                         error("optuna:StorageConflict", "Destination was changed during transfer.");
                     end
-                elseif ~logical(existing{index}.state.is_finished())
+                elseif ismember(obj.pythonEnumName(existing{index}.state),["WAITING","RUNNING"])
                     trialId=obj.get_trial_id_from_study_id_trial_number(id,trials(index).Number);
                     obj.updateTransferredTrial(trialId,template,existing{index});
                 end
@@ -432,7 +446,9 @@ classdef RDBStorage < optuna.BaseStorage
     end
 
     methods (Access=private)
-        function written = writeTransactionalSnapshot(obj,name,directions,userAttrs,systemAttrs,metricNames,templates,append)
+        function [written,nextBaseline] = writeTransactionalSnapshot( ...
+                obj,name,directions,userAttrs,systemAttrs,templates,append,baseline)
+            nextBaseline="";
             if ~logical(py.builtins.hasattr(obj.PythonStorage,'engine'))
                 written = false;
                 return
@@ -444,6 +460,7 @@ classdef RDBStorage < optuna.BaseStorage
             end
             code = [
                 obj.transferComparisonCode()
+                obj.transferMergeCode()
                 "from optuna.storages._rdb import models"
                 "from optuna.storages._rdb.storage import _create_scoped_session"
                 "from optuna.study import StudyDirection"
@@ -477,16 +494,24 @@ classdef RDBStorage < optuna.BaseStorage
                 "    actual_directions = [d.direction.name.lower() for d in sorted(study.directions, key=lambda d: d.objective)]"
                 "    conflict = actual_directions != list(directions) or len(old) > len(templates)"
                 "    if not conflict:"
-                "        conflict = any(not compatible(previous, next_trial, i) for i, (previous, next_trial) in enumerate(zip(old, templates)))"
+                "        conflict = prefix_conflict(old, templates, baseline) >= 0"
                 "    if not conflict:"
-                "        for model, attrs in [(models.StudyUserAttributeModel, user_attrs), (models.StudySystemAttributeModel, system_attrs)]:"
+                "        try:"
+                "            remote_user = {a.key: json.loads(a.value_json) for a in study.user_attributes}"
+                "            remote_system = {a.key: json.loads(a.value_json) for a in study.system_attributes}"
+                "            attrs_user, attrs_system, merged_trials, receipt = merge_snapshot(user_attrs, system_attrs, old, templates, baseline, remote_user, remote_system)"
+                "        except MergeConflict as exc:"
+                "            return 'attribute:' + str(exc)"
+                "        for model, attrs, current in [(models.StudyUserAttributeModel, attrs_user, remote_user), (models.StudySystemAttributeModel, attrs_system, remote_system)]:"
                 "            for key, value in attrs.items():"
+                "                if key in current and equal(current[key], value):"
+                "                    continue"
                 "                attribute = model.find_by_study_and_key(study, key, session)"
                 "                if attribute is None:"
                 "                    attribute = model(study_id=study_id, key=key)"
                 "                    session.add(attribute)"
                 "                attribute.value_json = json.dumps(value)"
-                "        for i, trial in enumerate(templates):"
+                "        for i, trial in enumerate(merged_trials):"
                 "            if i >= len(rows):"
                 "                storage._get_prepared_new_trial(study_id, trial, session)"
                 "                continue"
@@ -500,7 +525,9 @@ classdef RDBStorage < optuna.BaseStorage
                 "                storage._set_trial_intermediate_value_without_commit(session, row.trial_id, step, trial.intermediate_values[step])"
                 "            for model, field in [(models.TrialUserAttributeModel, 'user_attrs'), (models.TrialSystemAttributeModel, 'system_attrs')]:"
                 "                current, proposed = getattr(previous, field), getattr(trial, field)"
-                "                for key in proposed.keys() - current.keys():"
+                "                for key in proposed:"
+                "                    if key in current and equal(proposed[key], current[key]):"
+                "                        continue"
                 "                    storage._set_trial_attr_without_commit(session, model, row.trial_id, key, proposed[key])"
                 "            if previous.values is None and trial.values is not None:"
                 "                for objective, value in enumerate(trial.values):"
@@ -509,18 +536,20 @@ classdef RDBStorage < optuna.BaseStorage
                 "                row.state = trial.state"
                 "                row.datetime_start = trial.datetime_start"
                 "                row.datetime_complete = trial.datetime_complete"
-                "    return 'conflict' if conflict else 'written'"
+                "    return 'conflict' if conflict else 'written:' + receipt"
                 "with _create_scoped_session(storage.scoped_session) as session:"
                 "    result = write(session)"
                 ];
-            studySystemAttrs=systemAttrs;
-            if ~isempty(metricNames)
-                studySystemAttrs{'study:metric_names'}=py.list(cellstr(metricNames));
-            end
             result = string(pyrun(join(code,newline),"result",storage=obj.PythonStorage, ...
                 study_name=char(name),directions=py.list(cellstr(directions)), ...
-                user_attrs=userAttrs,system_attrs=studySystemAttrs, ...
-                templates=py.list(templates),append=append));
+                user_attrs=userAttrs,system_attrs=systemAttrs, ...
+                templates=py.list(templates),append=append,baseline=char(baseline)));
+            if startsWith(result,"written:")
+                nextBaseline=extractAfter(result,"written:");
+            elseif startsWith(result,"attribute:")
+                error("optuna:StorageConflict","Attribute '%s' differs from its baseline.", ...
+                    extractAfter(result,"attribute:"));
+            end
             switch result
                 case "unsupported"
                     written = false;
@@ -535,14 +564,15 @@ classdef RDBStorage < optuna.BaseStorage
             end
         end
 
-        function checkTransferPrefix(obj, existing, templates)
+        function checkTransferPrefix(obj, existing, templates, baseline)
             if isempty(existing)
                 return
             end
-            code = [obj.transferComparisonCode(); ...
-                "result = next((i for i, (old, trial) in enumerate(zip(existing, templates)) if not compatible(old, trial, i)), -1)"];
+            code = [obj.transferComparisonCode();obj.transferMergeCode(); ...
+                "result = prefix_conflict(existing, templates, baseline)"];
             conflict = double(pyrun(join(code,newline),"result", ...
-                existing=py.list(existing),templates=py.list(templates(1:numel(existing)))));
+                existing=py.list(existing),templates=py.list(templates(1:numel(existing))), ...
+                baseline=char(baseline)));
             if conflict>=0
                 error("optuna:StorageConflict", ...
                     "Destination trial %d differs from the source.",conflict);
@@ -570,6 +600,8 @@ classdef RDBStorage < optuna.BaseStorage
                 "    if (final or old.values is not None) and not equal(old.values, trial.values):"
                 "        return False"
                 "    for field in ('params', 'distributions', 'user_attrs', 'system_attrs', 'intermediate_values'):"
+                "        if not final and field in ('user_attrs', 'system_attrs'):"
+                "            continue"
                 "        existing, proposed = getattr(old, field), getattr(trial, field)"
                 "        if final and existing.keys() != proposed.keys():"
                 "            return False"
@@ -579,6 +611,107 @@ classdef RDBStorage < optuna.BaseStorage
                 "            if not (value == proposed[key] if field == 'distributions' else equal(value, proposed[key])):"
                 "                return False"
                 "    return True"
+                ];
+        end
+
+        function [user,system,templates,baseline]=planJournalAttributes( ...
+                obj,id,user,system,existing,templates,append,baseline)
+            code=[obj.transferComparisonCode();obj.transferMergeCode();[
+                "conflict = ''"
+                "try:"
+                "    remote_user = storage.get_study_user_attrs(study_id) if append else {}"
+                "    remote_system = storage.get_study_system_attrs(study_id) if append else {}"
+                "    user, system, trials, receipt = merge_snapshot(user, system, old, trials, baseline, remote_user, remote_system)"
+                "    user = {k: v for k, v in user.items() if k not in remote_user or not equal(v, remote_user[k])}"
+                "    system = {k: v for k, v in system.items() if k not in remote_system or not equal(v, remote_system[k])}"
+                "    for i, previous in enumerate(old):"
+                "        if previous.state.is_finished():"
+                "            continue"
+                "        for field in ('user_attrs', 'system_attrs'):"
+                "            current = getattr(previous, field)"
+                "            changed = {k: v for k, v in getattr(trials[i], field).items() if k not in current or not equal(v, current[k])}"
+                "            setattr(trials[i], field, changed)"
+                "except MergeConflict as exc:"
+                "    conflict = str(exc)"
+                "    receipt = ''"
+                ]];
+            [user,system,templates,baseline,conflict]=pyrun(join(code,newline), ...
+                ["user","system","trials","receipt","conflict"],storage=obj.PythonStorage, ...
+                study_id=int64(id),user=user,system=system,old=py.list(existing), ...
+                trials=py.list(templates),append=append,baseline=char(baseline));
+            if strlength(string(conflict))>0
+                error("optuna:StorageConflict","Attribute '%s' differs from its baseline.",string(conflict));
+            end
+            templates=cell(templates);
+            baseline=string(baseline);
+        end
+
+        function code=transferMergeCode(~)
+            code=[
+                "from copy import copy"
+                "class MergeConflict(Exception): pass"
+                "missing = object()"
+                "def same(a, b):"
+                "    return a is b or (a is not missing and b is not missing and equal(a, b))"
+                "def merge(local, remote, base_local, base_remote, known, label):"
+                "    merged = dict(remote)"
+                "    for key, value in local.items():"
+                "        actual = remote.get(key, missing)"
+                "        prior_local = base_local.get(key, missing)"
+                "        prior_remote = base_remote.get(key, missing)"
+                "        if same(actual, value):"
+                "            continue"
+                "        if known and same(value, prior_local):"
+                "            continue"
+                "        if (known and same(actual, prior_remote)) or (not known and actual is missing):"
+                "            merged[key] = value"
+                "        else:"
+                "            raise MergeConflict(label + key)"
+                "    return merged"
+                "def snapshot(user, system, trials):"
+                "    return [user, system, [[t.user_attrs, t.system_attrs] for t in trials]]"
+                "def read_baseline(baseline):"
+                "    empty = [{}, {}, []]"
+                "    return json.loads(baseline) if baseline else (empty, empty)"
+                "def prefix_conflict(existing, templates, baseline):"
+                "    base_local, base_remote = read_baseline(baseline)"
+                "    for i, (old, trial) in enumerate(zip(existing, templates)):"
+                "        if old.state.is_finished() and i < len(base_local[2]):"
+                "            trial = copy(trial)"
+                "            for j, field in enumerate(('user_attrs', 'system_attrs')):"
+                "                local = getattr(trial, field)"
+                "                before_local, before_remote = base_local[2][i][j], base_remote[2][i][j]"
+                "                # Account for destination values already preserved in a prior transfer."
+                "                effective = dict(local)"
+                "                for key in before_local.keys() | before_remote.keys():"
+                "                    if same(local.get(key, missing), before_local.get(key, missing)):"
+                "                        if key in before_remote:"
+                "                            effective[key] = before_remote[key]"
+                "                        else:"
+                "                            effective.pop(key, None)"
+                "                setattr(trial, field, effective)"
+                "        if not compatible(old, trial, i):"
+                "            return i"
+                "    return -1"
+                "def merge_snapshot(user, system, old, trials, baseline, remote_user, remote_system):"
+                "    local = snapshot(user, system, trials)"
+                "    base_local, base_remote = read_baseline(baseline)"
+                "    user = merge(user, remote_user, base_local[0], base_remote[0], bool(baseline), 'study user: ')"
+                "    system = merge(system, remote_system, base_local[1], base_remote[1], bool(baseline), 'study system: ')"
+                "    merged_trials = list(trials)"
+                "    for i, previous in enumerate(old):"
+                "        if previous.state.is_finished():"
+                "            merged_trials[i] = previous"
+                "            continue"
+                "        trial = copy(trials[i])"
+                "        known = i < len(base_remote[2]) and i < len(base_local[2])"
+                "        for j, field in enumerate(('user_attrs', 'system_attrs')):"
+                "            before_local = base_local[2][i][j] if known else {}"
+                "            before_remote = base_remote[2][i][j] if known else {}"
+                "            value = merge(getattr(trial, field), getattr(previous, field), before_local, before_remote, known, f'trial {i} {field}: ')"
+                "            setattr(trial, field, value)"
+                "        merged_trials[i] = trial"
+                "    return user, system, merged_trials, json.dumps([local, snapshot(user, system, merged_trials)])"
                 ];
         end
 
@@ -596,12 +729,12 @@ classdef RDBStorage < optuna.BaseStorage
                 obj.PythonStorage.set_trial_intermediate_value(int64(id),step, ...
                     trial.intermediate_values{step});
             end
-            keys=cell(py.list(py.set(trial.user_attrs.keys()).difference(previous.user_attrs.keys())));
+            keys=cell(py.list(trial.user_attrs.keys()));
             for index=1:numel(keys)
                 key=keys{index};
                 obj.PythonStorage.set_trial_user_attr(int64(id),key,trial.user_attrs{key});
             end
-            keys=cell(py.list(py.set(trial.system_attrs.keys()).difference(previous.system_attrs.keys())));
+            keys=cell(py.list(trial.system_attrs.keys()));
             for index=1:numel(keys)
                 key=keys{index};
                 obj.PythonStorage.set_trial_system_attr(int64(id),key,trial.system_attrs{key});
@@ -866,6 +999,8 @@ classdef RDBStorage < optuna.BaseStorage
                 Values=reshape(double(values),1,[]),Params=params, ...
                 Distributions=distributions,IntermediateValues=intermediate, ...
                 UserAttrs=userAttrs,SystemAttrs=systemAttrs, ...
+                ParameterNames=paramsMap,UserAttributeNames=userMap, ...
+                SystemAttributeNames=originalNames.System, ...
                 Constraints=constraintValues,ConstraintNames=constraintNames, ...
                 ConstraintPresent=constraintPresent,ErrorMessage=errorMessage, ...
                 DatetimeStart=obj.pythonDatetime(source.datetime_start), ...

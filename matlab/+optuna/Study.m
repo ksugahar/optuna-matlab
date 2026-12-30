@@ -33,6 +33,8 @@ classdef Study < handle
     properties (Access=private)
         AttributeSource struct = struct("User",struct(),"System",struct())
         StorageFingerprint (1,1) string = ""
+        RecoveryFingerprint (1,1) string = ""
+        DatabaseBaseline struct = struct("Identity","","Name","","JSON","")
         StorageRevisionKnown (1,1) logical = false
         PendingRelativeProposals = []
         FinishedSinceSave (1,1) double = 0
@@ -496,16 +498,21 @@ classdef Study < handle
                 name (1,1) string
                 value
             end
-            key = matlab.lang.makeValidName(name);
-            obj.UserAttrs.(key) = value;
+            [key,obj.AttributeSource.User]=obj.claimStudyAttribute( ...
+                obj.UserAttrs,obj.AttributeSource.User,name,value);
+            obj.UserAttrs.(key)=value;
         end
 
         function set_user_attr(obj, name, value)
             obj.setUserAttr(name, value);
         end
 
-        function value = user_attrs(obj)
+        function value = user_attrs(obj,name)
             value = obj.UserAttrs;
+            if nargin>1
+                registry=obj.studyAttributeNames(value,obj.AttributeSource.User);
+                value=optuna.Trial.namedAttribute(value,registry,name);
+            end
         end
 
         function setInternalAttribute(obj,name,value)
@@ -514,11 +521,17 @@ classdef Study < handle
                 name (1,1) string
                 value
             end
-            obj.SystemAttrs.(matlab.lang.makeValidName(name))=value;
+            [key,obj.AttributeSource.System]=obj.claimStudyAttribute( ...
+                obj.SystemAttrs,obj.AttributeSource.System,name,value);
+            obj.SystemAttrs.(key)=value;
         end
 
-        function value = internalAttributes(obj)
+        function value = internalAttributes(obj,name)
             value=obj.SystemAttrs;
+            if nargin>1
+                registry=obj.studyAttributeNames(value,obj.AttributeSource.System);
+                value=optuna.Trial.namedAttribute(value,registry,name);
+            end
         end
 
         function setMetricNames(obj,names)
@@ -859,11 +872,9 @@ classdef Study < handle
                 "SamplerStateTable", obj.SamplerStateTable, ...
                 "QueueParamTable",obj.QueueParamTable);
             key="optuna_matlab_attribute_source";
-            if isfield(StudyData.SystemAttrs,key)
-                error("optuna:Storage","Study system attribute '%s' is reserved.",key);
-            end
             if ~isempty(fieldnames(obj.AttributeSource.User)) || ...
-                    ~isempty(fieldnames(obj.AttributeSource.System))
+                    ~isempty(fieldnames(obj.AttributeSource.System)) || ...
+                    isfield(StudyData.SystemAttrs,key) || obj.DatabaseBaseline.JSON~=""
                 attributeSource=obj.AttributeSource;
                 groups=["User","System"];
                 values={obj.UserAttrs,obj.SystemAttrs};
@@ -880,7 +891,12 @@ classdef Study < handle
                     end
                     attributeSource.(group)=records;
                 end
-                StudyData.SystemAttrs.(key)=jsonencode(attributeSource);
+                envelope=struct("Tag","optuna-matlab/storage-metadata/1", ...
+                    "AttributeSource",attributeSource,"DatabaseBaseline",obj.DatabaseBaseline);
+                if isfield(StudyData.SystemAttrs,key)
+                    envelope.EscapedValue={StudyData.SystemAttrs.(key)};
+                end
+                StudyData.SystemAttrs.(key)=envelope;
             end
             targetPath = optuna.Study.canonicalStoragePath(path);
             folder = fileparts(targetPath);
@@ -894,7 +910,10 @@ classdef Study < handle
             if ownPath
                 expected = obj.StorageFingerprint;
             end
-            if obj.storageFingerprint(targetPath) ~= expected || ...
+            backupPath = targetPath + ".bak";
+            recoveryChanged = ownPath && obj.RecoveryFingerprint ~= "" && ...
+                obj.storageFingerprint(backupPath) ~= obj.RecoveryFingerprint;
+            if recoveryChanged || obj.storageFingerprint(targetPath) ~= expected || ...
                     ((~ownPath || ~obj.StorageRevisionKnown) && isfile(targetPath + ".bak"))
                 error("optuna:StorageConflict", ...
                     "Study storage '%s' changed since it was opened.",targetPath);
@@ -907,6 +926,7 @@ classdef Study < handle
             obj.replaceStorageFile(temporaryPath, targetPath, targetPath + ".bak");
             if ownPath
                 obj.StorageFingerprint = fingerprint;
+                obj.RecoveryFingerprint = "";
                 obj.StorageRevisionKnown = true;
             end
             % Refresh the backup after the primary has been committed.
@@ -927,9 +947,19 @@ classdef Study < handle
                     snapshot.trials{index}=trial;
                 end
             end
-            storage.writeStudySnapshot(name,obj.Directions,obj.UserAttrs, ...
+            identity=storage.baselineIdentity();
+            baseline="";
+            if append && obj.DatabaseBaseline.Identity==identity && obj.DatabaseBaseline.Name==name
+                baseline=obj.DatabaseBaseline.JSON;
+            end
+            baseline=storage.writeStudySnapshot(name,obj.Directions,obj.UserAttrs, ...
                 obj.SystemAttrs,obj.MetricNames,obj.get_trials(),snapshot.trials, ...
-                append,obj.AttributeSource);
+                append,obj.AttributeSource,baseline);
+            obj.setDatabaseBaseline(identity,name,baseline);
+        end
+
+        function setDatabaseBaseline(obj,identity,name,baseline)
+            obj.DatabaseBaseline=struct("Identity",identity,"Name",name,"JSON",baseline);
         end
 
         function restoreDatabase(obj,trials,originalNames,userAttrs,systemAttrs,metricNames,attributeSource)
@@ -1608,12 +1638,13 @@ classdef Study < handle
 
         function loadState(obj)
             primaryPath = obj.StoragePath;
-            lock = obj.lockStorage(primaryPath);
+            lock = obj.lockStorage(primaryPath,true);
             obj.StorageFingerprint = obj.storageFingerprint(primaryPath);
             obj.StorageRevisionKnown = true;
             backupPath = primaryPath + ".bak";
             primaryFailure = "Primary storage file does not exist.";
             backupFailure = "Backup storage file does not exist.";
+            obj.RecoveryFingerprint = "";
             loadedFromBackup = false;
             loadedSuccessfully = false;
             if isfile(primaryPath)
@@ -1626,7 +1657,9 @@ classdef Study < handle
             end
             if ~loadedSuccessfully && isfile(backupPath)
                 try
+                    backupFingerprint = obj.storageFingerprint(backupPath);
                     data = obj.readStudyData(backupPath);
+                    obj.RecoveryFingerprint = backupFingerprint;
                     loadedSuccessfully = true;
                     loadedFromBackup = true;
                 catch exception
@@ -1638,6 +1671,11 @@ classdef Study < handle
                     "Unable to load study storage '%s' or its backup. " + ...
                     "Primary: %s Backup: %s", primaryPath, ...
                     primaryFailure, backupFailure);
+            end
+            if isempty(lock) && (obj.storageFingerprint(primaryPath) ~= obj.StorageFingerprint || ...
+                    (loadedFromBackup && obj.storageFingerprint(backupPath) ~= obj.RecoveryFingerprint))
+                error("optuna:StorageConflict", ...
+                    "Study storage '%s' changed during the read.",primaryPath);
             end
             if loadedFromBackup
                 warning("optuna:RecoveredStorage", ...
@@ -1675,12 +1713,47 @@ classdef Study < handle
             obj.SystemAttrs = data.SystemAttrs;
             key="optuna_matlab_attribute_source";
             if isfield(obj.SystemAttrs,key)
-                obj.AttributeSource=jsondecode(obj.SystemAttrs.(key));
-                obj.SystemAttrs=rmfield(obj.SystemAttrs,key);
+                stored=obj.SystemAttrs.(key);
+                source=[];
+                tagged=isstruct(stored) && isscalar(stored) && isfield(stored,"Tag") && ...
+                    isequal(stored.Tag,"optuna-matlab/storage-metadata/1") && ...
+                    isfield(stored,"AttributeSource") && ...
+                    (~isfield(stored,"EscapedValue") || ...
+                    (iscell(stored.EscapedValue) && isscalar(stored.EscapedValue)));
+                if tagged
+                    source=stored.AttributeSource;
+                elseif ischar(stored) || (isstring(stored) && isscalar(stored))
+                    try
+                        source=jsondecode(stored);
+                    catch
+                        % Legacy files can use this key as a system attribute.
+                    end
+                end
+                if obj.validAttributeSource(source)
+                    obj.AttributeSource=source;
+                    obj.SystemAttrs=rmfield(obj.SystemAttrs,key);
+                    if tagged && isfield(stored,"DatabaseBaseline")
+                        baseline=stored.DatabaseBaseline;
+                        if isstruct(baseline) && isscalar(baseline) && ...
+                                isequal(sort(string(fieldnames(baseline))),["Identity";"JSON";"Name"]) && ...
+                                all(structfun(@(x) isstring(x) && isscalar(x),baseline))
+                            obj.DatabaseBaseline=baseline;
+                        end
+                    end
+                    if tagged && isfield(stored,"EscapedValue")
+                        obj.SystemAttrs.(key)=stored.EscapedValue{1};
+                    end
+                end
             end
             obj.MetricNames = string(data.MetricNames);
             obj.ObjectiveTable = data.ObjectiveTable;
             obj.SamplerStateTable = data.SamplerStateTable;
+            pending = obj.samplerState("GPSampler", "pending-relative-proposals/1");
+            obj.PendingRelativeProposals = [];
+            if ~isempty(pending) && ~isempty(pending.Numbers)
+                obj.PendingRelativeProposals = containers.Map( ...
+                    num2cell(pending.Numbers),pending.Proposals);
+            end
             obj.QueueParamTable = data.QueueParamTable;
             obj.invalidateIndex(obj.UserAttrIndex);
             obj.invalidateIndex(obj.SystemAttrIndex);
@@ -1718,9 +1791,9 @@ classdef Study < handle
                     obj.ParamKindData(parameterRow), ...
                     obj.ParamDistributionData(parameterRow));
             end
-            userAttrs=obj.attributesForTrial(obj.UserAttrTable,trialNumber, ...
+            [userAttrs,userNames]=obj.attributesForTrial(obj.UserAttrTable,trialNumber, ...
                 obj.UserAttrIndex);
-            systemAttrs=obj.attributesForTrial(obj.SystemAttrTable, ...
+            [systemAttrs,systemNames]=obj.attributesForTrial(obj.SystemAttrTable, ...
                 trialNumber,obj.SystemAttrIndex);
             intermediateRows=obj.IntermediateIndex.lookup( ...
                 obj.IntermediateTrialNumberData,trialNumber);
@@ -1754,7 +1827,10 @@ classdef Study < handle
                 Params=obj.TrialParamsData{row}, ...
                 Distributions=distributions, ...
                 IntermediateValues=intermediate,UserAttrs=userAttrs, ...
-                SystemAttrs=systemAttrs,Constraints=constraints, ...
+                SystemAttrs=systemAttrs,UserAttributeNames=userNames, ...
+                SystemAttributeNames=systemNames,ParameterNames= ...
+                cell2struct(cellstr(reshape(obj.ParamNameData(parameterRows),[],1)),cellstr(parameterKeys(:)),1), ...
+                Constraints=constraints, ...
                 ConstraintNames=constraintNames, ...
                 ConstraintPresent=constraintPresent, ...
                 DatetimeStart=startedAt,DatetimeComplete=completedAt, ...
@@ -1944,6 +2020,7 @@ classdef Study < handle
                 obj.PendingRelativeProposals=containers.Map('KeyType','double','ValueType','any');
             end
             obj.PendingRelativeProposals(number)=struct("names",names,"values",{values});
+            obj.persistPendingRelativeProposals(number);
         end
 
         function proposal=pendingRelativeProposal(obj,number)
@@ -2072,26 +2149,26 @@ classdef Study < handle
             rows=obj.UserAttrIndex.lookup( ...
                 obj.UserAttrTable.TrialNumber,trial.Number);
             stale=rows(obj.UserAttrTable.Name(rows)==name);
-            if ~isempty(stale)
-                obj.UserAttrTable(stale,:)=[];
-                obj.UserAttrIndex.invalidate();
+            encoded=string(jsonencode(value));
+            if isempty(stale)
+                obj.UserAttrTable(end+1,:)={trial.Number,name,encoded};
+                obj.UserAttrIndex.append(trial.Number,height(obj.UserAttrTable));
+            else
+                obj.UserAttrTable.ValueJSON(stale)=encoded;
             end
-            obj.UserAttrTable(end+1,:) = {trial.Number, name, string(jsonencode(value))};
-            obj.UserAttrIndex.append(trial.Number,height(obj.UserAttrTable));
         end
 
         function recordSystemAttribute(obj,trial,name,value)
             rows=obj.SystemAttrIndex.lookup( ...
                 obj.SystemAttrTable.TrialNumber,trial.Number);
             stale=rows(obj.SystemAttrTable.Name(rows)==name);
-            if ~isempty(stale)
-                obj.SystemAttrTable(stale,:)=[];
-                obj.SystemAttrIndex.invalidate();
+            encoded=string(jsonencode(value));
+            if isempty(stale)
+                obj.SystemAttrTable(end+1,:)={trial.Number,name,encoded};
+                obj.SystemAttrIndex.append(trial.Number,height(obj.SystemAttrTable));
+            else
+                obj.SystemAttrTable.ValueJSON(stale)=encoded;
             end
-            obj.SystemAttrTable(end+1,:)={trial.Number,name, ...
-                string(jsonencode(value))};
-            obj.SystemAttrIndex.append( ...
-                trial.Number,height(obj.SystemAttrTable));
         end
 
         function recordConstraints(obj, trial, values)
@@ -2205,9 +2282,16 @@ classdef Study < handle
                 any(obj.ConstraintCountTable.Count > 0);
         end
 
+        function persistPendingRelativeProposals(obj,number)
+            proposals=obj.PendingRelativeProposals;
+            obj.recordSamplerState("GPSampler","pending-relative-proposals/1",number,0, ...
+                struct("Numbers",cell2mat(keys(proposals)),"Proposals",{values(proposals)}));
+        end
+
         function removePendingRelativeProposal(obj,number)
             if ~isempty(obj.PendingRelativeProposals) && isKey(obj.PendingRelativeProposals,number)
                 remove(obj.PendingRelativeProposals,number);
+                obj.persistPendingRelativeProposals(number);
             end
         end
 
@@ -2401,10 +2485,24 @@ classdef Study < handle
             end
         end
 
-        function cleanup = lockStorage(~, path)
+        function cleanup = lockStorage(~, path, readOnlyFallback)
             % The OS releases the lock when the process exits. Keep the
             % sidecar in place so contenders always lock the same file.
-            file = java.io.RandomAccessFile(char(path + ".lock"), 'rw');
+            if nargin < 3
+                readOnlyFallback = false;
+            end
+            try
+                file = java.io.RandomAccessFile(char(path + ".lock"), 'rw');
+            catch exception
+                if readOnlyFallback && isa(exception,'matlab.exception.JavaException') && ...
+                        isa(exception.ExceptionObject,'java.io.FileNotFoundException')
+                    cleanup = [];
+                    return
+                end
+                error("optuna:Storage", ...
+                    "Cannot open the lock for '%s'. Saving requires a writable folder and lock file: %s", ...
+                    path,exception.message);
+            end
             cleanup = onCleanup(@() file.close());
             channel = file.getChannel();
             if isempty(channel.tryLock())
@@ -2571,8 +2669,9 @@ classdef Study < handle
             obj.flushAutoSave();
         end
 
-        function attrs=attributesForTrial(~,source,trialNumber,index)
+        function [attrs,names]=attributesForTrial(~,source,trialNumber,index)
             attrs=struct();
+            names=struct();
             if nargin<4 || isempty(index)
                 rows=find(source.TrialNumber==trialNumber)';
             else
@@ -2580,6 +2679,7 @@ classdef Study < handle
                     source.TrialNumber,trialNumber),1,[]);
             end
             keys=optuna.Trial.claimKeys(source.Name(rows));
+            names=cell2struct(cellstr(reshape(source.Name(rows),[],1)),cellstr(keys(:)),1);
             for index=1:numel(rows)
                 row=rows(index);
                 attrs.(keys(index))= ...
@@ -2633,6 +2733,54 @@ classdef Study < handle
     end
 
     methods (Static, Hidden)
+        function registry=studyAttributeNames(attrs,source)
+            registry=struct();
+            for field=reshape(string(fieldnames(attrs)),1,[])
+                registry.(field)=field;
+                if isfield(source,field)
+                    registry.(field)=source.(field).Name;
+                end
+            end
+        end
+
+        function [key,source]=claimStudyAttribute(attrs,source,name,value)
+            registry=optuna.Study.studyAttributeNames(attrs,source);
+            key=optuna.Trial.claimKey(registry,name);
+            if ~isfield(source,key) && string(key)~=name
+                source.(key)=struct("Name",name,"JSON",string(jsonencode(value)));
+            end
+        end
+
+        function valid=validAttributeSource(source)
+            valid=false;
+            if ~isstruct(source) || ~isscalar(source) || ...
+                    ~isequal(sort(string(fieldnames(source))),["System";"User"])
+                return
+            end
+            for group=["User","System"]
+                records=source.(group);
+                if ~isstruct(records) || ~isscalar(records)
+                    return
+                end
+                for key=reshape(string(fieldnames(records)),1,[])
+                    record=records.(key);
+                    if ~isstruct(record) || ~isscalar(record) || ...
+                            ~isequal(sort(string(fieldnames(record))),["JSON";"Name"])
+                        return
+                    end
+                    try
+                        jsondecode(record.JSON);
+                    catch
+                        return
+                    end
+                    if ~(ischar(record.Name) || (isstring(record.Name) && isscalar(record.Name)))
+                        return
+                    end
+                end
+            end
+            valid=true;
+        end
+
         function [name,encoded]=encodeAttribute(key,value,source)
             name=key;
             if isfield(source,key)
