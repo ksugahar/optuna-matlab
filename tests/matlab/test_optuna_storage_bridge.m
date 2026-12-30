@@ -600,10 +600,10 @@ for i=1:3
     study.tell(study.ask(),i);
 end
 study.save(Storage=db);
-verifyEqual(testCase,double(backend.reads),0);
+verifyEqual(testCase,double(py.builtins.getattr(backend,"reads")),0);
 for i=4:6
     study.tell(study.ask(),i);
 end
 study.save(Storage=db,Append=true);
-verifyEqual(testCase,double(backend.reads),1);
+verifyEqual(testCase,double(py.builtins.getattr(backend,"reads")),1);
 end
